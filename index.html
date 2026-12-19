@@ -223,7 +223,7 @@ function simTick(){
 function setMode(m,msg){S.mode=m;$('dot').className='dot '+(m==='live'?'live':'sim');
  $('mode').textContent=m==='live'?'En direct · '+S.pair.s:(m==='csv'?'Fichier CSV':'Simulation');
  const w=$('warn');w.hidden=m==='live';w.className='warn'+(m==='csv'?' csv':'');
- w.textContent=m==='csv'?'Historique importé : ce n\'est pas un flux en temps réel.':'DONNÉES SIMULÉES. Ne prenez aucune position sur ces prix. Ouvrez le fichier eDeZfx.html dans votre navigateur et connectez le flux réel (bouton Données).';
+ w.textContent=m==='csv'?'Historique importé : ce n\'est pas un flux en temps réel.':(S.pair.bin?'DONNÉES SIMULÉES (connexion à Binance impossible). Ne prenez aucune position sur ces prix.':'DONNÉES SIMULÉES. Ne prenez aucune position sur ces prix. Pour les prix réels, créez une clé gratuite sur twelvedata.com et collez-la dans « Données ».');
  if(msg!==undefined)$('cfgmsg').textContent=msg}
 function stopLive(){if(S.ws){try{S.ws.close()}catch(e){}S.ws=null}clearInterval(S.poll);S.poll=null}
 async function ftimeout(url,ms=5000){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);try{return await fetch(url,{signal:ac.signal})}finally{clearTimeout(t)}}
