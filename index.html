@@ -86,6 +86,8 @@ form.ev label{display:flex;flex-direction:column;gap:3px}form.ev label.full{grid
 .btg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.btg div{border:1px solid var(--line);border-radius:6px;padding:6px 8px}.btg small{display:block;color:var(--mute);font-size:10px}.btg b{font:600 14px var(--hs)}
 #bt_eq{width:100%;display:block;margin-top:8px}
 .btl{display:flex;flex-direction:column;max-height:260px;overflow:auto}.btl button{display:grid;grid-template-columns:auto 1fr auto;gap:0 8px;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 2px;text-align:left;cursor:pointer;font:12px var(--mono);color:var(--fg)}.btl button:hover{background:var(--panel2)}.btl em{font-style:normal}.btl small{grid-column:1/-1;color:var(--mute)}
+#mac_tab{display:flex;flex-direction:column;gap:4px}.mrow{display:grid;grid-template-columns:34px repeat(4,minmax(0,1fr)) 46px;gap:4px;align-items:center;font-size:12px}.mrow input{width:100%;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:3px 4px;font:11px var(--mono)}.mrow em{font-style:normal;font:11px var(--mono);text-align:right}
+.ev-act{display:flex;gap:4px;align-items:center;grid-column:2/-1;margin-top:3px}.ev-act input{width:68px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:2px 4px;font:11px var(--mono)}
 footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}footer.foot a{color:var(--mute)}
 @media (max-width:1180px){.grid{grid-template-columns:minmax(0,1fr) 330px}#watchp{grid-column:1/-1}#watch{flex-direction:row;overflow-x:auto}.wi{min-width:150px;border-bottom:0;border-right:1px solid var(--line)}}
 @media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}#clockb{margin-left:0}.sess{grid-template-columns:repeat(2,1fr)}}
@@ -137,7 +139,7 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
   <canvas id="cv"></canvas>
  </main>
  <aside class="panel">
-  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p5">Backtest</button><button data-p="p2">Actualités</button></div>
+  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p5">Backtest</button><button data-p="p2">Actualités</button></div>
   <section class="pane on" id="p1">
    <div class="verdict" id="verdict"></div>
    <div class="rows" id="rows"></div>
@@ -169,6 +171,17 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
    <p class="note">Aucun indicateur n'est infaillible : celui-ci filtre le bruit mais peut se tromper. Mesurez-le dans l'onglet Backtest avant de l'utiliser. Simplifications : sources alternatives (Heikin-Ashi), oscillateurs Klinger/VZO, confluence temps × prix et alertes ne sont pas repris.</p>
    <p class="note">Indicateur d'origine « Ichimoku Kinko Hyo » © RickSimpson, d'après Goichi Hosoda, licence CC BY-NC-SA 4.0 (usage non commercial, partage dans les mêmes conditions). Cette adaptation est publiée sous la même licence.</p>
   </section>
+  <section class="pane" id="p6">
+   <div class="verdict" style="font-size:16px">Moteurs d'analyse<small>technique + macro + annonces</small></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="eng_go">Analyser maintenant</button></div>
+   <div class="rows" id="eng_out"></div>
+   <div class="ph" style="padding:8px 0 0;border:0">Données macro des grandes économies</div>
+   <div id="mac_tab" class="mtab"></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="mac_wb">Remplir avec la Banque mondiale</button></div>
+   <p class="note" id="mac_msg"></p>
+   <p class="note">Colonnes : taux directeur, inflation, croissance, chômage. Le score de chaque devise compare les 8 économies entre elles (taux : poids fort, croissance : moyen, chômage : négatif, inflation : faible). Les chiffres de la Banque mondiale sont annuels et en retard : ils donnent un biais de fond, pas un signal d'entrée. Saisissez les taux et mettez les chiffres à jour vous-même après chaque publication.</p>
+   <p class="note"><b>Limites honnêtes :</b> ces moteurs appliquent des règles fixes et affichées. Ils ne prédisent pas l'avenir, ne connaissent pas les décisions des banques centrales avant leur annonce et ne remplacent pas votre jugement. Vérifiez toujours la fiabilité passée, puis testez sur compte démo avant de risquer de l'argent.</p>
+  </section>
   <section class="pane" id="p5">
    <div class="verdict" style="font-size:16px">Backtest<small>teste une stratégie sur l'historique chargé</small></div>
    <div class="rows" id="bt_form" style="gap:8px"></div>
@@ -184,7 +197,7 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
      <input type="datetime-local" id="evd" required aria-label="Date et heure (UTC)">
      <select id="evc" aria-label="Devise"><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option><option>CHF</option><option>AUD</option><option>CAD</option><option>NZD</option><option>XAU</option></select>
      <input class="full" id="evt" placeholder="Événement (ex. Inflation USA, décision de taux BCE)" required>
-     <select id="evi" aria-label="Impact"><option value="3">Impact fort</option><option value="2">Impact moyen</option><option value="1">Impact faible</option></select>
+     <input id="evf_f" type="number" step="any" placeholder="Prévu" aria-label="Prévision"><input id="evf_p" type="number" step="any" placeholder="Précédent" aria-label="Précédent"><select id="evg" class="full" aria-label="Sens"><option value="1">Un chiffre plus élevé est favorable à la devise</option><option value="-1">Un chiffre plus élevé est défavorable (ex. chômage)</option></select><select id="evi" aria-label="Impact"><option value="3">Impact fort</option><option value="2">Impact moyen</option><option value="1">Impact faible</option></select>
      <button class="btn" type="submit">Ajouter</button>
     </form>
     <div id="evl" style="margin-top:6px"></div>
@@ -657,8 +670,8 @@ function renderEv(){const box=$('evl'),now=Date.now();EV.sort((a,b)=>a.ts-b.ts);
  box.replaceChildren(...EV.map(ev=>{const w=document.createElement('div');w.className='ev-item';if(ev.ts<now-36e5)w.style.opacity='.5';
   const c=document.createElement('span');c.className='cur';c.textContent=ev.c;const t=document.createElement('span');const i=document.createElement('i');i.className='imp i'+ev.i;t.append(i,ev.t);
   const x=document.createElement('button');x.className='x';x.textContent='×';x.title='Supprimer';x.onclick=()=>{EV=EV.filter(y=>y!==ev);saveEv();renderEv()};
-  const s=document.createElement('small');s.textContent=new Date(ev.ts).toISOString().slice(0,16).replace('T',' ')+' UTC · '+rel(ev.ts-now);w.append(c,t,x,s);return w}))}
-$('evf').onsubmit=e=>{e.preventDefault();EV.push({ts:Date.parse($('evd').value+':00Z'),c:$('evc').value,t:$('evt').value.trim(),i:+$('evi').value});saveEv();$('evt').value='';renderEv()};
+  const s=document.createElement('small');s.textContent=new Date(ev.ts).toISOString().slice(0,16).replace('T',' ')+' UTC · '+rel(ev.ts-now);w.append(c,t,x,s);const ac=document.createElement('div');ac.className='ev-act';const inp=document.createElement('input');inp.type='number';inp.step='any';inp.placeholder='Réel';inp.value=ev.a==null?'':ev.a;inp.setAttribute('aria-label','Valeur réelle');inp.onchange=()=>{ev.a=inp.value===''?null:+inp.value;saveEv();renderEv();if(typeof engRun==='function')engRun()};const info=document.createElement('small');info.style.cssText='grid-column:auto;margin:0';info.textContent='prévu '+(ev.f==null?'–':ev.f)+' · précédent '+(ev.p==null?'–':ev.p)+(ev.a!=null&&ev.f!=null?' · '+(ev.a>ev.f?'au-dessus':ev.a<ev.f?'en dessous':'conforme')+' du prévu':'');ac.append(inp,info);w.append(ac);return w}))}
+$('evf').onsubmit=e=>{e.preventDefault();EV.push({ts:Date.parse($('evd').value+':00Z'),c:$('evc').value,t:$('evt').value.trim(),i:+$('evi').value,f:$('evf_f').value===''?null:+$('evf_f').value,p:$('evf_p').value===''?null:+$('evf_p').value,g:+$('evg').value,a:null});$('evf_f').value='';$('evf_p').value='';saveEv();$('evt').value='';renderEv()};
 async function loadNews(){const box=$('hl');box.innerHTML='<p class="note">Chargement…</p>';let items=[];
  for(const f of ['https://www.fxstreet.com/rss/news','https://www.forexlive.com/feed/news']){try{const j=await (await ftimeout('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(f),6000)).json();if(j.items)items.push(...j.items.slice(0,8).map(x=>({...x,src:j.feed&&j.feed.title||''})))}catch(e){}}
  if(!items.length){box.innerHTML='<p class="note">Les titres ne sont pas disponibles depuis cette page (connexion externe bloquée). Ouvrez le fichier en local pour les voir, ou utilisez les calendriers ci-dessus.</p>';return}
@@ -1037,9 +1050,10 @@ $('st_d').onclick=()=>doAct('del');
 /* ======================= Backtesting ======================= */
 S.bt={cfg:{strat:'rs',p1:20,p2:50,dir:'both',ftrend:0,fema:0,fses:0,atr:1.5,rr:2,rev:0,maxb:0,cap:1000,risk:1,spread:1,show:1},res:null};
 try{Object.assign(S.bt.cfg,JSON.parse(localStorage.getItem('btcfg')||'{}'))}catch(e){}
-const BTS={rs:['Ichimoku RS (signaux de l\'indicateur)',0,0,'',''],tk:['Croisement Tenkan/Kijun avec prix hors du nuage',0,0,'',''],cloud:['Cassure du nuage Ichimoku',0,0,'',''],ema:['Croisement de moyennes mobiles',20,50,'EMA rapide','EMA lente'],rsi:['RSI : sortie de zone',14,30,'Période','Seuil bas (le haut = 100 − seuil)'],bb:['Bollinger : retour dans les bandes',20,2,'Période','Écarts-types'],brk:['Cassure de range (Donchian)',20,0,'Bougies','']};
+const BTS={moteur:['Moteur technique (score de confluence)',50,0,'Seuil (en %)',''],rs:['Ichimoku RS (signaux de l\'indicateur)',0,0,'',''],tk:['Croisement Tenkan/Kijun avec prix hors du nuage',0,0,'',''],cloud:['Cassure du nuage Ichimoku',0,0,'',''],ema:['Croisement de moyennes mobiles',20,50,'EMA rapide','EMA lente'],rsi:['RSI : sortie de zone',14,30,'Période','Seuil bas (le haut = 100 − seuil)'],bb:['Bollinger : retour dans les bandes',20,2,'Période','Écarts-types'],brk:['Cassure de range (Donchian)',20,0,'Bougies','']};
 function btSignals(C,R,c){const N=C.length,cl=C.map(x=>x.c),sg=Array(N).fill(0),{strat,p1,p2}=c;
  if(strat==='rs'){for(let i=0;i<N;i++)sg[i]=R.sig[i];return sg}
+ if(strat==='moteur'){const sc=engScores(C,R),th=Math.max(.1,Math.min(.95,(p1||50)/100));for(let i=1;i<N;i++){if(sc[i]>=th&&sc[i-1]<th)sg[i]=1;else if(sc[i]<=-th&&sc[i-1]>-th)sg[i]=-1}return sg}
  const top=i=>R.A[i]==null||R.B[i]==null?null:Math.max(R.A[i],R.B[i]),bot=i=>R.A[i]==null||R.B[i]==null?null:Math.min(R.A[i],R.B[i]);
  if(strat==='tk')for(let i=1;i<N;i++){const t=top(i),b=bot(i);if(t==null||R.tk[i]==null||R.tk[i-1]==null)continue;if(R.tk[i]>R.kj[i]&&R.tk[i-1]<=R.kj[i-1]&&cl[i]>t)sg[i]=1;else if(R.tk[i]<R.kj[i]&&R.tk[i-1]>=R.kj[i-1]&&cl[i]<b)sg[i]=-1}
  else if(strat==='cloud')for(let i=1;i<N;i++){const t=top(i),b=bot(i),t0=top(i-1),b0=bot(i-1);if(t==null||t0==null)continue;if(cl[i]>t&&cl[i-1]<=t0)sg[i]=1;else if(cl[i]<b&&cl[i-1]>=b0)sg[i]=-1}
@@ -1107,6 +1121,90 @@ async function loadMore(){const m=$('bt_more');
  catch(e){m.textContent='Impossible de charger plus d\'historique (réseau ou limite du fournisseur).'}
  afterData(true)}
 $('bt_run').onclick=btRunUI;$('bt_more_b').onclick=loadMore;buildBT();
+
+/* ======================= Moteurs d'analyse : technique + macro / annonces ======================= */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CURS=['USD','EUR','GBP','JPY','CHF','AUD','CAD','NZD'];
+S.mac={};CURS.forEach(c=>S.mac[c]={rate:'',infl:'',gdp:'',unemp:''});try{const m=JSON.parse(localStorage.getItem('mac')||'{}');CURS.forEach(c=>Object.assign(S.mac[c],m[c]||{}))}catch(e){}
+S.eng={res:null};
+/* --- Score technique par bougie (de -1 à +1) --- */
+function engScores(C,R){const N=C.length,cl=C.map(c=>c.c),e20=ema(cl,20),e50=ema(cl,50),e200=ema(cl,200),rs=rsi(cl,14),out=Array(N).fill(0);
+ for(let i=0;i<N;i++){if(i<R.warm||R.A[i]==null||R.B[i]==null||R.tk[i]==null||e50[i]==null)continue;
+  const c=cl[i],top=Math.max(R.A[i],R.B[i]),bot=Math.min(R.A[i],R.B[i]);let s=0;
+  s+=2*R.reg[i];s+=1.5*(c>top?1:c<bot?-1:0);s+=R.tk[i]>R.kj[i]?1:R.tk[i]<R.kj[i]?-1:0;
+  const u=e20[i]>e50[i],dn=e20[i]<e50[i];s+=1.5*((u&&(e200[i]==null||c>e200[i]))?1:(dn&&(e200[i]==null||c<e200[i]))?-1:u?.4:dn?-.4:0);
+  const r=rs[i];if(r!=null)s+=r>=75?-.5:r>50?1:r<=25?.5:r<50?-1:0;
+  out[i]=Math.max(-1,Math.min(1,s/7*(R.adx[i]>=20?1:.6)))}
+ return out}
+/* --- Analyse complète de la paire affichée --- */
+function pairCurs(){const [b,q]=S.pair.s.split('/');return{b,q:q==='USDT'?'USD':q}}
+function macScore(){const out={},keys=[['rate',2],['gdp',1],['unemp',-1],['infl',.5]],z={};
+ keys.forEach(([k])=>{const v=CURS.map(c=>parseFloat(S.mac[c][k])).filter(x=>!isNaN(x));if(v.length<3)return;const m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;z[k]={m,sd}});
+ CURS.forEach(c=>{let s=0,w=0;keys.forEach(([k,wt])=>{const x=parseFloat(S.mac[c][k]);if(z[k]&&!isNaN(x)){s+=wt*Math.max(-2,Math.min(2,(x-z[k].m)/z[k].sd));w+=Math.abs(wt)}});out[c]=w?s/w/2:null});return out}
+function newsImpulse(){const now=Date.now(),imp={};(typeof EV!=='undefined'?EV:[]).forEach(ev=>{if(ev.a==null||ev.f==null||isNaN(ev.a)||isNaN(ev.f)||ev.ts>now||now-ev.ts>48*36e5)return;
+  const sp=(ev.a-ev.f)/(Math.abs(ev.f)||Math.abs(ev.a)||1),dir=Math.sign(sp)*(ev.g||1),mag=Math.min(1,Math.abs(sp)*5),w=(ev.i||2)/3,dec=Math.exp(-((now-ev.ts)/36e5)/8);
+  imp[ev.c]=(imp[ev.c]||0)+dir*mag*w*dec});return imp}
+function engAnalyze(){const C=S.candles,N=C.length;if(N<250)return{err:'Pas assez de bougies (250 minimum) : chargez plus d\'historique.'};
+ const R=rsGet(),sc=engScores(C,R),i=N-1,tech=sc[i],c=C[i].c,atr=R.a14[i],{b,q}=pairCurs(),cr=!!S.pair.bin,d=pd();
+ const cl=C.map(x=>x.c),e20=ema(cl,20)[i],e50=ema(cl,50)[i],e200=ema(cl,200)[i],rs=rsi(cl,14)[i];
+ /* macro */
+ const ms=macScore();let mac=null;if(!cr){if(S.pair.s.startsWith('XA')){mac=ms.USD==null?null:-ms.USD}else if(ms[b]!=null&&ms[q]!=null)mac=Math.max(-1,Math.min(1,(ms[b]-ms[q])/2))}
+ /* annonces */
+ const imp=newsImpulse();let news=0,newsOn=false;if(!cr){const ib=S.pair.s.startsWith('XA')?(imp[b]||0):(imp[b]||0),iq=imp[q]||0;news=Math.max(-1,Math.min(1,S.pair.s.startsWith('XA')?-iq:ib-iq));newsOn=Object.keys(imp).some(k=>k===b||k===q)}
+ const now=Date.now(),soon=(typeof EV!=='undefined'?EV:[]).filter(ev=>!cr&&(ev.c===b||ev.c===q)&&ev.i>=2&&ev.ts>now-15*60e3&&ev.ts<now+60*60e3);
+ /* verdict combiné */
+ let wt=.6,fin=tech*.6,ws=.6;if(mac!=null){fin+=mac*.25;ws+=.25}if(newsOn){fin+=news*.15;ws+=.15}fin/=ws;
+ const dir=Math.abs(fin)>=.3&&Math.sign(fin)===Math.sign(tech)&&Math.abs(tech)>=.3?Math.sign(fin):0;
+ const votes=[tech,mac,newsOn?news:null].filter(x=>x!=null&&Math.abs(x)>=.15),agree=dir?votes.filter(x=>Math.sign(x)===dir).length:0,tot=votes.length;
+ /* niveaux */
+ let plan=null;
+ if(dir&&atr>0){const zs=R.zones.filter(z=>z.end==null),sw=R.sw.filter(s=>s.i<N-1);
+  let entry=c,limit=false;
+  const pull=[R.kj[i],e20,...zs.filter(z=>z.s===dir).map(z=>dir>0?z.hi:z.lo)].filter(x=>x!=null&&(dir>0?x<c&&x>=c-1.2*atr:x>c&&x<=c+1.2*atr));
+  if(pull.length){entry=dir>0?Math.max(...pull):Math.min(...pull);limit=true}
+  const cand=[...zs.filter(z=>z.s===dir).map(z=>dir>0?z.lo:z.hi),...sw.filter(s=>dir>0?s.t==='L':s.t==='H').map(s=>s.p)].filter(x=>dir>0?x<entry-.3*atr&&x>=entry-3*atr:x>entry+.3*atr&&x<=entry+3*atr);
+  let sl=cand.length?(dir>0?Math.max(...cand)-.3*atr:Math.min(...cand)+.3*atr):entry-dir*1.5*atr;if(Math.abs(entry-sl)<.8*atr)sl=entry-dir*.8*atr;
+  const risk=Math.abs(entry-sl),tp1=entry+dir*1.5*risk;
+  const tg=[...zs.filter(z=>z.s===-dir).map(z=>dir>0?z.lo:z.hi),...sw.filter(s=>dir>0?s.t==='H':s.t==='L').map(s=>s.p)].filter(x=>dir>0?x>entry+2*risk:x<entry-2*risk);
+  const tp2=tg.length?(dir>0?Math.min(...tg):Math.max(...tg)):entry+dir*2.5*risk;
+  plan={dir,entry,limit,sl,tp1,tp2,risk,rr2:Math.abs(tp2-entry)/risk}}
+ /* fiabilité historique de la règle (stop ATR, objectif 2R) */
+ const keep=S.bt.cfg;S.bt.cfg=Object.assign({},keep,{strat:'moteur',p1:50,dir:'both',ftrend:0,fema:0,fses:0,rev:0,maxb:0,atr:1.5,rr:2});let h;try{h=btRun()}catch(e){h=null}S.bt.cfg=keep;
+ return{R,tech,mac,news,newsOn,fin,dir,agree,tot,plan,soon,hist:h&&!h.err?h:null,atr,c,d,rs,e20,e50,e200,b,q,ms,imp}}
+/* --- Affichage --- */
+const pc=v=>v==null?'–':(v>=0?'+':'')+Math.round(v*100)+' %',clsOf=v=>v==null?'':v>.15?'up':v<-.15?'dn':'';
+function renderEng(){const box=$('eng_out'),r=S.eng.res;if(!r){box.innerHTML='<p class="note">Appuyez sur « Analyser maintenant ».</p>';return}
+ if(r.err){box.innerHTML='<p class="note">'+esc(r.err)+'</p>';return}
+ const d=r.d,sideTxt=r.dir>0?'ACHAT':r.dir<0?'VENTE':'ATTENDRE',cls=r.dir>0?'up':r.dir<0?'dn':'';
+ let h='<div class="verdict"><span class="'+cls+'">'+sideTxt+'</span><small>'+S.pair.s+' · '+S.tf+' · score combiné '+pc(r.fin)+'</small></div>';
+ if(S.mode==='sim')h+='<div class="warn" style="margin:0">Données simulées : ne tenez aucun compte de cette proposition.</div>';
+ if(r.soon.length)h+='<div class="warn" style="margin:0">Annonce importante imminente ou en cours : '+r.soon.map(e=>esc(e.c)+' '+esc(e.t)).join(', ')+'. Évitez d\'ouvrir une position avant 15 minutes après la publication.</div>';
+ h+=row('Moteur technique','Ichimoku RS, nuage, moyennes, RSI, force de tendance',pc(r.tech),clsOf(r.tech))
+  +row('Moteur macro','Taux, croissance, chômage, inflation (tableau ci-dessous)',r.mac==null?'Données manquantes':pc(r.mac),clsOf(r.mac))
+  +row('Annonces récentes','48 dernières heures, réel contre prévu',r.newsOn?pc(r.news):'Aucune',clsOf(r.newsOn?r.news:null))
+  +row('Accord entre les moteurs',r.dir?'Ceux qui pointent dans la même direction':'Pas de direction nette',r.dir?r.agree+' sur '+r.tot:'–');
+ if(r.plan){const p=r.plan,pip=pipSize(S.pair),f=v=>fmt(v,d),pp=v=>S.pair.bin?'':' · '+fmt(Math.abs(v-p.entry)/pip,1)+' pips';
+  h+='<div class="ph" style="padding:8px 0;border:0">Niveaux proposés</div>'
+   +row(p.limit?'Entrée limite (repli)':'Entrée au marché',p.limit?'Ordre en attente sur Kijun, EMA 20 ou zone':'Prix actuel',f(p.entry),'')
+   +row('Stop loss','Derrière la zone ou le pivot, avec marge',f(p.sl)+pp(p.sl),'dn')
+   +row('Objectif 1','1,5 fois le risque',f(p.tp1)+pp(p.tp1),'up')
+   +row('Objectif 2','Prochaine zone ou pivot (ratio 1:'+p.rr2.toFixed(1)+')',f(p.tp2)+pp(p.tp2),'up')
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" id="eng_plan">Envoyer vers Position</button></div>'}
+ else h+='<p class="note">Aucun niveau proposé : les moteurs ne s\'accordent pas assez. Attendre est une décision valable.</p>';
+ const hi=r.hist;h+='<div class="ph" style="padding:8px 0;border:0">Fiabilité passée de la règle technique</div>'+(hi?row('Sur '+hi.bars+' bougies de '+S.tf,hi.n+' trades · stop 1,5 ATR, objectif 2R, spread inclus',(hi.wr*100).toFixed(0)+' % gagnants')+row('Espérance par trade','Positive = la règle a gagné de l\'argent dans le passé',hi.exp.toFixed(2)+' R',hi.exp>0?'up':'dn')+row('Facteur de profit','Plus de 1 = gains supérieurs aux pertes',isFinite(hi.pf)?hi.pf.toFixed(2):'∞',hi.pf>=1?'up':'dn')+(hi.n<30?'<p class="note">Moins de 30 trades : échantillon trop faible pour s\'y fier.</p>':'')+(S.mode==='sim'?'<p class="note" style="color:var(--accent)">Données simulées : cette fiabilité ne veut rien dire.</p>':''):'<p class="note">Pas assez de trades pour mesurer.</p>');
+ h+='<div class="ph" style="padding:8px 0;border:0">Détails techniques</div>'+row('Prix / EMA 20 / 50 / 200','',fmt(r.c,d)+' / '+fmt(r.e20,d)+' / '+fmt(r.e50,d)+' / '+fmt(r.e200,d))+row('RSI 14 · ATR 14','',fmt(r.rs,1)+' · '+fmt(r.atr,d))+row('Force de tendance (ADX)','Sous 20 : le score est réduit',fmt(r.R.adx[S.candles.length-1],1));
+ box.innerHTML=h;const b=$('eng_plan');if(b)b.onclick=()=>{const p=r.plan;S.plan[S.pair.s]={side:p.dir>0?'long':'short',t:S.candles[S.candles.length-1].t,entry:p.entry,sl:p.sl,tp:p.tp2};save('plan',S.plan);renderPlan();requestDraw();tabTo('p3')}}
+function engRun(){S.eng.res=engAnalyze();renderEng();renderMac()}
+/* --- Tableau macro --- */
+const MAC_F=[['rate','Taux directeur (%)'],['infl','Inflation (%)'],['gdp','Croissance PIB (%)'],['unemp','Chômage (%)']];
+function renderMac(){const box=$('mac_tab'),ms=macScore();
+ box.replaceChildren(...CURS.map(c=>{const w=document.createElement('div');w.className='mrow';const t=document.createElement('b');t.textContent=c;w.append(t);
+  MAC_F.forEach(([k,l])=>{const i=document.createElement('input');i.type='number';i.step='any';i.title=l;i.placeholder=l.split(' ')[0];i.value=S.mac[c][k];i.onchange=()=>{S.mac[c][k]=i.value;try{localStorage.setItem('mac',JSON.stringify(S.mac))}catch(e){}engRun()};w.append(i)});
+  const s=document.createElement('em');s.textContent=ms[c]==null?'–':pc(ms[c]);s.className=clsOf(ms[c]);w.append(s);return w}))}
+async function wbFill(){const WB={USD:'USA',EUR:'EMU',GBP:'GBR',JPY:'JPN',CHF:'CHE',AUD:'AUS',CAD:'CAN',NZD:'NZL'},msg=$('mac_msg');msg.textContent='Chargement Banque mondiale…';let ok=0,ko=0;
+ await Promise.all(CURS.flatMap(c=>[['infl','FP.CPI.TOTL.ZG'],['gdp','NY.GDP.MKTP.KD.ZG'],['unemp','SL.UEM.TOTL.ZS']].map(async([k,code])=>{try{const j=await (await ftimeout(`https://api.worldbank.org/v2/country/${WB[c]}/indicator/${code}?format=json&mrnev=1`,9000)).json(),x=j&&j[1]&&j[1][0];if(x&&x.value!=null){S.mac[c][k]=(+x.value).toFixed(1);ok++}else ko++}catch(e){ko++}})));
+ try{localStorage.setItem('mac',JSON.stringify(S.mac))}catch(e){}msg.textContent=ok?ok+' valeurs chargées (dernières données annuelles disponibles, avec du retard). Les taux directeurs sont à saisir à la main.':'Banque mondiale inaccessible depuis cette page : saisissez les valeurs à la main.';engRun()}
+$('eng_go').onclick=engRun;$('mac_wb').onclick=wbFill;renderMac();renderEng();
 
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
