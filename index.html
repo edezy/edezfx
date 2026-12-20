@@ -53,6 +53,7 @@ form.ev{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 form.ev input,form.ev select{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:6px 8px;min-width:0;width:100%}
 form.ev .full{grid-column:1/-1}
 .btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:5px;padding:7px 12px;font-weight:600;cursor:pointer}
+#sty .btn.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .btn.ghost{background:none;color:var(--mute);border:1px solid var(--line);font-weight:500}
 .ev-item{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 .ev-item .cur{font:600 12px var(--mono);background:var(--panel2);border-radius:4px;padding:2px 6px;align-self:start}
@@ -79,7 +80,7 @@ form.ev label{display:flex;flex-direction:column;gap:3px}form.ev label.full{grid
 .dt{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:5px;padding:7px 28px 7px 8px;cursor:pointer;color:var(--fg);font-size:13px;min-height:36px}.dt:hover{background:var(--panel)}.dt.on{background:var(--accent);color:var(--accent-fg)}
 .dt i{font-style:normal;width:26px;text-align:center;font-size:15px;flex:none;color:var(--accent)}.dt.on i{color:inherit}
 .star{position:absolute;right:4px;background:none;border:0;color:var(--mute);cursor:pointer;font-size:15px;padding:4px}
-#sty{display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mute);flex-wrap:wrap}
+#sty{display:flex;gap:8px;align-items:center;padding:6px 10px;position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--mute);flex-wrap:wrap}
 #sty input[type=color]{width:30px;height:24px;border:1px solid var(--line);background:none;padding:0}
 #sty select{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:3px}
 .rsr{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mute);min-width:0}.rsr input[type=checkbox]{accent-color:var(--accent);margin:0;order:-1}.rsr select,.rsr input[type=number]{margin-left:auto;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:3px 5px;max-width:48%;min-width:0;width:100px}
@@ -106,7 +107,7 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
 <div class="warn csv" id="nbar" hidden></div>
 <div class="grid">
  <aside class="panel" id="watchp"><div class="ph">Paires</div><div id="watch"></div></aside>
- <main class="panel" style="overflow:hidden">
+ <main class="panel" style="overflow:hidden;position:relative">
   <div class="cfg" id="cfg">
    <span id="cfgmsg" style="flex:1 1 100%"></span>
    <input id="tdkey" placeholder="Clé Twelve Data (forex en direct, gratuite)" autocomplete="off">
@@ -136,7 +137,7 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
   </div>
   <div class="hint" id="hint" hidden style="display:flex;gap:10px;align-items:center"><span id="hint_t" style="flex:1"></span><button class="btn" id="fin" hidden style="padding:3px 10px">Terminer</button></div>
   <div id="dr" hidden><div class="drt" id="dr_tabs"></div><div class="drb" id="dr_body"></div></div>
-  <div id="sty" hidden><span>Couleur</span><input type="color" id="st_c" value="#e3a847" aria-label="Couleur"><span>Épaisseur</span><select id="st_w" aria-label="Épaisseur"><option value="1">1</option><option value="1.5">1,5</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select><button class="btn ghost" id="st_d" hidden style="padding:3px 10px">Supprimer</button></div>
+  <div id="sty" hidden><span>Couleur</span><input type="color" id="st_c" value="#e3a847" aria-label="Couleur"><span>Épaisseur</span><select id="st_w" aria-label="Épaisseur"><option value="1">1</option><option value="1.5">1,5</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select><button class="btn ghost" id="st_xl" hidden style="padding:3px 10px">⇤ Prolonger à gauche</button><button class="btn ghost" id="st_xr" hidden style="padding:3px 10px">Prolonger à droite ⇥</button><button class="btn ghost" id="st_d" hidden style="padding:3px 10px">Supprimer</button></div>
   <div class="ohlc" id="ohlc"></div>
   <canvas id="cv"></canvas>
  </main>
@@ -564,11 +565,11 @@ function hit(m){const sc=S.sc;if(!sc||S.lock||m.x>sc.pW||m.y>sc.mH)return null;c
  for(const o of S.draw[S.pair.s]||[])if(o.k==='h'&&Math.abs(sc.Y(o.p)-m.y)<7)return{o,k:'p'};return null}
 const HINTS={h:'Cliquez sur le prix du support ou de la résistance (la couleur dépend du prix actuel).',z:'Cliquez deux fois : bord haut puis bord bas de la zone.',t:'Cliquez deux points pour tracer la tendance.',f:'Cliquez le début puis la fin du mouvement.',long:'Achat : cliquez 1) l\'entrée, 2) le stop loss, 3) le take profit.',short:'Vente : cliquez 1) l\'entrée, 2) le stop loss, 3) le take profit.',eraser:'Gomme : cliquez un dessin pour le supprimer.'};
 function hint(){const h=$('hint'),f=$('fin');if(!S.tool){h.hidden=true;return}h.hidden=false;let t=HINTS[S.tool];const T=TOOLS[S.tool];
- if(T&&!T.plan){const k=S.pend&&S.pend.k==='shape'?S.pend.pts.length:0;t=T.name+' : '+(T.free?'maintenez et glissez.':T.n<0?'cliquez les points, double-clic ou « Terminer » pour finir ('+k+' point'+(k>1?'s':'')+').':'point '+Math.min(k+1,T.n)+' sur '+T.n+'.')}
+ if(T&&!T.plan){const k=S.pend&&S.pend.k==='shape'?S.pend.pts.length:0;t=T.name+' : '+(T.free?'maintenez et glissez.':T.n<0?'cliquez les points, double-clic ou « Terminer » pour finir ('+k+' point'+(k>1?'s':'')+').':(T.n===2&&!k?'glissez du début à la fin, ou cliquez deux points.':'point '+Math.min(k+1,T.n)+' sur '+T.n+'.'))}
  else if(S.pend&&S.pend.k==='plan')t=S.pend.sl==null?'Cliquez le stop loss.':'Cliquez le take profit.';else if(S.pend&&!T)t='Cliquez le deuxième point.';
  $('hint_t').textContent=t+' (Échap pour annuler)';f.hidden=!(T&&T.n<0)}
 function setTool(t){S.tool=t&&S.tool!==t?t:null;S.pend=null;if(S.tool&&TOOLS[S.tool]&&TOOLS[S.tool].plan){const p=TOOLS[S.tool].plan;S.tool=p}
- [['h','t_h'],['z','t_z'],['t','t_t'],['f','t_f'],['long','t_l'],['short','t_s']].forEach(([k,id])=>$(id).classList.toggle('on',S.tool===k));hint();if(typeof buildDrawer==='function')buildDrawer();requestDraw()}
+ [['h','t_h'],['z','t_z'],['trend','t_t'],['f','t_f'],['long','t_l'],['short','t_s']].forEach(([k,id])=>$(id).classList.toggle('on',S.tool===k));hint();if(typeof buildDrawer==='function')buildDrawer();requestDraw()}
 function toolClick(c){const a=S.draw[S.pair.s]=S.draw[S.pair.s]||[],t=S.tool;
  if(t==='h'){a.push({k:'h',p:c.p});save('draw',S.draw);setTool(null);return}
  if(t==='long'||t==='short'){const d=S.pend;
@@ -578,12 +579,13 @@ function toolClick(c){const a=S.draw[S.pair.s]=S.draw[S.pair.s]||[],t=S.tool;
  if(!S.pend){S.pend={k:t,t1:c.t,p1:c.p};hint()}else{const p=S.pend;a.push({k:t,t1:p.t1,p1:p.p1,t2:c.t,p2:c.p});save('draw',S.draw);setTool(null)}}
 function doClick(m){if(S.tool==='eraser'||!S.tool)return;if(TOOLS[S.tool]&&!TOOLS[S.tool].plan)shapeClick(m);else toolClick(coords(m));requestDraw()}
 cv.addEventListener('pointerdown',e=>{const m=pos(e),sc=S.sc;if(!sc)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}ptrs.set(e.pointerId,m);
- if(ptrs.size===2){const [a,b]=[...ptrs.values()];g={k:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,bw0:S.view.bw,idx:sc.IX((a.x+b.x)/2)};return}
+ if(ptrs.size===2){if(g&&g.k==='dd'&&g.st){S.pend=null}const [a,b]=[...ptrs.values()];g={k:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,bw0:S.view.bw,idx:sc.IX((a.x+b.x)/2)};return}
  if(ptrs.size>2)return;const H=cv.getBoundingClientRect().height;
  if(m.x>sc.pW&&m.y<sc.mH){g={k:'axis',y:m.y};return}
  if(m.y>H-22){g={k:'tax',x:m.x};return}
  if(m.x>sc.pW){g={k:'none'};return}
  if(S.tool&&TOOLS[S.tool]&&TOOLS[S.tool].free){startBrush(m);g={k:'brush'};return}
+ if(S.tool&&TOOLS[S.tool]&&!TOOLS[S.tool].plan&&TOOLS[S.tool].n===2&&!S.pend){g={k:'dd',m0:m,st:0};return}
  if(!S.lock&&(!S.tool||S.tool==='eraser')){const h=shapeHit(m);
   if(S.tool==='eraser'){if(h){S.shp[S.pair.s]=S.shp[S.pair.s].filter(x=>x!==h.sh);saveShp();requestDraw()}else{const o=hit(m);if(o&&!o.plan){S.draw[S.pair.s]=S.draw[S.pair.s].filter(x=>x!==o.o);save('draw',S.draw);requestDraw()}}g={k:'none'};return}
   if(h){S.sel=h.sh;showSty();g={k:'shape',h,m0:m,orig:h.sh.pts.map(p=>({...p})),moved:0};requestDraw();return}}
@@ -596,6 +598,7 @@ cv.addEventListener('pointermove',e=>{const m=pos(e);S.mouse=m;if(ptrs.has(e.poi
   else if(g.k==='plan'){g.h.o[g.h.k]=sc.PY(m.y);renderPlan()}
   else if(g.k==='shape'){const dx=m.x-g.m0.x,dy=m.y-g.m0.y;if(Math.abs(dx)+Math.abs(dy)>3)g.moved=1;if(g.moved){if(g.h.anchor!=null){g.h.sh.pts[g.h.anchor]=c2pt(m,1)}else movePts(g.h.sh,g.orig,dx,dy)}}
   else if(g.k==='brush')moveBrush(m);
+  else if(g.k==='dd'){if(!g.st&&Math.hypot(m.x-g.m0.x,m.y-g.m0.y)>6){g.st=1;S.pend={k:'shape',id:S.tool,pts:[c2pt(g.m0,1)],lt:0,lm:null};hint()}}
   else if(g.k==='pan'){const dx=m.x-g.x;if(Math.abs(dx)+Math.abs(m.y-g.m0.y)>5)g.moved=1;S.view.off=clampOff(g.off-dx/S.view.bw);
    if(g.moved){g.tdy+=0;const dy=m.y-(g.ly==null?g.m0.y:g.ly);g.ly=m.y;if(Math.abs(m.y-g.m0.y)>12||S.view.man){const pp=(sc.PY(0)-sc.PY(sc.mH))/sc.mH;S.view.yo+=dy*pp;S.view.man=1}}}}
  else if(S.sc)cv.style.cursor=S.tool==='eraser'?'not-allowed':S.tool?'crosshair':(hit(m)?'ns-resize':(S.sc&&shapeHit&&!S.lock&&shapeHit(m))?'pointer':'crosshair');
@@ -606,6 +609,7 @@ function endPtr(e){const had=ptrs.delete(e.pointerId);if(!g)return;
  if(g.k==='plan'){save('draw',S.draw);save('plan',S.plan)}
  else if(g.k==='shape'){if(g.moved)saveShp()}
  else if(g.k==='brush')finishShape();
+ else if(g.k==='dd'){if(e.type==='pointercancel'){S.pend=null;hint()}else if(g.st&&S.pend&&S.pend.k==='shape'){S.pend.pts.push(c2pt(pos(e),1));finishShape()}else if(!g.st){shapeClick(g.m0)}requestDraw()}
  else if(g.k==='pan'&&!g.moved&&e.type==='pointerup'){if(S.tool)doClick(g.m0);else if(S.sel){S.sel=null;showSty();requestDraw()}}
  g=null;if(S.view.man)$('t_a').hidden=false}
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
@@ -626,7 +630,7 @@ $('fin').onclick=finishShape;$('t_a').onclick=autoY;
 
 new ResizeObserver(requestDraw).observe(cv);
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',requestDraw);
-[['t_h','h'],['t_z','z'],['t_t','t'],['t_f','f'],['t_l','long'],['t_s','short']].forEach(([id,k])=>$(id).onclick=()=>setTool(k));
+[['t_h','h'],['t_z','z'],['t_t','trend'],['t_f','f'],['t_l','long'],['t_s','short']].forEach(([id,k])=>$(id).onclick=()=>setTool(k));
 $('t_u').onclick=()=>{const sl=S.shp[S.pair.s]||[],a=S.draw[S.pair.s]||[];if(sl.length){const x=sl.pop();if(S.sel===x)S.sel=null;saveShp();showSty()}else a.pop();save('draw',S.draw);S.pend=null;requestDraw()};
 $('t_c').onclick=()=>{S.shp[S.pair.s]=[];S.measure=null;S.sel=null;saveShp();S.draw[S.pair.s]=[];delete S.plan[S.pair.s];save('draw',S.draw);save('plan',S.plan);setTool(null);renderPlan()};
 ['ich','vp','tpo','ema','bb','rsi','vol','ses'].forEach(k=>{const el=$('i_'+k);S.ind[k]=el.checked?1:0;el.onchange=()=>{S.ind[k]=el.checked?1:0;requestDraw();renderAnalysis()}});
@@ -909,8 +913,8 @@ const TOOLS={},CATS=['Favoris','Outils','Lignes de tendance','Gann et Fibonacci'
 function def(id,name,cat,n,ic,r,o){TOOLS[id]=Object.assign({id,name,cat,n,ic,r},o||{})}
 const rad=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 /* --- Lignes de tendance --- */
-def('trend','Ligne de tendance','Lignes de tendance',2,'⟋',(s,P,e)=>e.ln(P[0],P[1]));
-def('ray','Rayon','Lignes de tendance',2,'↗',(s,P,e)=>e.ln(P[0],e.ext(P[0],P[1],1)));
+def('trend','Ligne de tendance','Lignes de tendance',2,'⟋',(s,P,e)=>e.ln(s.xl?e.ext(P[0],P[1],-1):P[0],s.xr?e.ext(P[0],P[1],1):P[1]));
+def('ray','Rayon','Lignes de tendance',2,'↗',(s,P,e)=>e.ln(s.xl?e.ext(P[0],P[1],-1):P[0],e.ext(P[0],P[1],1)));
 def('info','Ligne d\'info','Lignes de tendance',2,'ⓘ',(s,P,e)=>{e.ln(P[0],P[1]);const a=s.pts[0],b=s.pts[1],dp=b.p-a.p,bars=Math.round(t2i(b.t)-t2i(a.t));e.txt(fmt(dp,e.d)+' ('+(dp/a.p*100).toFixed(2)+'%) · '+bars+' bougies',(P[0].x+P[1].x)/2,(P[0].y+P[1].y)/2-6)});
 def('ext','Ligne étendue','Lignes de tendance',2,'↔',(s,P,e)=>e.ln(e.ext(P[0],P[1],-1),e.ext(P[0],P[1],1)));
 def('angle','Angle de tendance','Lignes de tendance',2,'∠',(s,P,e)=>{e.ln(P[0],P[1]);e.ln(P[0],{x:P[1].x,y:P[0].y},[3,3]);const a=Math.atan2(P[0].y-P[1].y,P[1].x-P[0].x)*180/Math.PI;e.txt(a.toFixed(1)+'°',P[0].x+14,P[0].y-6)});
@@ -1054,7 +1058,7 @@ function drawShapes(E){
 /* --- Sélection, déplacement --- */
 function segDist(m,a,b){const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;let t=L?((m.x-a.x)*dx+(m.y-a.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(m.x-a.x-t*dx,m.y-a.y-t*dy)}
 function shapeHit(m){const lim=S.sel?[S.sel]:[];
- for(const h of S.hitA){if(Math.hypot(h.x-m.x,h.y-m.y)<=(S.sel===h.sh?11:8))return{sh:h.sh,anchor:h.i}}
+ for(const h of S.hitA){if(Math.hypot(h.x-m.x,h.y-m.y)<=(S.sel===h.sh?16:9))return{sh:h.sh,anchor:h.i}}
  for(let k=S.hit.length-1;k>=0;k--){const h=S.hit[k];if(segDist(m,h.a,h.b)<=6)return{sh:h.sh}}
  for(let k=S.hitB.length-1;k>=0;k--){const b=S.hitB[k];if(m.x>=b.x0&&m.x<=b.x1&&m.y>=b.y0&&m.y<=b.y1)return{sh:b.sh}}return null}
 function movePts(sh,orig,dx,dy){sh.pts=orig.map(p=>{const x=S.sc.X(t2i(p.t))+dx,y=S.sc.Y(p.p)+dy;return c2pt({x,y},0)})}
@@ -1073,7 +1077,7 @@ function finishShape(){const p=S.pend;if(!p||p.k!=='shape')return;const T=TOOLS[
 function startBrush(m){S.pend={k:'shape',id:S.tool,pts:[c2pt(m,0)],lm:m}}
 function moveBrush(m){const p=S.pend;if(!p||p.k!=='shape'||!p.lm)return;if(Math.hypot(m.x-p.lm.x,m.y-p.lm.y)>3){p.pts.push(c2pt(m,0));p.lm=m}}
 /* --- Barre de style, tiroir de dessin --- */
-function showSty(){const b=$('sty');if(!b)return;$('st_c').value=S.sel?S.sel.c:S.sty.c;$('st_w').value=String(S.sel?S.sel.w:S.sty.w);$('st_d').hidden=!S.sel;b.hidden=$('dr').hidden&&!S.sel}
+function showSty(){const b=$('sty');if(!b)return;$('st_c').value=S.sel?S.sel.c:S.sty.c;$('st_w').value=String(S.sel?S.sel.w:S.sty.w);$('st_d').hidden=!S.sel;{const tr=S.sel&&(S.sel.k==='trend'||S.sel.k==='ray');$('st_xl').hidden=!tr;$('st_xr').hidden=!(S.sel&&S.sel.k==='trend');$('st_xl').classList.toggle('on',!!(S.sel&&S.sel.xl));$('st_xr').classList.toggle('on',!!(S.sel&&S.sel.xr))}b.hidden=$('dr').hidden&&!S.sel}
 function buildDrawer(){const box=$('dr_body');if(!box)return;const cat=S.drcat||'Lignes de tendance';
  $('dr_tabs').replaceChildren(...CATS.map(c=>{const b=document.createElement('button');b.textContent=c;b.className=c===cat?'on':'';b.onclick=()=>{S.drcat=c;buildDrawer()};return b}));
  const items=cat==='Favoris'?S.fav.map(id=>TOOLS[id]).filter(Boolean):cat==='Outils'?[]:Object.values(TOOLS).filter(t=>t.cat===cat);
@@ -1088,6 +1092,9 @@ $('dr_btn').onclick=()=>{const dr=$('dr');dr.hidden=!dr.hidden;$('dr_btn').class
 $('st_c').oninput=()=>{const v=$('st_c').value;if(S.sel){S.sel.c=v;saveShp()}S.sty.c=v;save('sty',S.sty);requestDraw()};
 $('st_w').onchange=()=>{const v=+$('st_w').value;if(S.sel){S.sel.w=v;saveShp()}S.sty.w=v;save('sty',S.sty);requestDraw()};
 $('st_d').onclick=()=>doAct('del');
+$('st_xl').onclick=()=>{if(S.sel){S.sel.xl=!S.sel.xl;saveShp();showSty();requestDraw()}};$('st_xr').onclick=()=>{if(S.sel){S.sel.xr=!S.sel.xr;saveShp();showSty();requestDraw()}};
+/* migration : anciennes tendances (outil simple) -> lignes modifiables */
+try{let ch=0;Object.keys(S.draw||{}).forEach(pr=>{const a=S.draw[pr]||[],keep=[];a.forEach(o=>{if(o&&o.k==='t'&&isFinite(o.t1)&&isFinite(o.t2)){(S.shp[pr]=S.shp[pr]||[]).push({id:uid(),k:'ray',pts:[{t:o.t1,p:o.p1},{t:o.t2,p:o.p2}],c:'#e3a847',w:1.5});ch=1}else keep.push(o)});S.draw[pr]=keep});if(ch){saveShp();save('draw',S.draw)}}catch(e){}
 
 /* ======================= Backtesting ======================= */
 S.bt={cfg:{strat:'rs',p1:20,p2:50,dir:'both',ftrend:0,fema:0,fses:0,atr:1.5,rr:2,rev:0,maxb:0,cap:1000,risk:1,spread:1,show:1},res:null};
