@@ -1314,6 +1314,7 @@ rpUI();
 /* ===== IA : analyse fondamentale + filtre graphique (API Gemini, clé gratuite personnelle) ===== */
 S.ai={cfg:{model:'gemini-3.6-flash',web:false,auto:false,lead:120},fund:{},chart:{},busy:false,done:{}};
 try{Object.assign(S.ai.cfg,JSON.parse(localStorage.getItem('aicfg')||'{}'));S.ai.fund=JSON.parse(localStorage.getItem('aifund')||'{}');S.ai.chart=JSON.parse(localStorage.getItem('aichart')||'{}');S.ai.done=JSON.parse(localStorage.getItem('aidone')||'{}')}catch(e){}
+if(!/^gemini/i.test(S.ai.cfg.model||'')){S.ai.cfg.model='gemini-3.6-flash';S.ai.cfg.web=false}
 function aiKey(){try{return localStorage.getItem('gk')||''}catch(e){return ''}}
 function aiSaveAll(){save('aicfg',S.ai.cfg);save('aifund',S.ai.fund);save('aichart',S.ai.chart);save('aidone',S.ai.done)}
 function aiStatus(t,err){const e=$('ai_st');if(e){e.textContent=t||'';e.style.color=err?'var(--down)':'var(--mute)'}}
