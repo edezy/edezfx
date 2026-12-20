@@ -6,7 +6,7 @@
 :root{--bg:#0d1117;--panel:#141a22;--panel2:#1a222c;--line:#243040;--fg:#d9e0ea;--mute:#8896a8;--up:#2fb67c;--down:#e5534b;--accent:#e3a847;--accent-fg:#1a1204;--cloudUp:rgba(47,182,124,.16);--cloudDn:rgba(229,83,75,.16);--tenkan:#4da3ff;--kijun:#e5534b;--chikou:#b58cff;--vp:rgba(227,168,71,.28);--tpo:rgba(77,163,255,.30);--grid:rgba(136,150,168,.10);--hs:'Space Grotesk',system-ui,sans-serif;--bs:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;color-scheme:dark}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#eef1f5;--panel:#fff;--panel2:#f4f6f9;--line:#d5dce6;--fg:#18212d;--mute:#5d6b7e;--up:#14946049;--up:#14966a;--down:#d03a32;--accent:#b97a0c;--accent-fg:#fff;--cloudUp:rgba(20,150,106,.15);--cloudDn:rgba(208,58,50,.14);--tenkan:#1d6fd1;--kijun:#d03a32;--chikou:#7a4fd6;--vp:rgba(185,122,12,.30);--tpo:rgba(29,111,209,.28);--grid:rgba(93,107,126,.13);color-scheme:light}}
 :root[data-theme="light"]{--bg:#eef1f5;--panel:#fff;--panel2:#f4f6f9;--line:#d5dce6;--fg:#18212d;--mute:#5d6b7e;--up:#14966a;--down:#d03a32;--accent:#b97a0c;--accent-fg:#fff;--cloudUp:rgba(20,150,106,.15);--cloudDn:rgba(208,58,50,.14);--tenkan:#1d6fd1;--kijun:#d03a32;--chikou:#7a4fd6;--vp:rgba(185,122,12,.30);--tpo:rgba(29,111,209,.28);--grid:rgba(93,107,126,.13);color-scheme:light}
-*{box-sizing:border-box}
+*{box-sizing:border-box}[hidden]{display:none!important}
 body{background:var(--bg);color:var(--fg);font:14px/1.45 var(--bs)}
 .wrap{padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:12px 28px;max-width:1700px;margin:0 auto}
 header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding-bottom:12px}
@@ -203,6 +203,9 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
 </div>
 <footer class="foot">eDeZfx est un outil d'analyse personnel : il ne passe aucun ordre. Les prix des fournisseurs peuvent différer de ceux de votre courtier MT5. Le trading comporte un risque de perte en capital. Ichimoku RS d'après RickSimpson (CC BY-NC-SA 4.0).</footer>
 </div>
+<script>
+window.addEventListener('error',function(e){var d=document.getElementById('jserr');if(!d){d=document.createElement('div');d.id='jserr';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99;background:#b3261e;color:#fff;font:12px monospace;padding:8px 12px;white-space:pre-wrap';document.body.appendChild(d)}d.textContent='Erreur eDeZfx : '+e.message+' (ligne '+e.lineno+', colonne '+e.colno+') · '+navigator.userAgent.slice(0,90)});
+</script>
 <script>
 const $=id=>document.getElementById(id);
 const PAIRS=[
