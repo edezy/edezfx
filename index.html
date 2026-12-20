@@ -139,7 +139,7 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
   <canvas id="cv"></canvas>
  </main>
  <aside class="panel">
-  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p5">Backtest</button><button data-p="p2">Actualités</button></div>
+  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="p2">Actualités</button></div>
   <section class="pane on" id="p1">
    <div class="verdict" id="verdict"></div>
    <div class="rows" id="rows"></div>
@@ -181,6 +181,26 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
    <p class="note" id="mac_msg"></p>
    <p class="note">Colonnes : taux directeur, inflation, croissance, chômage. Le score de chaque devise compare les 8 économies entre elles (taux : poids fort, croissance : moyen, chômage : négatif, inflation : faible). Les chiffres de la Banque mondiale sont annuels et en retard : ils donnent un biais de fond, pas un signal d'entrée. Saisissez les taux et mettez les chiffres à jour vous-même après chaque publication.</p>
    <p class="note"><b>Limites honnêtes :</b> ces moteurs appliquent des règles fixes et affichées. Ils ne prédisent pas l'avenir, ne connaissent pas les décisions des banques centrales avant leur annonce et ne remplacent pas votre jugement. Vérifiez toujours la fiabilité passée, puis testez sur compte démo avant de risquer de l'argent.</p>
+  </section>
+  <section class="pane" id="p7">
+   <div class="verdict" style="font-size:16px">Replay<small>rejouez le marché bougie par bougie</small></div>
+   <p class="note">Choisissez une date passée (heure GMT) : le graphique repart de ce moment, sans montrer la suite, puis avance bougie par bougie. Passez vos ordres comme en réel.</p>
+   <form class="ev" onsubmit="return false"><label class="note full">Date et heure de départ (GMT)<input type="datetime-local" id="rp_d"></label>
+    <label class="note">Capital ($)<input id="rp_cap" type="number" min="1" step="any"></label><label class="note">Risque par trade (%)<input id="rp_risk" type="number" min="0.1" step="0.1"></label>
+    <label class="note">Spread (pips)<input id="rp_spr" type="number" min="0" step="0.1"></label><label class="note">Glissement (pips)<input id="rp_slip" type="number" min="0" step="0.1"></label></form>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="rp_start">Démarrer le replay</button><button class="btn ghost" id="rp_more">Charger plus d'historique</button><button class="btn ghost" id="rp_exit" hidden>Quitter le replay</button></div>
+   <p class="note" id="rp_msg" style="color:var(--accent)"></p>
+   <div id="rp_ctrl" hidden style="display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn" id="rp_play">▶ Lecture</button><button class="btn ghost" id="rp_step">+1 bougie</button><button class="btn ghost" id="rp_step10">+10</button>
+     <select id="rp_speed" aria-label="Vitesse" style="background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:6px"><option value="1000">Lent</option><option value="500">Normal</option><option value="200">Rapide</option><option value="50">Très rapide</option></select></div>
+    <p class="note">Raccourcis : flèche droite = +1 bougie, espace = lecture / pause.</p>
+    <div class="rows" id="rp_info"></div>
+    <form class="ev" onsubmit="return false"><label class="note">Stop loss (pips)<input id="rp_sl" type="number" min="1" step="any"></label><label class="note">Objectif (ratio, 0 = aucun)<input id="rp_rr" type="number" min="0" step="0.1"></label></form>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="rp_buy" style="background:var(--up);color:#fff">▲ Acheter</button><button class="btn" id="rp_sell" style="background:var(--down);color:#fff">▼ Vendre</button><button class="btn ghost" id="rp_atr">Stop = 1,5 ATR</button></div>
+    <div class="rows" id="rp_pos"></div><div id="rp_stats"></div><canvas id="rp_eq" hidden style="width:100%"></canvas>
+    <div class="ph" style="padding:4px 0;border:0">Journal des trades</div><div class="btl" id="rp_j"></div>
+   </div>
+   <p class="note"><b>Règles réalistes appliquées :</b> les indicateurs ne voient que le passé · achat exécuté au prix demandé (ask = prix + spread), vente au prix affiché (bid) · glissement ajouté à l'entrée et aux stops · stop et objectif surveillés dès la bougie suivante · si les deux sont touchés dans la même bougie, le stop passe d'abord · si une bougie ouvre au-delà du stop (gap), la sortie se fait à l'ouverture · taille de position calculée par le risque choisi. Non simulés : swaps, commissions, rejets d'ordre, liquidité réduite pendant les annonces.</p>
   </section>
   <section class="pane" id="p5">
    <div class="verdict" style="font-size:16px">Backtest<small>teste une stratégie sur l'historique chargé</small></div>
@@ -278,9 +298,9 @@ function simTick(){
  afterData()}
 /* ---------- Données en direct ---------- */
 function setMode(m,msg){S.mode=m;$('dot').className='dot '+(m==='live'?'live':'sim');
- $('mode').textContent=m==='live'?'En direct · '+S.pair.s:(m==='csv'?'Fichier CSV':'Simulation');
- const w=$('warn');w.hidden=m==='live';w.className='warn'+(m==='csv'?' csv':'');
- w.textContent=m==='csv'?'Historique importé : ce n\'est pas un flux en temps réel.':(S.pair.bin?'DONNÉES SIMULÉES (connexion à Binance impossible). Ne prenez aucune position sur ces prix.':'DONNÉES SIMULÉES. Ne prenez aucune position sur ces prix. Pour les prix réels, créez une clé gratuite sur twelvedata.com et collez-la dans « Données ».');
+ $('mode').textContent=m==='live'?'En direct · '+S.pair.s:(m==='csv'?'Fichier CSV':m==='replay'?'Replay · '+S.pair.s:'Simulation');
+ const w=$('warn');w.hidden=m==='live';w.className='warn'+(m==='csv'||m==='replay'?' csv':'');
+ w.textContent=m==='replay'?'REPLAY : historique rejoué bougie par bougie. Ce n\'est pas le marché en direct.':m==='csv'?'Historique importé : ce n\'est pas un flux en temps réel.':(S.pair.bin?'DONNÉES SIMULÉES (connexion à Binance impossible). Ne prenez aucune position sur ces prix.':'DONNÉES SIMULÉES. Ne prenez aucune position sur ces prix. Pour les prix réels, créez une clé gratuite sur twelvedata.com et collez-la dans « Données ».');
  if(msg!==undefined)$('cfgmsg').textContent=msg}
 function stopLive(){if(S.oaAbort){try{S.oaAbort.abort()}catch(e){}S.oaAbort=null}if(S.ws){try{S.ws.close()}catch(e){}S.ws=null}clearInterval(S.poll);S.poll=null}
 async function ftimeout(url,ms=5000,opt){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);try{return await fetch(url,Object.assign({signal:ac.signal},opt||{}))}finally{clearTimeout(t)}}
@@ -332,6 +352,7 @@ async function loadOanda(){const inst=S.pair.s.replace('/','_');
   catch(e){if(mine.signal.aborted)return}await new Promise(r=>setTimeout(r,3000))}})();
  setMode('live','OANDA connecté ('+(S.oa.env==='live'?'réel':'démo')+') : bougies en prix moyen, flux de prix en continu.')}
 async function loadData(){
+ if(S.rp&&S.rp.on&&typeof rpAbort==='function')rpAbort();
  stopLive();S.pend=null;
  if(S.mode==='csv'&&S.csvData){S.candles=S.csvData;afterData(true);return}
  if(S.forceSim){S.candles=simHistory(S.pair,S.tf,S.depth||700);setMode('sim','Données simulées (mode choisi).');afterData(true);return}
@@ -464,6 +485,7 @@ function draw(){
    ctx.strokeStyle=col.mute;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(tx(o.t1),Y(o.p1));ctx.lineTo(tx(o.t2),Y(o.p2));ctx.stroke();ctx.setLineDash([])}});
  ctx.lineWidth=1;
  drawShapes({ctx,X,Y,pW,mH,lo,hi,col,N,d,bw,IX,PY,mp,sc,C});
+ if(typeof drawRP==='function')drawRP({ctx,X,Y,pW,mH,lo,hi,col,N,bw,C});
  if(typeof drawBT==='function')drawBT({ctx,X,Y,pW,mH,lo,hi,col,N,bw,C});
  /* Plan de position */
  const pls=[];if(S.plan[S.pair.s])pls.push(S.plan[S.pair.s]);
@@ -636,7 +658,7 @@ function renderWatch(){
  if(!wBuilt){$('watch').replaceChildren(...PAIRS.map(p=>{const b=document.createElement('button');b.className='wi';b.dataset.s=p.s;b.innerHTML='<b></b><span></span><i></i><i style="text-align:right"></i>';b.firstChild.textContent=p.s;
   b.onclick=()=>{S.pair=p;S.mode='sim';S.csvData=null;S.csvSec=null;S.view=defView();S.pend=null;loadData()};return b}));wBuilt=true}
  document.querySelectorAll('.wi').forEach(b=>{const p=PAIRS.find(x=>x.s===b.dataset.s),px=S.px[p.s],ch=(px/S.open0[p.s]-1)*100;
-  b.classList.toggle('on',p===S.pair);const [,sp,i1,i2]=b.children;const stale=S.mode==='live'&&!S.loaded[p.s];sp.textContent=stale?'–':fmt(px,p.d);i1.textContent=p.bin?'Crypto':/^XA[UG]/.test(p.s)?'Métal':'Forex';i2.textContent=stale?'':(ch>=0?'+':'')+ch.toFixed(2)+'%';i2.className=ch>=0?'up':'dn'})}
+  b.classList.toggle('on',p===S.pair);const [,sp,i1,i2]=b.children;const stale=(S.mode==='live'||S.mode==='replay')&&!S.loaded[p.s];sp.textContent=stale?'–':fmt(px,p.d);i1.textContent=p.bin?'Crypto':/^XA[UG]/.test(p.s)?'Métal':'Forex';i2.textContent=stale?'':(ch>=0?'+':'')+ch.toFixed(2)+'%';i2.className=ch>=0?'up':'dn'})}
 /* ---------- Unités de temps, thème, données ---------- */
 $('tfs').replaceChildren(...Object.keys(TFS).map(k=>{const b=document.createElement('button');b.textContent=k;b.dataset.tf=k;b.onclick=()=>{S.tf=k;S.mode='sim';S.csvData=null;S.csvSec=null;S.pend=null;document.querySelectorAll('#tfs button').forEach(x=>x.classList.toggle('on',x===b));loadData()};if(k===S.tf)b.className='on';return b}));
 $('theme').onclick=()=>{const r=document.documentElement,eff=r.dataset.theme||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');r.dataset.theme=eff==='light'?'dark':'light';requestDraw()};
@@ -1205,6 +1227,69 @@ async function wbFill(){const WB={USD:'USA',EUR:'EMU',GBP:'GBR',JPY:'JPN',CHF:'C
  await Promise.all(CURS.flatMap(c=>[['infl','FP.CPI.TOTL.ZG'],['gdp','NY.GDP.MKTP.KD.ZG'],['unemp','SL.UEM.TOTL.ZS']].map(async([k,code])=>{try{const j=await (await ftimeout(`https://api.worldbank.org/v2/country/${WB[c]}/indicator/${code}?format=json&mrnev=1`,9000)).json(),x=j&&j[1]&&j[1][0];if(x&&x.value!=null){S.mac[c][k]=(+x.value).toFixed(1);ok++}else ko++}catch(e){ko++}})));
  try{localStorage.setItem('mac',JSON.stringify(S.mac))}catch(e){}msg.textContent=ok?ok+' valeurs chargées (dernières données annuelles disponibles, avec du retard). Les taux directeurs sont à saisir à la main.':'Banque mondiale inaccessible depuis cette page : saisissez les valeurs à la main.';engRun()}
 $('eng_go').onclick=engRun;$('mac_wb').onclick=wbFill;renderMac();renderEng();
+
+/* ======================= Replay : test en conditions réelles, bougie par bougie ======================= */
+S.rp={on:false,full:[],idx:0,play:false,timer:null,open:[],closed:[],bal:1000,cap:1000,cfg:{cap:1000,risk:1,spread:1,slip:.3,sl:15,rr:2,speed:500}};
+try{Object.assign(S.rp.cfg,JSON.parse(localStorage.getItem('rpcfg')||'{}'))}catch(e){}
+const rpPip=()=>pipSize(S.pair),rpC=()=>S.candles[S.candles.length-1];
+function rpMsg(t){$('rp_msg').textContent=t||''}
+function rpLots(dist,entry,risk){const s=S.pair.s;if(S.pair.bin)return risk/dist;if(s.startsWith('XAU'))return risk/(dist*100);if(s.startsWith('XAG'))return risk/(dist*5000);return risk/(dist*1e5*qUSD(s,entry))}
+function rpStart(){const v=$('rp_d').value;if(!v){rpMsg('Choisissez une date et une heure (heure GMT).');return}
+ const src=S.rp.on?S.rp.full:S.candles,t0=Date.parse(v+':00Z')/1000;if(!src.length)return;
+ if(t0<src[0].t){rpMsg('Cette date est avant le début de l\'historique chargé ('+new Date(src[0].t*1000).toISOString().slice(0,16).replace('T',' ')+' GMT). Appuyez sur « Charger plus d\'historique » dans l\'onglet Backtest, puis réessayez.');return}
+ let idx=-1;for(let i=0;i<src.length;i++){if(src[i].t<=t0)idx=i;else break}
+ if(idx<150){rpMsg('Il faut au moins 150 bougies avant la date de départ pour calculer les indicateurs. Choisissez une date plus récente ou chargez plus d\'historique.');return}
+ if(idx>=src.length-2){rpMsg('Choisissez une date plus ancienne : il doit rester des bougies à rejouer.');return}
+ rpPause();stopLive();S.rp.full=src.slice();S.rp.idx=idx;S.rp.on=true;S.rp.open=[];S.rp.closed=[];S.rp.cap=S.rp.cfg.cap;S.rp.bal=S.rp.cfg.cap;S.rp.eq=[S.rp.bal];
+ S.pend=null;setMode('replay');S.candles=S.rp.full.slice(0,idx+1);S.px[S.pair.s]=rpC().c;S.view=defView();autoY();afterData(true);rpMsg('Replay lancé. Chaque pas révèle une bougie fermée. Vous ne voyez jamais la suite.');rpUI()}
+function rpAbort(){rpPause();S.rp.on=false;rpUI()}
+function rpPause(){S.rp.play=false;if(S.rp.timer){clearInterval(S.rp.timer);S.rp.timer=null}const b=$('rp_play');if(b)b.textContent='▶ Lecture'}
+function rpPlay(){if(!S.rp.on)return;if(S.rp.play){rpPause();return}S.rp.play=true;$('rp_play').textContent='⏸ Pause';S.rp.timer=setInterval(()=>rpStep(1),S.rp.cfg.speed)}
+function rpStep(n){if(!S.rp.on)return;for(let k=0;k<n;k++){if(S.rp.idx>=S.rp.full.length-1){rpPause();rpMsg('Fin de l\'historique chargé.');break}
+  S.rp.idx++;const c={...S.rp.full[S.rp.idx]};S.candles.push(c);S.px[S.pair.s]=c.c;rpProcess(c);if(S.rp.bal<=0){rpPause();rpMsg('Capital épuisé.');break}}
+ afterData();rpUI()}
+function rpProcess(c){const pip=rpPip(),sp=S.rp.cfg.spread*pip,sl_=S.rp.cfg.slip*pip;
+ S.rp.open=S.rp.open.filter(tr=>{let x=null,why='';
+  if(tr.side==='long'){if(c.o<=tr.sl){x=c.o-sl_;why='stop loss (gap)'}else if(c.l<=tr.sl){x=tr.sl-sl_;why='stop loss'}else if(c.h>=tr.tp){x=tr.tp;why='take profit'}}
+  else{if(c.o+sp>=tr.sl){x=c.o+sp+sl_;why='stop loss (gap)'}else if(c.h+sp>=tr.sl){x=tr.sl+sl_;why='stop loss'}else if(c.l+sp<=tr.tp){x=tr.tp;why='take profit'}}
+  if(x==null)return true;rpFinish(tr,x,why,c);return false})}
+function rpFinish(tr,x,why,c){const d=tr.side==='long'?1:-1,R=d*(x-tr.entry)/tr.dist,pnl=tr.riskAmt*R;S.rp.bal+=pnl;S.rp.eq.push(S.rp.bal);
+ S.rp.closed.push({...tr,x,R,pnl,why,xi:S.rp.idx,xt:c?c.t:rpC().t});try{localStorage.setItem('rpj',JSON.stringify(S.rp.closed.slice(-200).map(t=>({s:S.pair.s,tf:S.tf,side:t.side,e:t.entry,x:t.x,R:+t.R.toFixed(2),t:t.t,why:t.why}))))}catch(e){}}
+function rpOpen(side){if(!S.rp.on)return;const cfg=S.rp.cfg,pip=rpPip(),c=rpC(),sp=cfg.spread*pip,sl=cfg.slip*pip,dist=Math.max(3*pip,cfg.sl*pip);
+ const entry=side==='long'?c.c+sp+sl:c.c-sl,stop=side==='long'?entry-dist:entry+dist,tp=cfg.rr>0?(side==='long'?entry+dist*cfg.rr:entry-dist*cfg.rr):(side==='long'?1e12:-1e12);
+ const riskAmt=S.rp.bal*cfg.risk/100;S.rp.open.push({id:uid(),side,entry,sl:stop,tp,dist,riskAmt,lots:rpLots(dist,entry,riskAmt),t:c.t,i:S.rp.idx});
+ rpMsg((side==='long'?'Achat':'Vente')+' exécuté à '+fmt(entry,pd())+' (spread et glissement inclus). Stop et objectif surveillés à partir de la prochaine bougie.');afterData();rpUI()}
+function rpCloseTr(tr){const c=rpC(),pip=rpPip(),sp=S.rp.cfg.spread*pip,sl=S.rp.cfg.slip*pip,x=tr.side==='long'?c.c-sl:c.c+sp+sl;S.rp.open=S.rp.open.filter(t=>t!==tr);rpFinish(tr,x,'clôture manuelle',c);afterData();rpUI()}
+function rpUI(){const on=S.rp.on;$('rp_ctrl').hidden=!on;$('rp_exit').hidden=!on;$('rp_start').textContent=on?'Repartir de cette date':'Démarrer le replay';
+ if(!on){requestDraw();return}
+ const c=rpC(),pip=rpPip(),d=pd(),sp=S.rp.cfg.spread*pip;let fl=0;S.rp.open.forEach(tr=>{const mark=tr.side==='long'?c.c:c.c+sp;fl+=tr.riskAmt*(tr.side==='long'?1:-1)*(mark-tr.entry)/tr.dist});
+ $('rp_info').innerHTML=row('Bougie actuelle',new Date(c.t*1000).toISOString().slice(0,16).replace('T',' ')+' GMT · '+(S.rp.idx+1)+' / '+S.rp.full.length,fmt(c.c,d))
+  +row('Capital',S.rp.cap.toFixed(2)+' $ au départ',S.rp.bal.toFixed(2)+' $',S.rp.bal>=S.rp.cap?'up':'dn')+row('Positions ouvertes','Résultat flottant',(fl>=0?'+':'')+fl.toFixed(2)+' $',fl>=0?'up':'dn');
+ $('rp_pos').replaceChildren(...S.rp.open.map(tr=>{const w=document.createElement('div');w.className='row';const sp_=document.createElement('span'),b=document.createElement('b');b.textContent=(tr.side==='long'?'ACHAT ':'VENTE ')+fmt(tr.entry,d);b.className=tr.side==='long'?'up':'dn';sp_.append(b,'SL '+fmt(tr.sl,d)+' · TP '+(Math.abs(tr.tp)>1e9?'aucun':fmt(tr.tp,d))+' · '+tr.lots.toFixed(S.pair.bin?4:2)+(S.pair.bin?' unités':' lot'));
+  const bt=document.createElement('button');bt.className='btn ghost';bt.style.cssText='margin-left:auto;padding:3px 8px';bt.textContent='Clôturer';bt.onclick=()=>rpCloseTr(tr);w.append(sp_,bt);return w}));
+ const cl=S.rp.closed,w=cl.filter(t=>t.R>0),gw=w.reduce((s,t)=>s+t.R,0),gl=-cl.filter(t=>t.R<=0).reduce((s,t)=>s+t.R,0);let pk=S.rp.cap,dd=0;S.rp.eq.forEach(v=>{pk=Math.max(pk,v);dd=Math.max(dd,(pk-v)/pk)});
+ $('rp_stats').innerHTML=cl.length?'<div class="btg">'+[['Trades',cl.length,''],['Réussite',(w.length/cl.length*100).toFixed(0)+' %',''],['Facteur de profit',gl?(gw/gl).toFixed(2):'∞',gw>=gl?'up':'dn'],['Résultat',((S.rp.bal/S.rp.cap-1)*100).toFixed(2)+' %',S.rp.bal>=S.rp.cap?'up':'dn'],['Espérance',(cl.reduce((s,t)=>s+t.R,0)/cl.length).toFixed(2)+' R',''],['Drawdown max','−'+(dd*100).toFixed(1)+' %','dn']].map(([k,v,c])=>`<div><small>${k}</small><b class="${c}">${v}</b></div>`).join('')+'</div>':'';
+ const j=$('rp_j');j.replaceChildren(...cl.slice().reverse().slice(0,60).map(t=>{const b=document.createElement('button');const f=x=>new Date(x*1000).toISOString().slice(5,16).replace('T',' ');b.innerHTML=`<span class="${t.side==='long'?'up':'dn'}">${t.side==='long'?'ACHAT':'VENTE'}</span><span>${f(t.t)}</span><span>${fmt(t.entry,d)} → ${fmt(t.x,d)}</span><em class="${t.R>0?'up':'dn'}">${t.R>0?'+':''}${t.R.toFixed(2)} R</em><small>${t.why}</small>`;return b}));
+ const cq=$('rp_eq');if(cl.length){cq.hidden=false;const W=cq.clientWidth||300,H=90,dpr=devicePixelRatio||1;cq.width=W*dpr;cq.height=H*dpr;cq.style.height=H+'px';const x=cq.getContext('2d');x.scale(dpr,dpr);const e=S.rp.eq,mn=Math.min(...e),mx=Math.max(...e),X_=i=>6+i/Math.max(1,e.length-1)*(W-12),Y_=v=>H-8-(v-mn)/((mx-mn)||1)*(H-16);
+  x.strokeStyle=S.rp.bal>=S.rp.cap?css('--up'):css('--down');x.lineWidth=1.5;x.beginPath();e.forEach((v,i)=>i?x.lineTo(X_(i),Y_(v)):x.moveTo(X_(i),Y_(v)));x.stroke()}else cq.hidden=true;
+ requestDraw()}
+function drawRP(E){if(!S.rp.on)return;const {ctx,X,Y,pW,col,lo,hi}=E,d=pd();ctx.save();ctx.font='10px '+css('--mono');
+ S.rp.closed.forEach(t=>{if(t.xi<lo||t.i>hi)return;const x1=X(t.i),x2=X(t.xi),c=t.R>0?col.up:col.dn;ctx.strokeStyle=c;ctx.globalAlpha=.8;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(x1,Y(t.entry));ctx.lineTo(x2,Y(t.x));ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;ctx.fillStyle=c;ctx.beginPath();ctx.arc(x2,Y(t.x),3.5,0,6.2832);ctx.fill();ctx.fillText((t.R>0?'+':'')+t.R.toFixed(1)+'R',x2+5,Y(t.x)-4)});
+ S.rp.open.forEach(tr=>{const x0=Math.max(0,X(tr.i)),L=(y,c,dash,txt)=>{ctx.strokeStyle=c;ctx.setLineDash(dash);ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(pW,y);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=c;ctx.fillText(txt,x0+4,y-3)};
+  const yl=Y(tr.entry);L(yl,tr.side==='long'?col.up:col.dn,[],(tr.side==='long'?'ACHAT ':'VENTE ')+fmt(tr.entry,d));L(Y(tr.sl),col.dn,[5,3],'SL '+fmt(tr.sl,d));if(Math.abs(tr.tp)<1e9)L(Y(tr.tp),col.up,[5,3],'TP '+fmt(tr.tp,d))});
+ ctx.restore()}
+/* branchement interface */
+const cfgIn=[['rp_cap','cap'],['rp_risk','risk'],['rp_spr','spread'],['rp_slip','slip'],['rp_sl','sl'],['rp_rr','rr']];
+cfgIn.forEach(([id,k])=>{$(id).value=S.rp.cfg[k];$(id).onchange=()=>{S.rp.cfg[k]=Math.max(0,+$(id).value||0);try{localStorage.setItem('rpcfg',JSON.stringify(S.rp.cfg))}catch(e){}}});
+$('rp_speed').value=String(S.rp.cfg.speed);$('rp_speed').onchange=()=>{S.rp.cfg.speed=+$('rp_speed').value;try{localStorage.setItem('rpcfg',JSON.stringify(S.rp.cfg))}catch(e){}if(S.rp.play){rpPause();rpPlay()}};
+$('rp_start').onclick=rpStart;$('rp_play').onclick=rpPlay;$('rp_step').onclick=()=>{rpPause();rpStep(1)};$('rp_step10').onclick=()=>{rpPause();rpStep(10)};
+$('rp_buy').onclick=()=>rpOpen('long');$('rp_sell').onclick=()=>rpOpen('short');
+$('rp_atr').onclick=()=>{if(!S.rp.on)return;const R=rsGet(),a=R.a14[R.N-1];if(a>0){$('rp_sl').value=(1.5*a/rpPip()).toFixed(1);$('rp_sl').onchange()}};
+$('rp_exit').onclick=()=>{rpAbort();S.mode='sim';loadData()};
+$('rp_more').onclick=async()=>{rpMsg('Chargement de l\'historique…');await loadMore();rpMsg('Historique chargé : '+S.candles.length+' bougies. Choisissez la date puis démarrez.')};
+(()=>{const d=new Date(Date.now()-7*86400e3);d.setUTCMinutes(0,0,0);$('rp_d').value=d.toISOString().slice(0,16)})();
+addEventListener('keydown',e=>{if(!S.rp.on||/INPUT|SELECT|TEXTAREA/.test((e.target||{}).tagName||''))return;if(e.key==='ArrowRight'){e.preventDefault();rpPause();rpStep(1)}else if(e.key===' '){e.preventDefault();rpPlay()}});
+rpUI();
 
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
