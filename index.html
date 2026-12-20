@@ -187,6 +187,8 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
   <section class="pane" id="p8">
    <div class="verdict" style="font-size:16px">IA : actualités et graphique<small>nécessite votre clé API Anthropic</small></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn aibtn" id="ai_b">Analyse complète</button><button class="btn ghost aibtn" id="ai_f">Fondamentale seule</button><button class="btn ghost aibtn" id="ai_c">Filtre graphique seul</button></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ai_cp">Copier pour Claude (sans clé, gratuit)</button></div>
+   <textarea id="ai_ta" hidden rows="6" readonly style="width:100%;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;font:11px var(--mono)"></textarea>
    <p class="note" id="ai_st"></p>
    <div id="ai_out"></div>
    <details class="aid"><summary>Réglages IA et clé API</summary>
@@ -1413,6 +1415,15 @@ function aiInit(){const m=$('ai_model'),w=$('ai_web'),a=$('ai_auto'),l=$('ai_lea
  $('ai_del').onclick=()=>{try{localStorage.removeItem('aik')}catch(e){}k.placeholder='sk-ant-…';aiStatus('Clé effacée de ce navigateur.')};
  $('ai_f').onclick=()=>aiRun('fund');$('ai_c').onclick=()=>aiRun('chart');$('ai_b').onclick=()=>aiRun('both');
  if(!aiKey())document.querySelector('.aid').open=true;renderAI();setInterval(aiAuto,30000);aiAuto()}
+
+/* ---- copier pour Claude (sans clé API) ---- */
+function aiCopyText(){const r=engAnalyze();if(r.err)return{err:r.err};const snap=aiSnap(r);snap.donnees_macro_saisies=aiMac();
+ const t='Tu es mon analyste trading. Analyse '+S.pair.s+' (unité de temps '+S.tf+') à partir des données ci-dessous (heure GMT).\n\n1) FONDAMENTAL : recherche sur le web les dernières nouvelles réelles (banques centrales, inflation, emploi, PIB, géopolitique) et les annonces à venir pour les devises concernées. Donne une tendance ACHAT / VENTE / NEUTRE avec, pour chaque raison, un pourcentage (total 100 %) et une explication simple. N\'invente aucun chiffre, cite tes sources.\n2) GRAPHIQUE : filtre mon entrée avec les données du JSON (Ichimoku, moyennes, RSI, ATR, zones, session, annonces, fiabilité passée). Dis ACHETER / VENDRE / ATTENDRE, liste les filtres validés ou refusés, puis propose entrée, stop loss, objectif 1, objectif 2 et ce qui annule l\'idée.\n3) DÉCISION FINALE : confirme une direction seulement si 1) et 2) concordent, sinon dis ATTENDRE. Réponds en français simple.\n\nDonnées JSON :\n'+JSON.stringify(snap);
+ return{t,mock:S.mode==='sim'}}
+$('ai_cp').onclick=async()=>{const r=aiCopyText();if(r.err){aiStatus(r.err,1);return}
+ const msg=r.mock?'Attention : données simulées, passez en données réelles avant d\'envoyer.':'';
+ try{await navigator.clipboard.writeText(r.t);aiStatus('Copié ('+r.t.length+' caractères). Collez-le dans la conversation avec Claude. '+msg,!!msg);return}catch(e){}
+ const ta=$('ai_ta');ta.hidden=false;ta.value=r.t;ta.select();aiStatus('Copie automatique refusée : le texte est affiché ci-dessous, sélectionnez-le et copiez-le. '+msg,true)};
 aiInit();
 
 /* ---------- Démarrage ---------- */
