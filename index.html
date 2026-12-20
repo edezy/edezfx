@@ -185,22 +185,22 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
    <p class="note"><b>Limites honnêtes :</b> ces moteurs appliquent des règles fixes et affichées. Ils ne prédisent pas l'avenir, ne connaissent pas les décisions des banques centrales avant leur annonce et ne remplacent pas votre jugement. Vérifiez toujours la fiabilité passée, puis testez sur compte démo avant de risquer de l'argent.</p>
   </section>
   <section class="pane" id="p8">
-   <div class="verdict" style="font-size:16px">IA : actualités et graphique<small>nécessite votre clé API Anthropic</small></div>
+   <div class="verdict" style="font-size:16px">IA : actualités et graphique<small>clé Gemini gratuite, ou bouton Copier pour Claude</small></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn aibtn" id="ai_b">Analyse complète</button><button class="btn ghost aibtn" id="ai_f">Fondamentale seule</button><button class="btn ghost aibtn" id="ai_c">Filtre graphique seul</button></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ai_cp">Copier pour Claude (sans clé, gratuit)</button></div>
    <textarea id="ai_ta" hidden rows="6" readonly style="width:100%;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;font:11px var(--mono)"></textarea>
    <p class="note" id="ai_st"></p>
    <div id="ai_out"></div>
-   <details class="aid"><summary>Réglages IA et clé API</summary>
-    <div class="rsr"><span>Clé API Anthropic</span><input id="ai_key" type="password" autocomplete="off" style="margin-left:auto;min-width:0;flex:1"></div>
-    <div class="rsr"><span>Modèle</span><select id="ai_model"><option value="claude-sonnet-5-5">Sonnet 5.5 (équilibré)</option><option value="claude-haiku-5-5">Haiku 5.5 (économique)</option><option value="claude-opus-5-5">Opus 5.5 (le plus fort)</option></select></div>
-    <div class="rsr"><span>Recherche web (actualités réelles)</span><input id="ai_web" type="checkbox"></div>
+   <details class="aid"><summary>Réglages IA et clé Gemini (gratuite)</summary>
+    <div class="rsr"><span>Clé API Gemini</span><input id="ai_key" type="password" autocomplete="off" style="margin-left:auto;min-width:0;flex:1"></div>
+    <div class="rsr"><span>Modèle</span><input id="ai_model" list="ai_list" autocomplete="off" style="margin-left:auto;min-width:0;flex:1"><datalist id="ai_list"><option value="gemini-3.6-flash"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"></datalist></div>
+    <div class="rsr"><span>Recherche Google (souvent payante)</span><input id="ai_web" type="checkbox"></div>
     <div class="rsr"><span>Analyse automatique avant annonce</span><input id="ai_auto" type="checkbox"></div>
     <div class="rsr"><span>Lancer avant l'annonce</span><select id="ai_lead"><option value="30">30 min</option><option value="120">2 h</option><option value="1440">24 h</option><option value="10080">7 jours</option></select></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ai_save">Enregistrer</button><button class="btn ghost" id="ai_del">Effacer la clé</button></div>
-    <p class="note">Comment obtenir la clé : console.anthropic.com → créer un compte → Billing : ajouter un petit crédit (5 $) et fixer une limite mensuelle → API keys : Create key. Elle reste uniquement dans ce navigateur. Ne la partagez jamais, ne la photographiez pas.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ai_save">Enregistrer</button><button class="btn ghost" id="ai_test">Tester la clé</button><button class="btn ghost" id="ai_del">Effacer la clé</button></div>
+    <p class="note">Obtenir la clé gratuite : aistudio.google.com → connexion avec un compte Google → « Get API key » → « Create API key ». Collez-la ici, puis « Enregistrer » et « Tester la clé ». Elle reste uniquement dans ce navigateur : ne la partagez pas et ne la photographiez pas. L'offre gratuite a des limites par minute et par jour, et Google peut utiliser vos requêtes gratuites pour améliorer ses produits : n'envoyez rien de privé.</p>
    </details>
-   <p class="note"><b>À lire :</b> les pourcentages indiquent l'importance que l'IA donne à chaque raison (total 100 %). Ce ne sont pas des probabilités de gain. L'IA peut se tromper et ses informations web peuvent être incomplètes. Vérifiez toujours les annonces sur votre calendrier avant d'ouvrir une position. Chaque analyse consomme un peu de crédit Anthropic.</p>
+   <p class="note"><b>À lire :</b> les pourcentages indiquent l'importance que l'IA donne à chaque raison (total 100 %). Ce ne sont pas des probabilités de gain. L'IA peut se tromper et ses informations web peuvent être incomplètes. Vérifiez toujours les annonces sur votre calendrier avant d'ouvrir une position. Sans recherche web, l'IA fondamentale s'appuie sur les titres d'actualité du site et sur ses connaissances, qui peuvent dater : pour des nouvelles réellement à jour, utilisez « Copier pour Claude ».</p>
   </section>
   <section class="pane" id="p7">
    <div class="verdict" style="font-size:16px">Replay<small>rejouez le marché bougie par bougie</small></div>
@@ -717,7 +717,7 @@ $('evf').onsubmit=e=>{e.preventDefault();EV.push({ts:Date.parse($('evd').value+'
 async function loadNews(){const box=$('hl');box.innerHTML='<p class="note">Chargement…</p>';let items=[];
  for(const f of ['https://www.fxstreet.com/rss/news','https://www.forexlive.com/feed/news']){try{const j=await (await ftimeout('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(f),6000)).json();if(j.items)items.push(...j.items.slice(0,8).map(x=>({...x,src:j.feed&&j.feed.title||''})))}catch(e){}}
  if(!items.length){box.innerHTML='<p class="note">Les titres ne sont pas disponibles depuis cette page (connexion externe bloquée). Ouvrez le fichier en local pour les voir, ou utilisez les calendriers ci-dessus.</p>';return}
- items.sort((a,b)=>Date.parse(b.pubDate+'Z')-Date.parse(a.pubDate+'Z'));
+ items.sort((a,b)=>Date.parse(b.pubDate+'Z')-Date.parse(a.pubDate+'Z'));S.headlines=items.slice(0,14).map(x=>({titre:x.title,source:x.src,date:x.pubDate}));
  box.replaceChildren(...items.slice(0,14).map(x=>{const a=document.createElement('a');if(/^https:\/\//.test(x.link)){a.href=x.link;a.target='_blank';a.rel='noopener'}a.textContent=x.title;const s=document.createElement('small');s.textContent=' '+(x.src||'')+' · '+(x.pubDate||'').slice(0,16);a.append(document.createElement('br'),s);return a}))}
 $('hlr').onclick=loadNews;
 /* ---------- Démarrage ---------- */
@@ -1311,41 +1311,48 @@ $('rp_more').onclick=async()=>{rpMsg('Chargement de l\'historique…');await loa
 addEventListener('keydown',e=>{if(!S.rp.on||/INPUT|SELECT|TEXTAREA/.test((e.target||{}).tagName||''))return;if(e.key==='ArrowRight'){e.preventDefault();rpPause();rpStep(1)}else if(e.key===' '){e.preventDefault();rpPlay()}});
 rpUI();
 
-/* ===== IA : analyse fondamentale + filtre graphique (API Anthropic, clé personnelle) ===== */
-S.ai={cfg:{model:'claude-sonnet-5-5',web:true,auto:false,lead:120},fund:{},chart:{},busy:false,done:{}};
+/* ===== IA : analyse fondamentale + filtre graphique (API Gemini, clé gratuite personnelle) ===== */
+S.ai={cfg:{model:'gemini-3.6-flash',web:false,auto:false,lead:120},fund:{},chart:{},busy:false,done:{}};
 try{Object.assign(S.ai.cfg,JSON.parse(localStorage.getItem('aicfg')||'{}'));S.ai.fund=JSON.parse(localStorage.getItem('aifund')||'{}');S.ai.chart=JSON.parse(localStorage.getItem('aichart')||'{}');S.ai.done=JSON.parse(localStorage.getItem('aidone')||'{}')}catch(e){}
-function aiKey(){try{return localStorage.getItem('aik')||''}catch(e){return ''}}
+function aiKey(){try{return localStorage.getItem('gk')||''}catch(e){return ''}}
 function aiSaveAll(){save('aicfg',S.ai.cfg);save('aifund',S.ai.fund);save('aichart',S.ai.chart);save('aidone',S.ai.done)}
 function aiStatus(t,err){const e=$('ai_st');if(e){e.textContent=t||'';e.style.color=err?'var(--down)':'var(--mute)'}}
 function aiParse(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<=a)throw new Error('Réponse sans JSON exploitable.');return JSON.parse(txt.slice(a,b+1))}
 async function aiCall(system,user,web){
- const key=aiKey();if(!key)throw new Error('Clé API absente : saisissez-la dans les réglages IA puis « Enregistrer ».');
- const msgs=[{role:'user',content:user}];let useWeb=!!web,txt='';
- for(let turn=0;turn<6;turn++){
-  const body={model:S.ai.cfg.model,max_tokens:4000,system,messages:msgs};
-  if(useWeb)body.tools=[{type:'web_search_20250305',name:'web_search',max_uses:5}];
-  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),150000);let r;
-  try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(body)})}
-  catch(e){throw new Error(e.name==='AbortError'?'Délai dépassé (150 s).':'Connexion impossible à api.anthropic.com : '+e.message)}
+ const key=aiKey();if(!key)throw new Error('Clé Gemini absente : saisissez-la dans les réglages IA puis « Enregistrer ».');
+ const model=(S.ai.cfg.model||'').trim();if(!model)throw new Error('Nom du modèle vide.');
+ let useWeb=!!web;
+ for(let k=0;k<2;k++){
+  const body={systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{temperature:.3,maxOutputTokens:8000}};
+  if(useWeb)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),120000);let r;
+  try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})}
+  catch(e){throw new Error(e.name==='AbortError'?'Délai dépassé (120 s).':'Connexion impossible à Google : '+e.message)}
   finally{clearTimeout(to)}
   let j=null;try{j=await r.json()}catch(e){}
   if(!r.ok){const m=(j&&j.error&&j.error.message)||('HTTP '+r.status);
-   if(useWeb&&r.status===400&&/web_search|tool/i.test(m)){useWeb=false;S.ai.nosearch=true;continue}
-   if(r.status===401)throw new Error('Clé API refusée (401). Vérifiez-la dans console.anthropic.com.');
-   if(r.status===429)throw new Error('Trop de requêtes ou limite atteinte (429). Réessayez dans une minute.');
-   if(/credit|balance/i.test(m))throw new Error('Crédit insuffisant sur votre compte Anthropic : '+m);
+   if(useWeb&&[400,403,429].includes(r.status)){useWeb=false;S.ai.nosearch=true;continue}
+   if(r.status===400&&/api key/i.test(m))throw new Error('Clé Gemini refusée. Vérifiez-la sur aistudio.google.com.');
+   if(r.status===403)throw new Error('Accès refusé (403) : clé invalide ou service non autorisé dans votre pays. '+m);
+   if(r.status===404)throw new Error('Modèle « '+model+' » introuvable : utilisez « Tester la clé » pour voir les modèles disponibles.');
+   if(r.status===429)throw new Error('Limite gratuite atteinte (429). Attendez une minute ou demain, ou choisissez un modèle « lite ».');
    throw new Error(m)}
-  const blocks=(j&&j.content)||[];txt=blocks.filter(b=>b.type==='text').map(b=>b.text).join('\n');
-  if(j.stop_reason==='pause_turn'){msgs.push({role:'assistant',content:blocks});continue}
+  const parts=(j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];
+  const txt=parts.filter(p=>p.text&&!p.thought).map(p=>p.text).join('\n');
+  if(!txt){const fr=j&&j.candidates&&j.candidates[0]&&j.candidates[0].finishReason;throw new Error('Réponse vide'+(fr?' ('+fr+')':'')+'. Réessayez.')}
   return{text:txt,web:useWeb}}
- return{text:txt,web:useWeb}}
+ throw new Error('Échec de la requête.')}
+async function aiModels(){const key=aiKey();if(!key)throw new Error('Saisissez et enregistrez d\'abord la clé.');
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}});let j=null;try{j=await r.json()}catch(e){}
+ if(!r.ok)throw new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));
+ return(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/gemini/.test(m.name)).map(m=>m.name.replace(/^models\//,''))}
 function aiCurs(){const{b,q}=pairCurs();return[b,q]}
 function aiEvents(){const now=Date.now(),[b,q]=aiCurs();return EV.filter(ev=>(ev.c===b||ev.c===q||ev.c==='USD')&&ev.ts>now-3*864e5&&ev.ts<now+14*864e5).sort((a,x)=>a.ts-x.ts).slice(0,20).map(ev=>({devise:ev.c,titre:ev.t,impact:ev.i,gmt:new Date(ev.ts).toISOString().slice(0,16).replace('T',' '),dans_minutes:Math.round((ev.ts-now)/6e4),prevu:ev.f??null,precedent:ev.p??null,reel:ev.a??null}))}
 function aiMac(){const o={};aiCurs().forEach(c=>{if(S.mac&&S.mac[c])o[c]=S.mac[c]});return o}
 const AI_SYS_F='Tu es un analyste macro-économiste senior spécialisé en forex et matières premières. Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour, en français. Règles : base-toi sur des informations réelles et récentes (recherche web si disponible) : décisions et discours des banques centrales, inflation, emploi, PIB, PMI, géopolitique, annonces à venir. N\'invente AUCUN chiffre : si une donnée n\'est pas confirmée, écris "non confirmé". Les poids des raisons sont ton estimation de l\'importance relative de chaque raison (total = 100), pas des probabilités statistiques. Cite la source (nom + URL) quand tu en as une.';
 async function aiFund(){
  const p=S.pair,[b,q]=aiCurs(),now=new Date().toISOString().slice(0,16).replace('T',' ');
- const user='Paire : '+p.s+(p.bin?' (crypto)':'')+'\nDate et heure actuelles (GMT) : '+now+'\nÉvénements de mon calendrier (JSON) : '+JSON.stringify(aiEvents())+'\nMes données macro saisies : '+JSON.stringify(aiMac())+
+ const user='Paire : '+p.s+(p.bin?' (crypto)':'')+'\nDate et heure actuelles (GMT) : '+now+'\nÉvénements de mon calendrier (JSON) : '+JSON.stringify(aiEvents())+'\nMes données macro saisies : '+JSON.stringify(aiMac())+'\nTitres d\'actualité récents (flux RSS, peuvent être vides) : '+JSON.stringify((S.headlines||[]).slice(0,14))+
  '\n\nTâche : donne la tendance fondamentale probable pour '+p.s+' pour les prochaines heures et jours. Tiens compte des annonces à venir (minutes, heures, jours, semaines) et de leur proximité. Réponds avec ce JSON exact :\n{"biais":"achat|vente|neutre","confiance":0-100,"horizon":"texte court","raisons":[{"titre":"","poids":0-100,"sens":"achat|vente|neutre","explication":"2 à 3 phrases claires pour un non-spécialiste","source":""}],"evenements":[{"quand":"","devise":"","titre":"","impact":"faible|moyen|fort","attendu":"","si_superieur":"","si_inferieur":""}],"risque_annonce":{"imminent":true|false,"conseil":""},"resume":"3 phrases simples"}\nLa somme des poids doit faire 100. Entre 3 et 6 raisons.';
  const r=await aiCall(AI_SYS_F,user,S.ai.cfg.web);const j=aiParse(r.text);j._t=Date.now();j._web=r.web;j._model=S.ai.cfg.model;
  if(Array.isArray(j.raisons)){const s=j.raisons.reduce((a,x)=>a+(+x.poids||0),0);if(s>0)j.raisons.forEach(x=>x.poids=Math.round((+x.poids||0)*100/s))}
@@ -1382,7 +1389,7 @@ function renderAI(){const box=$('ai_out'),f=S.ai.fund[S.pair.s],c=S.ai.chart[S.p
  if(S.mode==='sim')h+='<div class="warn">Données simulées : le filtre graphique n\'a aucune valeur. Passez en données réelles.</div>';
  if(!f&&!c)h+='<p class="note">Aucune analyse pour '+esc(S.pair.s)+'. Appuyez sur un bouton ci-dessus.</p>';
  if(f){const bc=sensCls(String(f.biais||''));
-  h+='<div class="ph" style="padding:8px 0;border:0">IA fondamentale · '+esc(S.pair.s)+'</div><div class="verdict"><span class="'+bc+'">'+esc(String(f.biais||'?').toUpperCase())+'</span><small>confiance '+esc(f.confiance)+' % · horizon '+esc(f.horizon||'?')+' · '+ago(f._t)+(f._web?'':' · SANS recherche web')+'</small></div>'
+  h+='<div class="ph" style="padding:8px 0;border:0">IA fondamentale · '+esc(S.pair.s)+'</div><div class="verdict"><span class="'+bc+'">'+esc(String(f.biais||'?').toUpperCase())+'</span><small>confiance '+esc(f.confiance)+' % · horizon '+esc(f.horizon||'?')+' · '+ago(f._t)+(f._web?'':' · sans recherche web : titres fournis + connaissances du modèle')+'</small></div>'
   +(f.risque_annonce&&f.risque_annonce.imminent?'<div class="warn">Annonce imminente : '+esc(f.risque_annonce.conseil||'prudence')+'</div>':'')
   +'<p>'+esc(f.resume||'')+'</p><div class="ph" style="padding:6px 0;border:0">Raisons (poids en %)</div>'+aiBars(f.raisons)
   +((f.evenements&&f.evenements.length)?'<div class="ph" style="padding:6px 0;border:0">Annonces à surveiller</div>'+f.evenements.map(e=>'<div class="aib"><div class="aih"><b>'+esc(e.devise||'')+' · '+esc(e.titre||'')+'</b><em>'+esc(e.impact||'')+'</em></div><p class="note">'+esc(e.quand||'')+(e.attendu?' · attendu : '+esc(e.attendu):'')+'</p>'+(e.si_superieur?'<p>Si plus fort que prévu : '+esc(e.si_superieur)+'</p>':'')+(e.si_inferieur?'<p>Si plus faible : '+esc(e.si_inferieur)+'</p>':'')+'</div>').join(''):'')}
@@ -1399,7 +1406,7 @@ function renderAI(){const box=$('ai_out'),f=S.ai.fund[S.pair.s],c=S.ai.chart[S.p
 async function aiRun(kind){if(S.ai.busy)return;S.ai.busy=true;document.querySelectorAll('.aibtn').forEach(b=>b.disabled=true);
  try{if(kind!=='chart'){aiStatus('Analyse fondamentale en cours (recherche web, 20 à 60 s)…');await aiFund();renderAI()}
   if(kind!=='fund'){aiStatus('Analyse graphique en cours…');await aiChart()}
-  aiStatus('Terminé '+new Date().toISOString().slice(11,16)+' GMT'+(S.ai.nosearch&&kind!=='chart'?' · recherche web refusée par l\'API : réponse sans web':''))}
+  aiStatus('Terminé '+new Date().toISOString().slice(11,16)+' GMT'+(S.ai.nosearch&&kind!=='chart'?' · recherche Google refusée par l\'API : réponse sans web':''))}
  catch(e){aiStatus('Erreur : '+e.message,1)}
  finally{S.ai.busy=false;document.querySelectorAll('.aibtn').forEach(b=>b.disabled=false);renderAI()}}
 /* ---- barre de compte à rebours (sans IA) ---- */
@@ -1409,10 +1416,10 @@ function aiAuto(){renderNbar();if(!S.ai.cfg.auto||!aiKey()||S.ai.busy||S.mode===
  const ev=EV.find(ev=>(ev.c===b||ev.c===q)&&ev.i>=2&&ev.ts>now&&ev.ts-now<=lead&&!S.ai.done[S.pair.s+'|'+ev.ts+'|'+ev.t]);
  if(ev){S.ai.done[S.pair.s+'|'+ev.ts+'|'+ev.t]=1;aiSaveAll();aiRun('fund')}}
 /* ---- réglages ---- */
-function aiInit(){const m=$('ai_model'),w=$('ai_web'),a=$('ai_auto'),l=$('ai_lead'),k=$('ai_key');m.value=S.ai.cfg.model;w.checked=!!S.ai.cfg.web;a.checked=!!S.ai.cfg.auto;l.value=String(S.ai.cfg.lead);k.placeholder=aiKey()?'Clé enregistrée (masquée)':'sk-ant-…';
- $('ai_save').onclick=()=>{const v=k.value.trim();if(v){try{localStorage.setItem('aik',v)}catch(e){}k.value='';k.placeholder='Clé enregistrée (masquée)'}
-  S.ai.cfg={model:m.value,web:w.checked,auto:a.checked,lead:+l.value};aiSaveAll();aiStatus('Réglages enregistrés.')};
- $('ai_del').onclick=()=>{try{localStorage.removeItem('aik')}catch(e){}k.placeholder='sk-ant-…';aiStatus('Clé effacée de ce navigateur.')};
+function aiInit(){const m=$('ai_model'),w=$('ai_web'),a=$('ai_auto'),l=$('ai_lead'),k=$('ai_key');m.value=S.ai.cfg.model;$('ai_test').onclick=async()=>{try{aiStatus('Test de la clé…');const L=await aiModels();const fl=L.filter(x=>/flash/.test(x));$('ai_list').innerHTML=(fl.length?fl:L).slice(0,40).map(x=>'<option value="'+esc(x)+'">').join('');aiStatus('Clé valide. '+L.length+' modèles trouvés ; les « flash » sont proposés dans la liste du champ Modèle.')}catch(e){aiStatus('Erreur : '+e.message,1)}};w.checked=!!S.ai.cfg.web;a.checked=!!S.ai.cfg.auto;l.value=String(S.ai.cfg.lead);k.placeholder=aiKey()?'Clé enregistrée (masquée)':'AIza…';
+ $('ai_save').onclick=()=>{const v=k.value.trim();if(v){try{localStorage.setItem('gk',v)}catch(e){}k.value='';k.placeholder='Clé enregistrée (masquée)'}
+  S.ai.cfg={model:m.value.trim(),web:w.checked,auto:a.checked,lead:+l.value};aiSaveAll();aiStatus('Réglages enregistrés.')};
+ $('ai_del').onclick=()=>{try{localStorage.removeItem('gk')}catch(e){}k.placeholder='AIza…';aiStatus('Clé effacée de ce navigateur.')};
  $('ai_f').onclick=()=>aiRun('fund');$('ai_c').onclick=()=>aiRun('chart');$('ai_b').onclick=()=>aiRun('both');
  if(!aiKey())document.querySelector('.aid').open=true;renderAI();setInterval(aiAuto,30000);aiAuto()}
 
