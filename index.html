@@ -108,6 +108,7 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
    <input id="tdkey" placeholder="Clé Twelve Data (forex en direct, gratuite)" autocomplete="off">
    <button class="btn" id="tdsave">Enregistrer et connecter</button>
    <label class="btn ghost" style="cursor:pointer">Importer un CSV<input id="csv" type="file" accept=".csv,.txt" hidden></label>
+   <span style="flex:1 1 100%;margin-top:4px">OANDA (compte démo gratuit, forex et or) :</span><input id="oa_tok" placeholder="Jeton API OANDA" autocomplete="off"><select id="oa_env" aria-label="Type de compte"><option value="practice">Compte démo</option><option value="live">Compte réel</option></select><button class="btn" id="oa_save">Connecter OANDA</button>
    <button class="btn ghost" id="trysim">Mode simulation</button>
   </div>
   <div class="tools">
@@ -267,8 +268,8 @@ function setMode(m,msg){S.mode=m;$('dot').className='dot '+(m==='live'?'live':'s
  const w=$('warn');w.hidden=m==='live';w.className='warn'+(m==='csv'?' csv':'');
  w.textContent=m==='csv'?'Historique importé : ce n\'est pas un flux en temps réel.':(S.pair.bin?'DONNÉES SIMULÉES (connexion à Binance impossible). Ne prenez aucune position sur ces prix.':'DONNÉES SIMULÉES. Ne prenez aucune position sur ces prix. Pour les prix réels, créez une clé gratuite sur twelvedata.com et collez-la dans « Données ».');
  if(msg!==undefined)$('cfgmsg').textContent=msg}
-function stopLive(){if(S.ws){try{S.ws.close()}catch(e){}S.ws=null}clearInterval(S.poll);S.poll=null}
-async function ftimeout(url,ms=5000){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);try{return await fetch(url,{signal:ac.signal})}finally{clearTimeout(t)}}
+function stopLive(){if(S.oaAbort){try{S.oaAbort.abort()}catch(e){}S.oaAbort=null}if(S.ws){try{S.ws.close()}catch(e){}S.ws=null}clearInterval(S.poll);S.poll=null}
+async function ftimeout(url,ms=5000,opt){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);try{return await fetch(url,Object.assign({signal:ac.signal},opt||{}))}finally{clearTimeout(t)}}
 async function loadBinance(){
  const sym=S.pair.bin;const r=await ftimeout(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=${BIN[S.tf]}&limit=1000`);
  if(!r.ok)throw new Error('binance');const k=await r.json();
@@ -296,14 +297,34 @@ async function loadTwelve(){
   ws.onclose=ws.onerror=()=>{clearInterval(hb);if(S.ws===ws){S.ws=null;poll();$('cfgmsg').textContent='WebSocket indisponible avec cette clé : prix actualisé toutes les 15 s.'}}}
  catch(e){poll();how='actualisation toutes les 15 s'}
  setMode('live','Twelve Data connecté : '+how+(fake?'. Volume estimé à partir de l\'amplitude (le forex n\'a pas de volume central).':'.'))}
+
+/* ---------- OANDA v20 (compte démo gratuit) ---------- */
+S.oa={tok:'',env:'practice',acc:''};try{Object.assign(S.oa,JSON.parse(localStorage.getItem('oa')||'{}'))}catch(e){}
+const OAG={'1m':'M1','5m':'M5','15m':'M15','1h':'H1','4h':'H4','1D':'D'};
+const oaHost=()=>S.oa.env==='live'?'api-fxtrade.oanda.com':'api-fxpractice.oanda.com',oaStream=()=>S.oa.env==='live'?'stream-fxtrade.oanda.com':'stream-fxpractice.oanda.com';
+async function oaFetch(path){const r=await ftimeout('https://'+oaHost()+path,10000,{headers:{Authorization:'Bearer '+S.oa.tok}});
+ if(r.status===401||r.status===403)throw new Error('OANDA a refusé le jeton (vérifiez le jeton et le type de compte démo/réel).');if(!r.ok)throw new Error('OANDA : erreur '+r.status);return r.json()}
+async function loadOanda(){const inst=S.pair.s.replace('/','_');
+ const j=await oaFetch(`/v3/instruments/${inst}/candles?granularity=${OAG[S.tf]}&count=${Math.min(5000,S.depth||1000)}&price=M`);
+ S.candles=(j.candles||[]).filter(c=>c.mid).map(c=>({t:Math.floor(Date.parse(c.time.slice(0,19)+'Z')/1000),o:+c.mid.o,h:+c.mid.h,l:+c.mid.l,c:+c.mid.c,v:c.volume||0}));
+ if(S.candles.length<30)throw new Error('OANDA a renvoyé trop peu de bougies.');
+ S.px[S.pair.s]=S.candles[S.candles.length-1].c;
+ let acc=S.oa.acc;if(!acc){const a=await oaFetch('/v3/accounts');acc=a.accounts&&a.accounts[0]&&a.accounts[0].id;if(!acc)throw new Error('Aucun compte OANDA trouvé pour ce jeton.')}
+ const sc=TFS[S.tf],ac=new AbortController();S.oaAbort=ac;const mine=ac;
+ const tick=px=>{const now=Math.floor(Date.now()/1000);let c=S.candles[S.candles.length-1];const k=Math.floor((now-c.t)/sc);if(k>=1){c={t:c.t+k*sc,o:c.c,h:px,l:px,c:px,v:0};S.candles.push(c)}c.c=px;c.h=Math.max(c.h,px);c.l=Math.min(c.l,px);c.v+=1;S.px[S.pair.s]=px;afterData()};
+ (async function run(){while(S.oaAbort===mine&&!mine.signal.aborted){try{const r=await fetch(`https://${oaStream()}/v3/accounts/${acc}/pricing/stream?instruments=${inst}`,{headers:{Authorization:'Bearer '+S.oa.tok},signal:mine.signal});
+   if(!r.ok||!r.body)throw new Error('flux '+r.status);const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+   for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let n;while((n=buf.indexOf('\n'))>=0){const ln=buf.slice(0,n).trim();buf=buf.slice(n+1);if(!ln)continue;try{const m=JSON.parse(ln);if(m.type==='PRICE'&&m.bids&&m.asks&&m.bids[0]&&m.asks[0])tick((+m.bids[0].price+ +m.asks[0].price)/2)}catch(_){}}}}
+  catch(e){if(mine.signal.aborted)return}await new Promise(r=>setTimeout(r,3000))}})();
+ setMode('live','OANDA connecté ('+(S.oa.env==='live'?'réel':'démo')+') : bougies en prix moyen, flux de prix en continu.')}
 async function loadData(){
  stopLive();S.pend=null;
  if(S.mode==='csv'&&S.csvData){S.candles=S.csvData;afterData(true);return}
  if(S.forceSim){S.candles=simHistory(S.pair,S.tf,S.depth||700);setMode('sim','Données simulées (mode choisi).');afterData(true);return}
  let ok=false;
- try{if(S.pair.bin){await loadBinance();ok=true}else if(S.key){await loadTwelve();ok=true}}catch(e){stopLive()}
+ try{if(S.pair.bin){await loadBinance();ok=true}else if(S.oa.tok){try{await loadOanda();ok=true}catch(e){stopLive();S.err=e;if(S.key){await loadTwelve();ok=true}}}else if(S.key){await loadTwelve();ok=true}}catch(e){stopLive();S.err=e}
  if(!ok){S.candles=simHistory(S.pair,S.tf,S.depth||700);
-  const why=S.pair.bin?'Connexion à Binance impossible depuis cette page (réseau bloqué ou hors ligne).':(S.key?'Twelve Data a refusé la requête (clé, quota ou réseau).':'Pour le forex et l\'or en direct, ajoutez une clé Twelve Data gratuite, ou importez un CSV.');
+  const why=S.pair.bin?'Connexion à Binance impossible depuis cette page (réseau bloqué ou hors ligne).':(S.oa.tok?('OANDA : '+(S.err&&/Failed to fetch|NetworkError|Load failed/i.test(S.err.message)?'le navigateur a bloqué la connexion (restriction CORS ou réseau). Utilisez plutôt Twelve Data ou un CSV.':(S.err&&S.err.message)||'échec.')):S.key?'Twelve Data a refusé la requête (clé, quota ou réseau).':'Pour le forex et l\'or en direct, ajoutez une clé Twelve Data gratuite, ou importez un CSV.');
   setMode('sim','Données simulées. '+why)}
  afterData(true)}
 function afterData(reset){S.lastTick=Date.now();if(typeof renderPlan==='function')renderPlan();requestDraw();renderWatch();renderAnalysis()}
@@ -603,6 +624,8 @@ $('theme').onclick=()=>{const r=document.documentElement,eff=r.dataset.theme||(m
 $('cfgbtn').onclick=()=>$('cfg').classList.toggle('on');
 $('tdkey').value=S.key;
 $('tdsave').onclick=()=>{S.key=$('tdkey').value.trim();try{localStorage.setItem('tdkey',S.key)}catch(e){}S.forceSim=false;S.mode='sim';S.csvData=null;loadData()};
+$('oa_tok').value=S.oa.tok;$('oa_env').value=S.oa.env;
+$('oa_save').onclick=()=>{S.oa.tok=$('oa_tok').value.trim();S.oa.env=$('oa_env').value;S.oa.acc='';try{localStorage.setItem('oa',JSON.stringify(S.oa))}catch(e){}S.forceSim=false;S.mode='sim';S.csvData=null;loadData()};
 $('trysim').onclick=()=>{S.forceSim=true;S.csvData=null;S.mode='sim';loadData()};
 $('csv').onchange=async e=>{const f=e.target.files[0];if(!f)return;const L=(await f.text()).split(/\r?\n/).filter(x=>x.trim());if(L.length<30){$('cfgmsg').textContent='Fichier trop court (30 lignes minimum).';return}
  const sep=L[0].includes(';')?';':L[0].includes('\t')?'\t':',',hd=L[0].toLowerCase().split(sep).map(x=>x.replace(/"/g,'').trim()),hasH=isNaN(parseFloat(hd[1]));
