@@ -64,6 +64,7 @@ form.ev .full{grid-column:1/-1}
 .hl a{color:var(--fg);text-decoration:none;display:block;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}.hl a:hover{color:var(--accent)}.hl small{color:var(--mute);font:11px var(--mono)}
 .cfg{display:none;padding:10px 12px;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mute)}.cfg.on{display:flex}
 .cfg input{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:5px 8px;min-width:0;flex:1 1 180px}
+.aib{border-bottom:1px dashed var(--line);padding:6px 0;font-size:13px}.aib p{margin:4px 0 0}.aih{display:flex;gap:8px;justify-content:space-between}.aih em{font:500 12px var(--mono);font-style:normal}.aibar{height:5px;background:var(--line);border-radius:3px;margin-top:4px}.aibar i{display:block;height:100%;border-radius:3px;background:var(--mute)}.aibar i.up{background:var(--up)}.aibar i.dn{background:var(--down)}.aid{border:1px solid var(--line);border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:8px}#ai_out{display:flex;flex-direction:column;gap:2px}
 .warn{background:var(--down);color:#fff;border-radius:8px;padding:9px 12px;margin-bottom:12px;font-weight:600;font-size:13px}.warn.csv{background:var(--accent);color:var(--accent-fg)}
 .hint{padding:6px 12px;font-size:12px;background:var(--panel2);border-bottom:1px solid var(--line);color:var(--accent)}
 .tool.tb{color:var(--up)}.tool.ts{color:var(--down)}.tool.on.tb,.tool.on.ts{color:#fff}.tool.on.tb{background:var(--up)}.tool.on.ts{background:var(--down)}
@@ -102,6 +103,7 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
  <div class="badge" id="badge"><span class="dot sim" id="dot"></span><span id="mode">Simulation</span><button class="tool" id="cfgbtn" style="padding:2px 6px">Données</button></div>
 </header>
 <div class="warn" id="warn" hidden></div>
+<div class="warn csv" id="nbar" hidden></div>
 <div class="grid">
  <aside class="panel" id="watchp"><div class="ph">Paires</div><div id="watch"></div></aside>
  <main class="panel" style="overflow:hidden">
@@ -139,7 +141,7 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
   <canvas id="cv"></canvas>
  </main>
  <aside class="panel">
-  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="p2">Actualités</button></div>
+  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="p8">IA</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="p2">Actualités</button></div>
   <section class="pane on" id="p1">
    <div class="verdict" id="verdict"></div>
    <div class="rows" id="rows"></div>
@@ -181,6 +183,22 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
    <p class="note" id="mac_msg"></p>
    <p class="note">Colonnes : taux directeur, inflation, croissance, chômage. Le score de chaque devise compare les 8 économies entre elles (taux : poids fort, croissance : moyen, chômage : négatif, inflation : faible). Les chiffres de la Banque mondiale sont annuels et en retard : ils donnent un biais de fond, pas un signal d'entrée. Saisissez les taux et mettez les chiffres à jour vous-même après chaque publication.</p>
    <p class="note"><b>Limites honnêtes :</b> ces moteurs appliquent des règles fixes et affichées. Ils ne prédisent pas l'avenir, ne connaissent pas les décisions des banques centrales avant leur annonce et ne remplacent pas votre jugement. Vérifiez toujours la fiabilité passée, puis testez sur compte démo avant de risquer de l'argent.</p>
+  </section>
+  <section class="pane" id="p8">
+   <div class="verdict" style="font-size:16px">IA : actualités et graphique<small>nécessite votre clé API Anthropic</small></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn aibtn" id="ai_b">Analyse complète</button><button class="btn ghost aibtn" id="ai_f">Fondamentale seule</button><button class="btn ghost aibtn" id="ai_c">Filtre graphique seul</button></div>
+   <p class="note" id="ai_st"></p>
+   <div id="ai_out"></div>
+   <details class="aid"><summary>Réglages IA et clé API</summary>
+    <div class="rsr"><span>Clé API Anthropic</span><input id="ai_key" type="password" autocomplete="off" style="margin-left:auto;min-width:0;flex:1"></div>
+    <div class="rsr"><span>Modèle</span><select id="ai_model"><option value="claude-sonnet-5-5">Sonnet 5.5 (équilibré)</option><option value="claude-haiku-5-5">Haiku 5.5 (économique)</option><option value="claude-opus-5-5">Opus 5.5 (le plus fort)</option></select></div>
+    <div class="rsr"><span>Recherche web (actualités réelles)</span><input id="ai_web" type="checkbox"></div>
+    <div class="rsr"><span>Analyse automatique avant annonce</span><input id="ai_auto" type="checkbox"></div>
+    <div class="rsr"><span>Lancer avant l'annonce</span><select id="ai_lead"><option value="30">30 min</option><option value="120">2 h</option><option value="1440">24 h</option><option value="10080">7 jours</option></select></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ai_save">Enregistrer</button><button class="btn ghost" id="ai_del">Effacer la clé</button></div>
+    <p class="note">Comment obtenir la clé : console.anthropic.com → créer un compte → Billing : ajouter un petit crédit (5 $) et fixer une limite mensuelle → API keys : Create key. Elle reste uniquement dans ce navigateur. Ne la partagez jamais, ne la photographiez pas.</p>
+   </details>
+   <p class="note"><b>À lire :</b> les pourcentages indiquent l'importance que l'IA donne à chaque raison (total 100 %). Ce ne sont pas des probabilités de gain. L'IA peut se tromper et ses informations web peuvent être incomplètes. Vérifiez toujours les annonces sur votre calendrier avant d'ouvrir une position. Chaque analyse consomme un peu de crédit Anthropic.</p>
   </section>
   <section class="pane" id="p7">
    <div class="verdict" style="font-size:16px">Replay<small>rejouez le marché bougie par bougie</small></div>
@@ -1290,6 +1308,112 @@ $('rp_more').onclick=async()=>{rpMsg('Chargement de l\'historique…');await loa
 (()=>{const d=new Date(Date.now()-7*86400e3);d.setUTCMinutes(0,0,0);$('rp_d').value=d.toISOString().slice(0,16)})();
 addEventListener('keydown',e=>{if(!S.rp.on||/INPUT|SELECT|TEXTAREA/.test((e.target||{}).tagName||''))return;if(e.key==='ArrowRight'){e.preventDefault();rpPause();rpStep(1)}else if(e.key===' '){e.preventDefault();rpPlay()}});
 rpUI();
+
+/* ===== IA : analyse fondamentale + filtre graphique (API Anthropic, clé personnelle) ===== */
+S.ai={cfg:{model:'claude-sonnet-5-5',web:true,auto:false,lead:120},fund:{},chart:{},busy:false,done:{}};
+try{Object.assign(S.ai.cfg,JSON.parse(localStorage.getItem('aicfg')||'{}'));S.ai.fund=JSON.parse(localStorage.getItem('aifund')||'{}');S.ai.chart=JSON.parse(localStorage.getItem('aichart')||'{}');S.ai.done=JSON.parse(localStorage.getItem('aidone')||'{}')}catch(e){}
+function aiKey(){try{return localStorage.getItem('aik')||''}catch(e){return ''}}
+function aiSaveAll(){save('aicfg',S.ai.cfg);save('aifund',S.ai.fund);save('aichart',S.ai.chart);save('aidone',S.ai.done)}
+function aiStatus(t,err){const e=$('ai_st');if(e){e.textContent=t||'';e.style.color=err?'var(--down)':'var(--mute)'}}
+function aiParse(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<=a)throw new Error('Réponse sans JSON exploitable.');return JSON.parse(txt.slice(a,b+1))}
+async function aiCall(system,user,web){
+ const key=aiKey();if(!key)throw new Error('Clé API absente : saisissez-la dans les réglages IA puis « Enregistrer ».');
+ const msgs=[{role:'user',content:user}];let useWeb=!!web,txt='';
+ for(let turn=0;turn<6;turn++){
+  const body={model:S.ai.cfg.model,max_tokens:4000,system,messages:msgs};
+  if(useWeb)body.tools=[{type:'web_search_20250305',name:'web_search',max_uses:5}];
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),150000);let r;
+  try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(body)})}
+  catch(e){throw new Error(e.name==='AbortError'?'Délai dépassé (150 s).':'Connexion impossible à api.anthropic.com : '+e.message)}
+  finally{clearTimeout(to)}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){const m=(j&&j.error&&j.error.message)||('HTTP '+r.status);
+   if(useWeb&&r.status===400&&/web_search|tool/i.test(m)){useWeb=false;S.ai.nosearch=true;continue}
+   if(r.status===401)throw new Error('Clé API refusée (401). Vérifiez-la dans console.anthropic.com.');
+   if(r.status===429)throw new Error('Trop de requêtes ou limite atteinte (429). Réessayez dans une minute.');
+   if(/credit|balance/i.test(m))throw new Error('Crédit insuffisant sur votre compte Anthropic : '+m);
+   throw new Error(m)}
+  const blocks=(j&&j.content)||[];txt=blocks.filter(b=>b.type==='text').map(b=>b.text).join('\n');
+  if(j.stop_reason==='pause_turn'){msgs.push({role:'assistant',content:blocks});continue}
+  return{text:txt,web:useWeb}}
+ return{text:txt,web:useWeb}}
+function aiCurs(){const{b,q}=pairCurs();return[b,q]}
+function aiEvents(){const now=Date.now(),[b,q]=aiCurs();return EV.filter(ev=>(ev.c===b||ev.c===q||ev.c==='USD')&&ev.ts>now-3*864e5&&ev.ts<now+14*864e5).sort((a,x)=>a.ts-x.ts).slice(0,20).map(ev=>({devise:ev.c,titre:ev.t,impact:ev.i,gmt:new Date(ev.ts).toISOString().slice(0,16).replace('T',' '),dans_minutes:Math.round((ev.ts-now)/6e4),prevu:ev.f??null,precedent:ev.p??null,reel:ev.a??null}))}
+function aiMac(){const o={};aiCurs().forEach(c=>{if(S.mac&&S.mac[c])o[c]=S.mac[c]});return o}
+const AI_SYS_F='Tu es un analyste macro-économiste senior spécialisé en forex et matières premières. Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour, en français. Règles : base-toi sur des informations réelles et récentes (recherche web si disponible) : décisions et discours des banques centrales, inflation, emploi, PIB, PMI, géopolitique, annonces à venir. N\'invente AUCUN chiffre : si une donnée n\'est pas confirmée, écris "non confirmé". Les poids des raisons sont ton estimation de l\'importance relative de chaque raison (total = 100), pas des probabilités statistiques. Cite la source (nom + URL) quand tu en as une.';
+async function aiFund(){
+ const p=S.pair,[b,q]=aiCurs(),now=new Date().toISOString().slice(0,16).replace('T',' ');
+ const user='Paire : '+p.s+(p.bin?' (crypto)':'')+'\nDate et heure actuelles (GMT) : '+now+'\nÉvénements de mon calendrier (JSON) : '+JSON.stringify(aiEvents())+'\nMes données macro saisies : '+JSON.stringify(aiMac())+
+ '\n\nTâche : donne la tendance fondamentale probable pour '+p.s+' pour les prochaines heures et jours. Tiens compte des annonces à venir (minutes, heures, jours, semaines) et de leur proximité. Réponds avec ce JSON exact :\n{"biais":"achat|vente|neutre","confiance":0-100,"horizon":"texte court","raisons":[{"titre":"","poids":0-100,"sens":"achat|vente|neutre","explication":"2 à 3 phrases claires pour un non-spécialiste","source":""}],"evenements":[{"quand":"","devise":"","titre":"","impact":"faible|moyen|fort","attendu":"","si_superieur":"","si_inferieur":""}],"risque_annonce":{"imminent":true|false,"conseil":""},"resume":"3 phrases simples"}\nLa somme des poids doit faire 100. Entre 3 et 6 raisons.';
+ const r=await aiCall(AI_SYS_F,user,S.ai.cfg.web);const j=aiParse(r.text);j._t=Date.now();j._web=r.web;j._model=S.ai.cfg.model;
+ if(Array.isArray(j.raisons)){const s=j.raisons.reduce((a,x)=>a+(+x.poids||0),0);if(s>0)j.raisons.forEach(x=>x.poids=Math.round((+x.poids||0)*100/s))}
+ S.ai.fund[p.s]=j;aiSaveAll();return j}
+const AI_SYS_C='Tu es un trader professionnel et analyste quantitatif. Tu aides à FILTRER des entrées : tu ne promets jamais un gain. Tu réponds UNIQUEMENT par un objet JSON valide, en français, sans texte autour. Utilise uniquement les données fournies (indicateurs, niveaux, statistiques de fiabilité passée, annonces). N\'invente aucun chiffre. Si les données sont insuffisantes, contradictoires, si une annonce majeure est imminente ou si la fiabilité passée est faible, la décision doit être "attendre". Les niveaux proposés doivent être cohérents : pour un achat sl < entree < tp1 < tp2, pour une vente l\'inverse.';
+function aiSnap(r){const C=S.candles,N=C.length,d=r.d,pip=pipSize(S.pair),now=Date.now(),R=r.R,rd=v=>v==null?null:+(+v).toFixed(d);
+ const cfg=S.rp&&S.rp.cfg?S.rp.cfg:{},zs=R.zones.filter(z=>z.end==null).slice(-6).map(z=>({type:z.s>0?'support':'resistance',bas:rd(z.lo),haut:rd(z.hi)})),sw=R.sw.slice(-6).map(s=>({type:s.t==='H'?'haut':'bas',prix:rd(s.p)}));
+ let poc=null;try{const v=volumeProfile(C.slice(-200),Math.min(...C.slice(-200).map(x=>x.l)),Math.max(...C.slice(-200).map(x=>x.h)));poc=v&&v.poc!=null?rd(v.poc):null}catch(e){}
+ const t=Math.floor(now/1000),ses=SESS.filter(s=>sessOpen(s[0],s[1],s[2],t)).map(s=>s[0]);
+ const f=S.ai.fund[S.pair.s];
+ return{paire:S.pair.s,unite_temps:S.tf,heure_gmt:new Date(now).toISOString().slice(0,16).replace('T',' '),source_donnees:S.mode,prix:rd(r.c),pip:pip,atr14_pips:+(r.atr/pip).toFixed(1),spread:cfg.spread??null,
+  ema20:rd(r.e20),ema50:rd(r.e50),ema200:rd(r.e200),rsi14:+r.rs.toFixed(1),score_technique:+r.tech.toFixed(2),score_macro:r.mac==null?null:+r.mac.toFixed(2),score_annonces:r.newsOn?+r.news.toFixed(2):null,
+  direction_moteur_local:r.dir>0?'achat':r.dir<0?'vente':'aucune',niveaux_moteur_local:r.plan?{entree:rd(r.plan.entry),sl:rd(r.plan.sl),tp1:rd(r.plan.tp1),tp2:rd(r.plan.tp2)}:null,
+  fiabilite_passee:r.hist?{bougies:r.hist.bars,trades:r.hist.n,taux_gagnants:+(r.hist.wr*100).toFixed(0)}:null,
+  zones_sr_actives:zs,derniers_pivots:sw,poc_profil_volume:poc,sessions_ouvertes:ses,annonces:aiEvents().slice(0,8),
+  resume_ia_fondamentale:f?{biais:f.biais,confiance:f.confiance,resume:f.resume,age_min:Math.round((now-f._t)/6e4)}:null,
+  dernieres_bougies:C.slice(-40).map(x=>[rd(x.o),rd(x.h),rd(x.l),rd(x.c)])}}
+async function aiChart(){
+ const r=engAnalyze();if(r.err)throw new Error(r.err);
+ const snap=aiSnap(r);
+ const user='Données du graphique (JSON) :\n'+JSON.stringify(snap)+'\n\nTâche : dis-moi si une entrée est justifiée maintenant, avec filtres de confluence. Réponds avec ce JSON exact :\n{"decision":"acheter|vendre|attendre","score_confluence":0-100,"raisons":[{"facteur":"","poids":0-100,"sens":"achat|vente|neutre","explication":"2 phrases claires"}],"filtres":[{"nom":"","ok":true|false,"detail":""}],"entree":nombre|null,"sl":nombre|null,"tp1":nombre|null,"tp2":nombre|null,"invalidation":"","conditions_avant_entree":"","risques":"","resume":"3 phrases simples"}\nLa somme des poids = 100. Filtres à examiner : tendance multi-indicateurs, nuage Ichimoku, momentum RSI, volatilité ATR, zone de support/résistance proche, session de marché, annonce imminente, fiabilité passée, accord avec l\'analyse fondamentale.';
+ const j=aiParse((await aiCall(AI_SYS_C,user,false)).text);j._t=Date.now();j._model=S.ai.cfg.model;j._price=r.c;
+ if(Array.isArray(j.raisons)){const s=j.raisons.reduce((a,x)=>a+(+x.poids||0),0);if(s>0)j.raisons.forEach(x=>x.poids=Math.round((+x.poids||0)*100/s))}
+ S.ai.chart[S.pair.s]=j;aiSaveAll();return j}
+/* ---- niveaux valides ? ---- */
+function aiLevels(j){const n=['entree','sl','tp1','tp2'].map(k=>typeof j[k]==='number'&&isFinite(j[k])?j[k]:null);if(n.some(x=>x==null))return null;const[e,s,t1,t2]=n;
+ if(j.decision==='acheter'&&s<e&&e<t1&&t1<=t2)return{side:'long',entry:e,sl:s,tp:t2};
+ if(j.decision==='vendre'&&s>e&&e>t1&&t1>=t2)return{side:'short',entry:e,sl:s,tp:t2};return null}
+/* ---- affichage ---- */
+const sensCls=s=>/achat|acheter/.test(s)?'up':/vente|vendre/.test(s)?'dn':'';
+function aiBars(rs){return(rs||[]).map(x=>{const c=sensCls(String(x.sens||''));return'<div class="aib"><div class="aih"><b>'+esc(x.titre||x.facteur||'')+'</b><em class="'+c+'">'+esc(x.poids)+' %</em></div><div class="aibar"><i class="'+c+'" style="width:'+Math.max(2,Math.min(100,+x.poids||0))+'%"></i></div><p>'+esc(x.explication||'')+'</p>'+(x.source?'<p class="note">Source : '+esc(x.source)+'</p>':'')+'</div>'}).join('')}
+function ago(t){const m=Math.round((Date.now()-t)/6e4);return m<1?'à l\'instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j'}
+function renderAI(){const box=$('ai_out'),f=S.ai.fund[S.pair.s],c=S.ai.chart[S.pair.s];let h='';
+ if(S.mode==='sim')h+='<div class="warn">Données simulées : le filtre graphique n\'a aucune valeur. Passez en données réelles.</div>';
+ if(!f&&!c)h+='<p class="note">Aucune analyse pour '+esc(S.pair.s)+'. Appuyez sur un bouton ci-dessus.</p>';
+ if(f){const bc=sensCls(String(f.biais||''));
+  h+='<div class="ph" style="padding:8px 0;border:0">IA fondamentale · '+esc(S.pair.s)+'</div><div class="verdict"><span class="'+bc+'">'+esc(String(f.biais||'?').toUpperCase())+'</span><small>confiance '+esc(f.confiance)+' % · horizon '+esc(f.horizon||'?')+' · '+ago(f._t)+(f._web?'':' · SANS recherche web')+'</small></div>'
+  +(f.risque_annonce&&f.risque_annonce.imminent?'<div class="warn">Annonce imminente : '+esc(f.risque_annonce.conseil||'prudence')+'</div>':'')
+  +'<p>'+esc(f.resume||'')+'</p><div class="ph" style="padding:6px 0;border:0">Raisons (poids en %)</div>'+aiBars(f.raisons)
+  +((f.evenements&&f.evenements.length)?'<div class="ph" style="padding:6px 0;border:0">Annonces à surveiller</div>'+f.evenements.map(e=>'<div class="aib"><div class="aih"><b>'+esc(e.devise||'')+' · '+esc(e.titre||'')+'</b><em>'+esc(e.impact||'')+'</em></div><p class="note">'+esc(e.quand||'')+(e.attendu?' · attendu : '+esc(e.attendu):'')+'</p>'+(e.si_superieur?'<p>Si plus fort que prévu : '+esc(e.si_superieur)+'</p>':'')+(e.si_inferieur?'<p>Si plus faible : '+esc(e.si_inferieur)+'</p>':'')+'</div>').join(''):'')}
+ if(c){const dc=c.decision==='acheter'?'up':c.decision==='vendre'?'dn':'';
+  h+='<div class="ph" style="padding:12px 0 8px;border:0">IA graphique · filtre d\'entrée</div><div class="verdict"><span class="'+dc+'">'+esc(String(c.decision||'?').toUpperCase())+'</span><small>confluence '+esc(c.score_confluence)+' % · '+ago(c._t)+'</small></div><p>'+esc(c.resume||'')+'</p>'
+  +'<div class="ph" style="padding:6px 0;border:0">Filtres</div>'+(c.filtres||[]).map(x=>'<div class="row"><span><b>'+esc(x.nom||'')+'</b>'+esc(x.detail||'')+'</span><em class="'+(x.ok?'up':'dn')+'">'+(x.ok?'OK':'NON')+'</em></div>').join('')
+  +'<div class="ph" style="padding:6px 0;border:0">Raisons (poids en %)</div>'+aiBars(c.raisons);
+  const d=pd();if(c.decision!=='attendre'){h+='<div class="rows">'+['entree','sl','tp1','tp2'].map(k=>row(({entree:'Entrée',sl:'Stop loss',tp1:'Objectif 1',tp2:'Objectif 2'})[k],'',typeof c[k]==='number'?fmt(c[k],d):'–',k==='sl'?'dn':k==='entree'?'':'up')).join('')+'</div>'}
+  if(c.invalidation)h+='<p><b>Invalidation :</b> '+esc(c.invalidation)+'</p>';if(c.conditions_avant_entree)h+='<p><b>Avant d\'entrer :</b> '+esc(c.conditions_avant_entree)+'</p>';if(c.risques)h+='<p><b>Risques :</b> '+esc(c.risques)+'</p>';
+  const lv=aiLevels(c);if(lv)h+='<div style="margin-top:6px"><button class="btn" id="ai_plan">Envoyer vers Position</button></div>';else if(c.decision!=='attendre')h+='<p class="note">Niveaux incohérents ou absents : non transférables.</p>'}
+ if(f&&c){const fs=sensCls(String(f.biais||'')),cs=c.decision==='acheter'?'up':c.decision==='vendre'?'dn':'',ok=fs&&fs===cs;
+  h+='<div class="ph" style="padding:12px 0 8px;border:0">Décision finale</div><div class="verdict"><span class="'+(ok?cs:'')+'">'+(ok?(cs==='up'?'ACHAT CONFIRMÉ':'VENTE CONFIRMÉE'):'ATTENDRE')+'</span><small>'+(ok?'les deux IA vont dans le même sens':'les deux IA ne s\'accordent pas ou une dit d\'attendre')+'</small></div>'}
+ box.innerHTML=h;const pb=$('ai_plan');if(pb)pb.onclick=()=>{const lv=aiLevels(S.ai.chart[S.pair.s]);if(!lv)return;S.plan[S.pair.s]={side:lv.side,t:S.candles[S.candles.length-1].t,entry:lv.entry,sl:lv.sl,tp:lv.tp};save('plan',S.plan);renderPlan();requestDraw();tabTo('p3')}}
+async function aiRun(kind){if(S.ai.busy)return;S.ai.busy=true;document.querySelectorAll('.aibtn').forEach(b=>b.disabled=true);
+ try{if(kind!=='chart'){aiStatus('Analyse fondamentale en cours (recherche web, 20 à 60 s)…');await aiFund();renderAI()}
+  if(kind!=='fund'){aiStatus('Analyse graphique en cours…');await aiChart()}
+  aiStatus('Terminé '+new Date().toISOString().slice(11,16)+' GMT'+(S.ai.nosearch&&kind!=='chart'?' · recherche web refusée par l\'API : réponse sans web':''))}
+ catch(e){aiStatus('Erreur : '+e.message,1)}
+ finally{S.ai.busy=false;document.querySelectorAll('.aibtn').forEach(b=>b.disabled=false);renderAI()}}
+/* ---- barre de compte à rebours (sans IA) ---- */
+function renderNbar(){const e=$('nbar');if(!e)return;const now=Date.now(),[b,q]=aiCurs(),n=EV.filter(ev=>(ev.c===b||ev.c===q)&&ev.i>=2&&ev.ts>now-15*6e4&&ev.ts<now+864e5).sort((a,x)=>a.ts-x.ts)[0];
+ if(!n){e.hidden=true;return}e.hidden=false;e.textContent=n.ts<=now?'Annonce en cours : '+n.c+' · '+n.t:'Annonce importante '+rel(n.ts-now)+' : '+n.c+' · '+n.t}
+function aiAuto(){renderNbar();if(!S.ai.cfg.auto||!aiKey()||S.ai.busy||S.mode==='sim')return;const now=Date.now(),[b,q]=aiCurs(),lead=S.ai.cfg.lead*6e4;
+ const ev=EV.find(ev=>(ev.c===b||ev.c===q)&&ev.i>=2&&ev.ts>now&&ev.ts-now<=lead&&!S.ai.done[S.pair.s+'|'+ev.ts+'|'+ev.t]);
+ if(ev){S.ai.done[S.pair.s+'|'+ev.ts+'|'+ev.t]=1;aiSaveAll();aiRun('fund')}}
+/* ---- réglages ---- */
+function aiInit(){const m=$('ai_model'),w=$('ai_web'),a=$('ai_auto'),l=$('ai_lead'),k=$('ai_key');m.value=S.ai.cfg.model;w.checked=!!S.ai.cfg.web;a.checked=!!S.ai.cfg.auto;l.value=String(S.ai.cfg.lead);k.placeholder=aiKey()?'Clé enregistrée (masquée)':'sk-ant-…';
+ $('ai_save').onclick=()=>{const v=k.value.trim();if(v){try{localStorage.setItem('aik',v)}catch(e){}k.value='';k.placeholder='Clé enregistrée (masquée)'}
+  S.ai.cfg={model:m.value,web:w.checked,auto:a.checked,lead:+l.value};aiSaveAll();aiStatus('Réglages enregistrés.')};
+ $('ai_del').onclick=()=>{try{localStorage.removeItem('aik')}catch(e){}k.placeholder='sk-ant-…';aiStatus('Clé effacée de ce navigateur.')};
+ $('ai_f').onclick=()=>aiRun('fund');$('ai_c').onclick=()=>aiRun('chart');$('ai_b').onclick=()=>aiRun('both');
+ if(!aiKey())document.querySelector('.aid').open=true;renderAI();setInterval(aiAuto,30000);aiAuto()}
+aiInit();
 
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
