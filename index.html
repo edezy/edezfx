@@ -1322,8 +1322,8 @@ function aiParse(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<
 async function aiCall(system,user,web){
  const key=aiKey();if(!key)throw new Error('Clé Gemini absente : saisissez-la dans les réglages IA puis « Enregistrer ».');
  const model=(S.ai.cfg.model||'').trim();if(!model)throw new Error('Nom du modèle vide.');
- let useWeb=!!web;
- for(let k=0;k<2;k++){
+ let useWeb=!!web,ov=0;
+ for(let k=0;k<8;k++){
   const body={systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{temperature:.3,maxOutputTokens:8000}};
   if(useWeb)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),120000);let r;
@@ -1332,6 +1332,7 @@ async function aiCall(system,user,web){
   finally{clearTimeout(to)}
   let j=null;try{j=await r.json()}catch(e){}
   if(!r.ok){const m=(j&&j.error&&j.error.message)||('HTTP '+r.status);
+   if([500,503,504].includes(r.status)||/high demand|overloaded|unavailable/i.test(m)){if(++ov<=3){aiStatus('Google est surchargé, nouvel essai '+ov+'/3…');await new Promise(z=>setTimeout(z,4000*ov));continue}throw new Error('Google est surchargé en ce moment. Réessayez dans quelques minutes, ou essayez le modèle gemini-3.5-flash-lite.')}
    if(useWeb&&[400,403,429].includes(r.status)){useWeb=false;S.ai.nosearch=true;continue}
    if(r.status===400&&/api key/i.test(m))throw new Error('Clé Gemini refusée. Vérifiez-la sur aistudio.google.com.');
    if(r.status===403)throw new Error('Accès refusé (403) : clé invalide ou service non autorisé dans votre pays. '+m);
