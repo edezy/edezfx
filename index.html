@@ -212,7 +212,8 @@ const $=id=>document.getElementById(id);
 const PAIRS=[
  {s:'EUR/USD',d:5,p:1.0850,v:.0005},{s:'GBP/USD',d:5,p:1.2650,v:.0006},{s:'USD/JPY',d:3,p:149.80,v:.0007},
  {s:'USD/CHF',d:5,p:.8820,v:.0005},{s:'AUD/USD',d:5,p:.6580,v:.0006},{s:'USD/CAD',d:5,p:1.3600,v:.0005},
- {s:'XAU/USD',d:2,p:2650,v:.0008},{s:'BTC/USDT',d:2,p:43000,v:.0018,bin:'BTCUSDT'},{s:'ETH/USDT',d:2,p:2300,v:.0020,bin:'ETHUSDT'}];
+ {s:'EUR/GBP',d:5,p:.8550,v:.0004},{s:'EUR/JPY',d:3,p:162.5,v:.0007},{s:'GBP/JPY',d:3,p:189.5,v:.0008},{s:'EUR/CHF',d:5,p:.9400,v:.0004},{s:'AUD/JPY',d:3,p:98.5,v:.0008},{s:'NZD/USD',d:5,p:.5950,v:.0006},
+ {s:'XAU/USD',d:2,p:2650,v:.0008},{s:'XAG/USD',d:3,p:30.5,v:.0014},{s:'BTC/USDT',d:2,p:43000,v:.0018,bin:'BTCUSDT'},{s:'ETH/USDT',d:2,p:2300,v:.0020,bin:'ETHUSDT'},{s:'SOL/USDT',d:2,p:120,v:.0028,bin:'SOLUSDT'},{s:'BNB/USDT',d:2,p:600,v:.0020,bin:'BNBUSDT'},{s:'XRP/USDT',d:4,p:.6,v:.0025,bin:'XRPUSDT'}];
 const TFS={'1m':60,'5m':300,'15m':900,'1h':3600,'4h':14400,'1D':86400};
 const BIN={'1m':'1m','5m':'5m','15m':'15m','1h':'1h','4h':'4h','1D':'1d'};
 const TDI={'1m':'1min','5m':'5min','15m':'15min','1h':'1h','4h':'4h','1D':'1day'};
@@ -243,7 +244,7 @@ const DJ=['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
 function marketInfo(p){if(p.bin)return{open:true,txt:'Marché ouvert 24h/24'};const now=Math.floor(Date.now()/1000);if(forexOpen(now))return{open:true,txt:'Marché ouvert'};
  for(let k=1;k<=140;k++){const t=(Math.floor(now/3600)+k)*3600;if(forexOpen(t)){const d=new Date(t*1000);return{open:false,txt:'Marché fermé · ouvre '+DJ[d.getUTCDay()]+' '+String(d.getUTCHours()).padStart(2,'0')+':00 GMT'}}}
  return{open:false,txt:'Marché fermé'}}
-function pipSize(p){return p.s.includes('JPY')?.01:p.s.startsWith('XAU')?.1:p.bin?1:.0001}
+function pipSize(p){return p.s.includes('JPY')?.01:p.s.startsWith('XAU')?.1:p.s.startsWith('XAG')?.01:p.bin?1:.0001}
 /* ---------- Simulation ---------- */
 function simHistory(pair,tf,n=700){
  const sec=TFS[tf],r=rng(hash(pair.s+tf)),now=Math.floor(Date.now()/1000),T=now-now%sec;
@@ -256,7 +257,7 @@ function simHistory(pair,tf,n=700){
   out.push({t:T-(n-1-i)*sec,o,h,l,c,v:Math.round((200+800*r())*(1+Math.abs(c-o)/(cl[i]*pair.v*scale+1e-9))*(pair.bin?1:1))})}
  return out}
 function simTick(){
- const _n=Math.floor(Date.now()/1000);PAIRS.forEach(p=>{if(!p.bin&&!forexOpen(_n))return;const r=Math.random();S.px[p.s]*=1+gauss(Math.random)*p.v*.07+(r-.5)*0});
+ const _n=Math.floor(Date.now()/1000);PAIRS.forEach(p=>{if(S.mode==='live'&&p===S.pair)return;if(!p.bin&&!forexOpen(_n))return;const r=Math.random();S.px[p.s]*=1+gauss(Math.random)*p.v*.07+(r-.5)*0});
  if(S.mode!=='sim'||!S.candles.length)return;
  const sec=TFS[S.tf],now=Math.floor(Date.now()/1000),T=now-now%sec,px=S.px[S.pair.s];let c=S.candles[S.candles.length-1];
  if(T>c.t){c={t:T,o:c.c,h:Math.max(c.c,px),l:Math.min(c.c,px),c:px,v:0};S.candles.push(c);if(S.candles.length>1500)S.candles.shift()}
@@ -327,7 +328,11 @@ async function loadData(){
   const why=S.pair.bin?'Connexion à Binance impossible depuis cette page (réseau bloqué ou hors ligne).':(S.oa.tok?('OANDA : '+(S.err&&/Failed to fetch|NetworkError|Load failed/i.test(S.err.message)?'le navigateur a bloqué la connexion (restriction CORS ou réseau). Utilisez plutôt Twelve Data ou un CSV.':(S.err&&S.err.message)||'échec.')):S.key?'Twelve Data a refusé la requête (clé, quota ou réseau).':'Pour le forex et l\'or en direct, ajoutez une clé Twelve Data gratuite, ou importez un CSV.');
   setMode('sim','Données simulées. '+why)}
  afterData(true)}
-function afterData(reset){S.lastTick=Date.now();if(typeof renderPlan==='function')renderPlan();requestDraw();renderWatch();renderAnalysis()}
+S.loaded={};
+function refClose(){const C=S.candles,N=C.length;if(N<3)return null;const T=C[N-1].t;if(sec()>=86400)return C[N-2].c;let u;
+ if(S.pair.bin)u=Math.floor(T/86400)*86400;else{const o=tzOff('New York',T)*3600,l=T+o;u=Math.floor((l-61200)/86400)*86400+61200-o}
+ let lo=0,hi=N-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(C[m].t<u){r=m;lo=m+1}else hi=m-1}return r>=0?C[r].c:null}
+function afterData(reset){S.lastTick=Date.now();if(S.mode!=='sim'){const rc=refClose();if(rc){S.open0[S.pair.s]=rc;S.loaded[S.pair.s]=1}}if(typeof renderPlan==='function')renderPlan();requestDraw();renderWatch();renderAnalysis()}
 /* ---------- Indicateurs ---------- */
 function sma(a,n){const o=Array(a.length).fill(null);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];if(i>=n-1)o[i]=s/n}return o}
 function ema(a,n){const o=Array(a.length).fill(null),k=2/(n+1);let e=null;for(let i=0;i<a.length;i++){e=e==null?a[i]:a[i]*k+e*(1-k);if(i>=n-1)o[i]=e}return o}
@@ -573,10 +578,11 @@ $('t_c').onclick=()=>{S.shp[S.pair.s]=[];S.measure=null;S.sel=null;saveShp();S.d
 /* ---------- Plan de position ---------- */
 function tabTo(id){document.querySelector('.tabs button[data-p="'+id+'"]').click()}
 try{const r=JSON.parse(localStorage.getItem('risk')||'{}');if(r.b)$('pl_bal').value=r.b;if(r.r)$('pl_risk').value=r.r;S.plan=JSON.parse(localStorage.getItem('plan')||'{}')}catch(e){}
+function qUSD(sym,entry){const [b,q]=sym.split('/');if(q==='USD')return 1;if(b==='USD')return 1/entry;const a=S.px[q+'/USD'];if(a)return a;const c=S.px['USD/'+q];return c?1/c:1}
 function planCalc(pl){const long=pl.side==='long',ds=Math.abs(pl.entry-pl.sl),dt=Math.abs(pl.tp-pl.entry),rr=ds?dt/ds:0,pip=pipSize(S.pair),sym=S.pair.s;
  const bal=+$('pl_bal').value||0,rp=+$('pl_risk').value||0,risk=bal*rp/100;let size='',lots=null;
  if(S.pair.bin){const u=ds?risk/ds:0;size=u.toFixed(sym.startsWith('BTC')?4:3)+' '+sym.split('/')[0]}
- else{const loss=sym.startsWith('XAU')?ds*100:(ds/pip)*(sym.endsWith('/USD')?10:(sym.endsWith('/JPY')?1000/pl.entry:10/pl.entry));lots=loss?Math.floor(risk/loss*100)/100:0;size=lots.toFixed(2)+' lot'}
+ else{const loss=sym.startsWith('XAU')?ds*100:sym.startsWith('XAG')?ds*5000:ds*1e5*qUSD(sym,pl.entry);lots=loss?Math.floor(risk/loss*100)/100:0;size=lots.toFixed(2)+' lot'}
  return{long,ds,dt,rr,pip,risk,size,ok:long?(pl.sl<pl.entry&&pl.tp>pl.entry):(pl.sl>pl.entry&&pl.tp<pl.entry)}}
 function renderPlan(){const pl=S.plan[S.pair.s],box=$('pl_box');$('pl_none').hidden=!!pl;box.hidden=!pl;if(!pl)return;
  const d=pd(),c=planCalc(pl),ae=document.activeElement;
@@ -606,7 +612,7 @@ function renderAnalysis(){
  const cl=C.map(c=>c.c),R=rsi(cl)[N-1],e20=ema(cl,20)[N-1],e50=ema(cl,50)[N-1];
  h+=row('RSI 14','',fmt(R,1)+(R>70?' · surachat':R<30?' · survente':''),R>70?'dn':R<30?'up':'');
  h+=row('Moyennes mobiles','EMA 20 '+fmt(e20,d)+' · EMA 50 '+fmt(e50,d),e20>e50?'Haussier':'Baissier',e20>e50?'up':'dn');
- const lo=S.sc?S.sc.lo:Math.max(0,N-150),hi=S.sc?S.sc.hi:N-1,vp=volumeProfile(C,lo,hi),tp=tpoProfile(C,lo,hi);
+ const hi=S.sc?Math.min(S.sc.hi,N-1):N-1,lo=S.sc?Math.max(0,Math.min(S.sc.lo,hi-2)):Math.max(0,N-150),vp=volumeProfile(C,lo,hi),tp=tpoProfile(C,lo,hi);
  if(vp){const poc=vp.mn+(vp.poc+.5)*vp.st,vah=vp.mn+(vp.vah+1)*vp.st,val=vp.mn+vp.val*vp.st,pos=px>vah?'Prix au-dessus de la zone de valeur':px<val?'Prix sous la zone de valeur':'Prix dans la zone de valeur (70 % du volume)';
   h+=row('Volume Profile','Plage visible · '+pos,'POC '+fmt(poc,d))+row('Zone de valeur','','VAH '+fmt(vah,d)+'<br>VAL '+fmt(val,d))}
  if(tp)h+=row('Market Profile (TPO)','Plage visible','POC '+fmt(tp.mn+(tp.poc+.5)*tp.st,d));
@@ -617,7 +623,7 @@ function renderWatch(){
  if(!wBuilt){$('watch').replaceChildren(...PAIRS.map(p=>{const b=document.createElement('button');b.className='wi';b.dataset.s=p.s;b.innerHTML='<b></b><span></span><i></i><i style="text-align:right"></i>';b.firstChild.textContent=p.s;
   b.onclick=()=>{S.pair=p;S.mode='sim';S.csvData=null;S.csvSec=null;S.view=defView();S.pend=null;loadData()};return b}));wBuilt=true}
  document.querySelectorAll('.wi').forEach(b=>{const p=PAIRS.find(x=>x.s===b.dataset.s),px=S.px[p.s],ch=(px/S.open0[p.s]-1)*100;
-  b.classList.toggle('on',p===S.pair);const [,sp,i1,i2]=b.children;sp.textContent=fmt(px,p.d);i1.textContent=p.bin?'Crypto':p.s.startsWith('XAU')?'Métal':'Forex';i2.textContent=(ch>=0?'+':'')+ch.toFixed(2)+'%';i2.className=ch>=0?'up':'dn'})}
+  b.classList.toggle('on',p===S.pair);const [,sp,i1,i2]=b.children;const stale=S.mode==='live'&&!S.loaded[p.s];sp.textContent=stale?'–':fmt(px,p.d);i1.textContent=p.bin?'Crypto':/^XA[UG]/.test(p.s)?'Métal':'Forex';i2.textContent=stale?'':(ch>=0?'+':'')+ch.toFixed(2)+'%';i2.className=ch>=0?'up':'dn'})}
 /* ---------- Unités de temps, thème, données ---------- */
 $('tfs').replaceChildren(...Object.keys(TFS).map(k=>{const b=document.createElement('button');b.textContent=k;b.dataset.tf=k;b.onclick=()=>{S.tf=k;S.mode='sim';S.csvData=null;S.csvSec=null;S.pend=null;document.querySelectorAll('#tfs button').forEach(x=>x.classList.toggle('on',x===b));loadData()};if(k===S.tf)b.className='on';return b}));
 $('theme').onclick=()=>{const r=document.documentElement,eff=r.dataset.theme||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');r.dataset.theme=eff==='light'?'dark':'light';requestDraw()};
