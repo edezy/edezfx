@@ -93,6 +93,15 @@ form.ev label{display:flex;flex-direction:column;gap:3px}form.ev label.full{grid
 footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}footer.foot a{color:var(--mute)}
 @media (max-width:1180px){.grid{grid-template-columns:minmax(0,1fr) 330px}#watchp{grid-column:1/-1}#watch{flex-direction:row;overflow-x:auto}.wi{min-width:150px;border-bottom:0;border-right:1px solid var(--line)}}
 @media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}#clockb{margin-left:0}.sess{grid-template-columns:repeat(2,1fr)}}
+.fsonly{display:none}
+.grid.nop{grid-template-columns:200px minmax(0,1fr)}.grid.nop #rightp{display:none}
+@media (max-width:1180px){.grid.nop{grid-template-columns:minmax(0,1fr)}}
+#pn_btn.on{background:var(--accent);color:var(--accent-fg)}
+body.fs{overflow:hidden}body.fs header,body.fs .warn,body.fs #watchp,body.fs #rightp,body.fs .foot,body.fs .cfg{display:none!important}
+body.fs .wrap{max-width:none;padding:0}body.fs .grid{display:block}
+body.fs main{position:fixed!important;inset:0;z-index:50;display:flex;flex-direction:column;border-radius:0;border:0;background:var(--bg);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+body.fs #cv{flex:1 1 0;height:0;min-height:0}body.fs .fsonly{display:inline-block}body.fs #fs_btn,body.fs #pn_btn{display:none}
+body.fs #ind_row{display:none}body.fs.ind #ind_row{display:flex}body.fs #ind_btn.on{background:var(--accent);color:var(--accent-fg)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <div class="wrap">
@@ -116,7 +125,7 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
    <span style="flex:1 1 100%;margin-top:4px">OANDA (compte démo gratuit, forex et or) :</span><input id="oa_tok" placeholder="Jeton API OANDA" autocomplete="off"><select id="oa_env" aria-label="Type de compte"><option value="practice">Compte démo</option><option value="live">Compte réel</option></select><button class="btn" id="oa_save">Connecter OANDA</button>
    <button class="btn ghost" id="trysim">Mode simulation</button>
   </div>
-  <div class="tools">
+  <div class="tools" id="ind_row">
    <label class="chk sw"><input type="checkbox" id="i_ich" checked><i style="background:var(--tenkan)"></i>Ichimoku</label>
    <label class="chk sw"><input type="checkbox" id="i_vp" checked><i style="background:var(--accent)"></i>Volume Profile</label>
    <label class="chk sw"><input type="checkbox" id="i_tpo"><i style="background:var(--tenkan)"></i>Market Profile</label>
@@ -133,7 +142,7 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
    <button class="tool" id="t_f">Fibonacci</button>
    <button class="tool tb" id="t_l">▲ Achat</button>
    <button class="tool ts" id="t_s">▼ Vente</button>
-   <button class="tool" id="dr_btn" style="margin-left:6px">✏ Dessins</button><span style="margin-left:auto;display:flex;gap:4px"><button class="tool" id="t_a" hidden>Échelle auto</button><button class="tool" id="t_u">Annuler</button><button class="tool" id="t_c">Tout effacer</button></span>
+   <button class="tool" id="dr_btn" style="margin-left:6px">✏ Dessins</button><button class="tool" id="pn_btn" title="Cacher ou afficher le panneau de droite">▤ Panneau</button><button class="tool" id="fs_btn" title="Graphique en plein écran">⛶ Plein écran</button><select class="tool fsonly" id="fs_pair" aria-label="Paire"></select><select class="tool fsonly" id="fs_tf" aria-label="Unité de temps"></select><button class="tool fsonly" id="ind_btn">Indicateurs</button><button class="tool fsonly" id="fs_x">✕ Quitter</button><span style="margin-left:auto;display:flex;gap:4px"><button class="tool" id="t_a" hidden>Échelle auto</button><button class="tool" id="t_u">Annuler</button><button class="tool" id="t_c">Tout effacer</button></span>
   </div>
   <div class="hint" id="hint" hidden style="display:flex;gap:10px;align-items:center"><span id="hint_t" style="flex:1"></span><button class="btn" id="fin" hidden style="padding:3px 10px">Terminer</button></div>
   <div id="dr" hidden><div class="drt" id="dr_tabs"></div><div class="drb" id="dr_body"></div></div>
@@ -141,7 +150,7 @@ footer.foot{margin-top:14px;font-size:11px;color:var(--mute);line-height:1.5}foo
   <div class="ohlc" id="ohlc"></div>
   <canvas id="cv"></canvas>
  </main>
- <aside class="panel">
+ <aside class="panel" id="rightp">
   <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="p8">IA</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="p2">Actualités</button></div>
   <section class="pane on" id="p1">
    <div class="verdict" id="verdict"></div>
@@ -1441,6 +1450,27 @@ $('ai_cp').onclick=async()=>{const r=aiCopyText();if(r.err){aiStatus(r.err,1);re
  try{await navigator.clipboard.writeText(r.t);aiStatus('Copié ('+r.t.length+' caractères). Collez-le dans la conversation avec Claude. '+msg,!!msg);return}catch(e){}
  const ta=$('ai_ta');ta.hidden=false;ta.value=r.t;ta.select();aiStatus('Copie automatique refusée : le texte est affiché ci-dessous, sélectionnez-le et copiez-le. '+msg,true)};
 aiInit();
+
+/* ---- panneau de droite masquable + plein écran ---- */
+S.hp=1;try{S.hp=JSON.parse(localStorage.getItem('hp')||'1')}catch(e){}
+const GRID=document.querySelector('.grid');
+function applyPanel(){GRID.classList.toggle('nop',!S.hp);$('pn_btn').classList.toggle('on',!S.hp);$('pn_btn').textContent=S.hp?'▤ Cacher le panneau':'▤ Afficher le panneau';requestDraw()}
+$('pn_btn').onclick=()=>{S.hp=S.hp?0:1;save('hp',S.hp);applyPanel()};
+$('fs_pair').replaceChildren(...PAIRS.map((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.s;return o}));
+$('fs_tf').replaceChildren(...Object.keys(TFS).map(k=>{const o=document.createElement('option');o.value=k;o.textContent=k;return o}));
+function syncFs(){const i=PAIRS.findIndex(p=>p.s===S.pair.s);if(i>=0)$('fs_pair').value=String(i);$('fs_tf').value=S.tf}
+function setFS(on){document.body.classList.toggle('fs',on);
+ try{if(on&&document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+  if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}
+ if(on)syncFs();window.scrollTo(0,0);setTimeout(requestDraw,50);setTimeout(requestDraw,300)}
+$('fs_btn').onclick=()=>setFS(true);$('fs_x').onclick=()=>setFS(false);
+$('ind_btn').onclick=()=>{document.body.classList.toggle('ind');$('ind_btn').classList.toggle('on',document.body.classList.contains('ind'));requestDraw()};
+$('fs_pair').onchange=()=>{const b=$('watch').children[+$('fs_pair').value];if(b)b.click();setTimeout(syncFs,300)};
+$('fs_tf').onchange=()=>{const b=document.querySelector('#tfs button[data-tf="'+$('fs_tf').value+'"]');if(b)b.click()};
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('fs'))setFS(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('fs')&&!S.tool&&!S.pend)setFS(false);if((e.key==='f'||e.key==='F')&&e.altKey){setFS(!document.body.classList.contains('fs'))}});
+setInterval(()=>{if(document.body.classList.contains('fs'))syncFs()},1500);
+applyPanel();
 
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
