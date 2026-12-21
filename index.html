@@ -151,7 +151,7 @@ body.fs #ind_row{display:none}body.fs.ind #ind_row{display:flex}body.fs #ind_btn
   <canvas id="cv"></canvas>
  </main>
  <aside class="panel" id="rightp">
-  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="p8">IA</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="p2">Actualités</button></div>
+  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="p8">IA</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button></div>
   <section class="pane on" id="p1">
    <div class="verdict" id="verdict"></div>
    <div class="rows" id="rows"></div>
@@ -231,6 +231,32 @@ body.fs #ind_row{display:none}body.fs.ind #ind_row{display:flex}body.fs #ind_btn
     <div class="ph" style="padding:4px 0;border:0">Journal des trades</div><div class="btl" id="rp_j"></div>
    </div>
    <p class="note"><b>Règles réalistes appliquées :</b> les indicateurs ne voient que le passé · achat exécuté au prix demandé (ask = prix + spread), vente au prix affiché (bid) · glissement ajouté à l'entrée et aux stops · stop et objectif surveillés dès la bougie suivante · si les deux sont touchés dans la même bougie, le stop passe d'abord · si une bougie ouvre au-delà du stop (gap), la sortie se fait à l'ouverture · taille de position calculée par le risque choisi. Non simulés : swaps, commissions, rejets d'ordre, liquidité réduite pendant les annonces.</p>
+  </section>
+  <section class="pane" id="pj">
+   <div class="verdict" style="font-size:16px">Journal de trades réels<small>vos trades MT5 et vos règles de risque</small></div>
+   <div id="jr_sum" style="display:flex;flex-direction:column;gap:6px"></div>
+   <canvas id="jr_eq" style="width:100%;height:120px"></canvas>
+   <div class="ph" style="padding:6px 0;border:0">Règles de risque</div>
+   <div class="rsr"><span>Capital de départ ($)</span><input id="jc_cap" type="number" min="1" step="any" style="margin-left:auto;width:90px"></div>
+   <div class="rsr"><span>Limite de perte par jour (% du capital)</span><input id="jc_loss" type="number" min="0" step="0.5" style="margin-left:auto;width:90px"></div>
+   <div class="rsr"><span>Trades maximum par jour (0 = sans limite)</span><input id="jc_max" type="number" min="0" step="1" style="margin-left:auto;width:90px"></div>
+   <div><button class="btn" id="jc_save" type="button">Enregistrer les règles</button></div>
+   <div class="ph" style="padding:6px 0;border:0">Ajouter un trade terminé</div>
+   <form id="jr_f" style="display:flex;flex-direction:column;gap:8px">
+    <div class="rsr"><span>Paire</span><select id="jr_pair" style="margin-left:auto"></select></div>
+    <div class="rsr"><span>Sens</span><select id="jr_side" style="margin-left:auto"><option value="buy">Achat</option><option value="sell">Vente</option></select></div>
+    <div class="rsr"><span>Résultat en $ (négatif si perte)</span><input id="jr_res" type="number" step="any" required style="margin-left:auto;width:110px"></div>
+    <div class="rsr"><span>Risque prévu en $ (facultatif)</span><input id="jr_risk" type="number" min="0" step="any" style="margin-left:auto;width:110px"></div>
+    <div class="rsr"><span>Date et heure GMT (vide = maintenant)</span><input id="jr_d" type="datetime-local" style="margin-left:auto"></div>
+    <div class="rsr"><span>J'ai respecté mon plan</span><input id="jr_plan" type="checkbox" checked></div>
+    <div class="rsr"><span>État d'esprit</span><select id="jr_emo" style="margin-left:auto"><option>calme</option><option>peur</option><option>avidité</option><option>revanche</option><option>impatience</option><option>fatigue</option></select></div>
+    <div class="rsr"><span>Note</span><input id="jr_note" maxlength="80" style="margin-left:auto;flex:1;min-width:0"></div>
+    <div><button class="btn" type="submit">Ajouter au journal</button></div>
+   </form>
+   <div class="ph" style="padding:6px 0;border:0">Derniers trades</div>
+   <div class="rows" id="jr_list"></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="jr_exp" type="button">Exporter en CSV</button><button class="btn ghost" id="jr_clr" type="button">Tout effacer</button></div>
+   <p class="note">Les données restent uniquement dans ce navigateur. Exportez-les de temps en temps en CSV pour ne rien perdre.</p>
   </section>
   <section class="pane" id="p5">
    <div class="verdict" style="font-size:16px">Backtest<small>teste une stratégie sur l'historique chargé</small></div>
@@ -1471,6 +1497,117 @@ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('fs')&&!S.tool&&!S.pend)setFS(false);if((e.key==='f'||e.key==='F')&&e.altKey){setFS(!document.body.classList.contains('fs'))}});
 setInterval(()=>{if(document.body.classList.contains('fs'))syncFs()},1500);
 applyPanel();
+
+/* ===== Calendrier économique automatique (source gratuite type ForexFactory) ===== */
+const CAL_URLS=['https://nfs.faireconomy.media/ff_calendar_thisweek.json'];
+function calNum(s){if(s==null||s==='')return null;const m=String(s).replace(',','.').match(/-?\d+(\.\d+)?/);if(!m)return null;let v=+m[0];const u=String(s).toUpperCase();if(/K\s*$/.test(u))v*=1e3;else if(/M\s*$/.test(u))v*=1e6;else if(/B\s*$/.test(u))v*=1e9;return v}
+function calParse(arr){const out=[];if(!Array.isArray(arr))return out;
+ arr.forEach(o=>{if(!o||!o.date||!o.title||!CURS.includes(o.country))return;const ts=Date.parse(o.date);if(!isFinite(ts))return;
+  const imp=/high/i.test(o.impact)?3:/medium/i.test(o.impact)?2:/low/i.test(o.impact)?1:0;if(!imp)return;
+  const neg=/unemployment|jobless|claims|deficit/i.test(o.title);
+  out.push({ts,c:o.country,t:String(o.title).slice(0,80),i:imp,f:calNum(o.forecast),p:calNum(o.previous),g:neg?-1:1,a:o.actual!=null&&o.actual!==''?calNum(o.actual):null,auto:1})});return out}
+function calStatus(t,err){const e=$('cal_st');if(e){e.textContent=t;e.style.color=err?'var(--down)':'var(--mute)'}}
+async function calLoad(manual){let last=null;
+ for(const u of CAL_URLS){try{const r=await ftimeout(u,12000);if(!r.ok)throw new Error('HTTP '+r.status);const arr=calParse(await r.json());if(!arr.length)throw new Error('calendrier vide');
+   const keep=EV.filter(e=>!e.auto),old=new Map(EV.filter(e=>e.auto).map(e=>[e.ts+'|'+e.c+'|'+e.t,e]));
+   arr.forEach(e=>{const o=old.get(e.ts+'|'+e.c+'|'+e.t);if(o&&o.a!=null&&e.a==null)e.a=o.a});
+   EV.length=0;EV.push(...keep,...arr);saveEv();renderEv();try{localStorage.setItem('calt',String(Date.now()))}catch(x){}
+   calStatus('Calendrier chargé : '+arr.length+' annonces (impact moyen et fort), '+new Date().toISOString().slice(11,16)+' GMT.');return true}
+  catch(e){last=e}}
+ calStatus('Calendrier automatique indisponible ('+(last&&last.message||'erreur')+'). Le navigateur ou le réseau bloque cette source : ajoutez les annonces à la main.',1);return false}
+(function(){const f=$('evf');const b=document.createElement('div');b.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px';
+ b.innerHTML='<button class="btn" id="cal_btn" type="button">Charger le calendrier de la semaine</button><span class="note" id="cal_st" style="flex:1 1 200px"></span>';f.parentNode.insertBefore(b,f);
+ $('cal_btn').onclick=()=>calLoad(1);
+ let t=0;try{t=+localStorage.getItem('calt')||0}catch(e){}
+ if(Date.now()-t>3*36e5)setTimeout(()=>calLoad(0),2500);else calStatus('Calendrier chargé auparavant. Appuyez pour actualiser.');
+ setInterval(()=>{if(Date.now()-(+localStorage.getItem('calt')||0)>6*36e5)calLoad(0)},6e5)})();
+
+/* ===== Journal de trades réels + limites de risque ===== */
+S.jr=[];S.jc={cap:100,lossPct:3,maxTr:4,riskPct:1};
+try{S.jr=JSON.parse(localStorage.getItem('jr')||'[]');Object.assign(S.jc,JSON.parse(localStorage.getItem('jrc')||'{}'))}catch(e){}
+const jSave=()=>{save('jr',S.jr);save('jrc',S.jc)};
+const money=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2)+' $';
+const dayKey=ts=>new Date(ts).toISOString().slice(0,10);
+function jStats(a){const n=a.length;if(!n)return null;const w=a.filter(x=>x.res>0),l=a.filter(x=>x.res<0),sum=a.reduce((s,x)=>s+x.res,0),gw=w.reduce((s,x)=>s+x.res,0),gl=-l.reduce((s,x)=>s+x.res,0);
+ let eq=S.jc.cap,pk=eq,dd=0,cur=0,mxL=0;a.slice().sort((x,y)=>x.ts-y.ts).forEach(x=>{eq+=x.res;pk=Math.max(pk,eq);dd=Math.max(dd,(pk-eq)/Math.max(pk,1e-9));if(x.res<0){cur++;mxL=Math.max(mxL,cur)}else cur=0});
+ const rs=a.filter(x=>x.risk>0).map(x=>x.res/x.risk);
+ return{n,wr:w.length/n,sum,pf:gl>0?gw/gl:(gw>0?Infinity:0),avgW:w.length?gw/w.length:0,avgL:l.length?gl/l.length:0,exp:sum/n,dd,mxL,expR:rs.length?rs.reduce((s,v)=>s+v,0)/rs.length:null,nR:rs.length}}
+function jGroup(a,keyf){const m={};a.forEach(x=>{const k=keyf(x)||'–';(m[k]=m[k]||[]).push(x)});return Object.entries(m).map(([k,v])=>({k,n:v.length,sum:v.reduce((s,x)=>s+x.res,0),wr:v.filter(x=>x.res>0).length/v.length})).sort((x,y)=>y.sum-x.sum)}
+function jToday(){const k=dayKey(Date.now()),t=S.jr.filter(x=>dayKey(x.ts)===k);return{n:t.length,res:t.reduce((s,x)=>s+x.res,0)}}
+function jRisk(){const t=jToday(),eq=S.jc.cap+S.jr.reduce((s,x)=>s+x.res,0),lim=eq*S.jc.lossPct/100;return{t,eq,lim,hitLoss:S.jc.lossPct>0&&t.res<=-lim,hitN:S.jc.maxTr>0&&t.n>=S.jc.maxTr}}
+function renderRbar(){let e=$('rbar');if(!e){e=document.createElement('div');e.id='rbar';e.className='warn';e.hidden=true;$('nbar').after(e)}
+ const r=jRisk();if(r.hitLoss){e.hidden=false;e.textContent='Limite de perte du jour atteinte ('+money(r.t.res)+'). Arrêtez de trader aujourd\'hui : la règle que vous avez fixée vous protège.'}
+ else if(r.hitN){e.hidden=false;e.textContent='Nombre maximum de trades du jour atteint ('+r.t.n+'). Pas de nouvelle position aujourd\'hui.'}else e.hidden=true}
+function eqChart(a){const c=$('jr_eq'),dpr=window.devicePixelRatio||1,W=c.clientWidth||300,H=120;c.width=W*dpr;c.height=H*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,W,H);
+ const cs=getComputedStyle(document.body),up=cs.getPropertyValue('--up'),dn=cs.getPropertyValue('--down'),mu=cs.getPropertyValue('--mute'),ln=cs.getPropertyValue('--line');
+ const s=a.slice().sort((x,y)=>x.ts-y.ts);let e=S.jc.cap;const v=[e];s.forEach(x=>{e+=x.res;v.push(e)});if(v.length<2){g.fillStyle=mu;g.font='12px sans-serif';g.fillText('Ajoutez des trades pour voir la courbe.',10,60);return}
+ const lo=Math.min(...v),hi=Math.max(...v),pad=(hi-lo)*.1||1,y=q=>H-14-(q-lo+pad)/(hi-lo+2*pad)*(H-28),x=i=>8+i/(v.length-1)*(W-16);
+ g.strokeStyle=ln;g.beginPath();g.moveTo(8,y(S.jc.cap));g.lineTo(W-8,y(S.jc.cap));g.stroke();
+ g.strokeStyle=v[v.length-1]>=S.jc.cap?up:dn;g.lineWidth=2;g.beginPath();v.forEach((q,i)=>i?g.lineTo(x(i),y(q)):g.moveTo(x(i),y(q)));g.stroke();
+ g.fillStyle=mu;g.font='11px sans-serif';g.fillText(v[v.length-1].toFixed(2)+' $',W-70,12)}
+function renderJournal(){const a=S.jr,st=jStats(a),r=jRisk();let h='';
+ h+='<div class="rows">'+row('Aujourd\'hui','trades : '+r.t.n+(S.jc.maxTr?' / '+S.jc.maxTr:''),money(r.t.res),r.t.res>0?'up':r.t.res<0?'dn':'')+row('Limite de perte du jour',S.jc.lossPct+' % du capital',money(-r.lim),'')+row('Capital actuel','départ '+S.jc.cap.toFixed(2)+' $',r.eq.toFixed(2)+' $',r.eq>=S.jc.cap?'up':'dn')+'</div>';
+ if(st){h+='<div class="ph" style="padding:6px 0;border:0">Statistiques ('+st.n+' trades)</div><div class="rows">'
+  +row('Taux de réussite','',(st.wr*100).toFixed(0)+' %','')+row('Résultat total','',money(st.sum),st.sum>=0?'up':'dn')
+  +row('Gain moyen / perte moyenne','',st.avgW.toFixed(2)+' / '+st.avgL.toFixed(2)+' $','')
+  +row('Facteur de profit','gains ÷ pertes',st.pf===Infinity?'∞':st.pf.toFixed(2),st.pf>=1?'up':'dn')
+  +row('Espérance par trade','',money(st.exp),st.exp>=0?'up':'dn')+(st.expR!=null?row('Espérance en R','sur '+st.nR+' trades avec risque saisi',st.expR.toFixed(2)+' R',st.expR>=0?'up':'dn'):'')
+  +row('Perte maximale (drawdown)','',(st.dd*100).toFixed(1)+' %','dn')+row('Plus longue série de pertes','',String(st.mxL),'')+'</div>';
+  if(st.n<30)h+='<p class="note">Moins de 30 trades : ces statistiques sont encore peu fiables.</p>';
+  const grp=(t,k)=>'<div class="ph" style="padding:6px 0;border:0">'+t+'</div><div class="rows">'+jGroup(a,k).map(g=>row(esc(g.k),g.n+' trades · réussite '+(g.wr*100).toFixed(0)+' %',money(g.sum),g.sum>=0?'up':'dn')).join('')+'</div>';
+  h+=grp('Par paire',x=>x.pair)+grp('Plan respecté ?',x=>x.plan?'Oui':'Non')+grp('État d\'esprit',x=>x.emo)+grp('Par heure d\'entrée (GMT)',x=>String(new Date(x.ts).getUTCHours()).padStart(2,'0')+' h')}
+ else h+='<p class="note">Aucun trade enregistré. Ajoutez vos trades réels ci-dessous : le site calcule vos statistiques et vous montre ce qui vous coûte le plus.</p>';
+ $('jr_sum').innerHTML=h;
+ $('jr_list').replaceChildren(...a.slice().sort((x,y)=>y.ts-x.ts).slice(0,60).map(x=>{const d=document.createElement('div');d.className='row';const s=document.createElement('span');const b=document.createElement('b');b.textContent=x.pair+' · '+(x.side==='buy'?'Achat':'Vente');s.append(b,new Date(x.ts).toISOString().slice(0,16).replace('T',' ')+' · '+(x.plan?'plan respecté':'hors plan')+' · '+x.emo+(x.note?' · '+x.note:''));
+  const em=document.createElement('em');em.className=x.res>=0?'up':'dn';em.textContent=money(x.res);const bt=document.createElement('button');bt.className='x';bt.textContent='×';bt.title='Supprimer';bt.onclick=()=>{S.jr=S.jr.filter(y=>y!==x);jSave();renderJournal();renderRbar()};d.append(s,em,bt);return d}));
+ eqChart(a);renderRbar()}
+function jInit(){$('jr_pair').replaceChildren(...PAIRS.map(p=>{const o=document.createElement('option');o.textContent=p.s;return o}));
+ $('jc_cap').value=S.jc.cap;$('jc_loss').value=S.jc.lossPct;$('jc_max').value=S.jc.maxTr;
+ $('jc_save').onclick=()=>{S.jc.cap=Math.max(1,+$('jc_cap').value||100);S.jc.lossPct=Math.max(0,+$('jc_loss').value||0);S.jc.maxTr=Math.max(0,Math.floor(+$('jc_max').value||0));jSave();renderJournal()};
+ $('jr_f').onsubmit=e=>{e.preventDefault();const res=parseFloat($('jr_res').value);if(!isFinite(res)){return}
+  const ds=$('jr_d').value,ts=ds?Date.parse(ds+':00Z'):Date.now();S.jr.push({ts:isFinite(ts)?ts:Date.now(),pair:$('jr_pair').value,side:$('jr_side').value,res,risk:Math.max(0,parseFloat($('jr_risk').value)||0),plan:$('jr_plan').checked,emo:$('jr_emo').value,note:$('jr_note').value.trim().slice(0,80)});
+  $('jr_res').value='';$('jr_risk').value='';$('jr_note').value='';jSave();renderJournal()};
+ $('jr_exp').onclick=()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"';const t='date_gmt,paire,sens,resultat_usd,risque_usd,plan_respecte,etat,note\n'+S.jr.slice().sort((a,b)=>a.ts-b.ts).map(x=>[new Date(x.ts).toISOString().slice(0,16).replace('T',' '),x.pair,x.side,x.res,x.risk,x.plan?1:0,x.emo,x.note].map(q).join(',')).join('\n');
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='journal-edezfx.csv';document.body.appendChild(a);a.click();a.remove()}catch(e){}};
+ $('jr_clr').onclick=()=>{if($('jr_clr').dataset.s){S.jr=[];jSave();renderJournal();$('jr_clr').textContent='Tout effacer';delete $('jr_clr').dataset.s}else{$('jr_clr').dataset.s=1;$('jr_clr').textContent='Confirmer l\'effacement'}};
+ document.querySelector('.tabs button[data-p="pj"]').addEventListener('click',()=>setTimeout(renderJournal,30));
+ renderJournal();setInterval(renderRbar,60000)}
+jInit();
+
+/* ===== Alertes : prix, signaux Ichimoku RS, annonces (page ouverte uniquement) ===== */
+S.al={list:[],cfg:{sound:1,notif:0,sig:1,ann:1,vib:1},log:[],fired:{}};
+try{S.al.list=JSON.parse(localStorage.getItem('alr')||'[]');Object.assign(S.al.cfg,JSON.parse(localStorage.getItem('alc')||'{}'));S.al.log=JSON.parse(localStorage.getItem('all')||'[]');S.al.fired=JSON.parse(localStorage.getItem('alf')||'{}')}catch(e){}
+const alSave=()=>{save('alr',S.al.list);save('alc',S.al.cfg);save('all',S.al.log.slice(-40));save('alf',S.al.fired)};
+let _ac=null;function beep(){if(!S.al.cfg.sound)return;try{_ac=_ac||new (window.AudioContext||window.webkitAudioContext)();const o=_ac.createOscillator(),g=_ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(_ac.destination);o.start();setTimeout(()=>o.stop(),350)}catch(e){}}
+function toast(msg){let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:200;max-width:92vw;background:var(--accent);color:var(--accent-fg);padding:10px 14px;border-radius:8px;font-size:13px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.4)';t.onclick=()=>t.hidden=true;document.body.appendChild(t)}
+ t.textContent=msg;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,15000)}
+function fire(msg){const m=new Date().toISOString().slice(11,16)+' GMT · '+msg;S.al.log.push(m);alSave();toast(msg);beep();
+ try{if(S.al.cfg.vib&&navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}
+ try{if(S.al.cfg.notif&&window.Notification&&Notification.permission==='granted')new Notification('eDeZfx',{body:msg})}catch(e){}
+ renderAlerts()}
+function renderAlerts(){const l=$('al_list');if(!l)return;
+ l.replaceChildren(...(S.al.list.length?S.al.list.map(a=>{const d=document.createElement('div');d.className='row';const s=document.createElement('span'),b=document.createElement('b');b.textContent=a.pair+' '+(a.dir>0?'≥ ':'≤ ')+a.lvl;s.append(b,a.done?'déclenchée':'en attente');const x=document.createElement('button');x.className='x';x.textContent='×';x.onclick=()=>{S.al.list=S.al.list.filter(y=>y!==a);alSave();renderAlerts()};d.append(s,x);return d}):[Object.assign(document.createElement('p'),{className:'note',textContent:'Aucune alerte de prix.'})]));
+ $('al_log').replaceChildren(...S.al.log.slice(-12).reverse().map(m=>Object.assign(document.createElement('div'),{className:'note',textContent:m})));
+ for(const k of ['sound','notif','sig','ann','vib'])$('al_'+k).checked=!!S.al.cfg[k]}
+function alTick(){if(S.mode==='sim'||S.mode==='replay')return;
+ S.al.list.forEach(a=>{if(a.done)return;const p=S.px[a.pair];if(!(p>0))return;if((a.dir>0&&p>=a.lvl)||(a.dir<0&&p<=a.lvl)){a.done=1;fire(a.pair+' a atteint '+a.lvl+' (prix '+p+')')}});
+ if(S.al.cfg.sig&&S.candles.length>300){try{const R=rsGet(),N=S.candles.length,i=N-2,s=R.sig[i];if(s){const k='s|'+S.pair.s+'|'+S.tf+'|'+S.candles[i].t;if(!S.al.fired[k]){const age=Math.floor(Date.now()/1000)-S.candles[i].t;S.al.fired[k]=1;if(age<TFS[S.tf]*3)fire('Signal Ichimoku RS confirmé : '+(s>0?'ACHAT':'VENTE')+' sur '+S.pair.s+' '+S.tf)}}}catch(e){}}
+ if(S.al.cfg.ann){const now=Date.now();EV.forEach(ev=>{if(ev.i<2)return;const m=(ev.ts-now)/6e4;[[15,'15 min'],[5,'5 min']].forEach(([lim,txt])=>{const k='a|'+ev.ts+'|'+ev.c+'|'+ev.t+'|'+lim;if(m<=lim&&m>lim-3&&!S.al.fired[k]){S.al.fired[k]=1;fire('Annonce dans '+txt+' : '+ev.c+' · '+ev.t+'. Évitez d\'ouvrir une position juste avant.')}})});
+  const keys=Object.keys(S.al.fired);if(keys.length>400){keys.slice(0,200).forEach(k=>delete S.al.fired[k])}}}
+(function(){ const sec=document.createElement('section');sec.className='pane';sec.id='pa';
+ sec.innerHTML='<div class="verdict" style="font-size:16px">Alertes<small>actives seulement quand le site est ouvert</small></div>'+
+ '<div class="rsr"><span>Prix</span><select id="al_pair" style="margin-left:auto"></select></div><div class="rsr"><span>Niveau</span><input id="al_lvl" type="number" step="any" style="margin-left:auto;width:120px"></div><div><button class="btn" id="al_add" type="button">Créer l\'alerte de prix</button> <span class="note" id="al_msg"></span></div>'+
+ '<div class="rows" id="al_list"></div><div class="ph" style="padding:6px 0;border:0">Alertes automatiques</div>'+
+ '<div class="rsr"><span>Signal Ichimoku RS confirmé (paire affichée)</span><input id="al_sig" type="checkbox"></div><div class="rsr"><span>Annonce importante 15 et 5 min avant</span><input id="al_ann" type="checkbox"></div>'+
+ '<div class="rsr"><span>Son</span><input id="al_sound" type="checkbox"></div><div class="rsr"><span>Vibration</span><input id="al_vib" type="checkbox"></div><div class="rsr"><span>Notification du navigateur</span><input id="al_notif" type="checkbox"></div>'+
+ '<div><button class="btn ghost" id="al_test" type="button">Tester une alerte</button></div><div class="ph" style="padding:6px 0;border:0">Dernières alertes</div><div id="al_log"></div>'+
+ '<p class="note">Limite : le navigateur du téléphone suspend souvent les pages en arrière-plan ou écran éteint, et les alertes se déclenchent alors à la réouverture. Pour des alertes fiables écran éteint, créez aussi l\'alerte dans TradingView ou MT5. Aucune alerte n\'est envoyée avec des données simulées.</p>';
+ $('pj').after(sec);$('al_pair').replaceChildren(...PAIRS.map(p=>Object.assign(document.createElement('option'),{textContent:p.s})));
+ $('al_add').onclick=()=>{const pair=$('al_pair').value,lvl=parseFloat($('al_lvl').value);if(!isFinite(lvl)){$('al_msg').textContent='Niveau invalide.';return}const p=S.px[pair];S.al.list.push({pair,lvl,dir:lvl>=p?1:-1,done:0});$('al_lvl').value='';$('al_msg').textContent='Alerte créée (prix actuel '+p+').';alSave();renderAlerts()};
+ for(const k of ['sound','notif','sig','ann','vib'])$('al_'+k).onchange=async e=>{S.al.cfg[k]=e.target.checked?1:0;if(k==='notif'&&e.target.checked&&window.Notification){try{const r=await Notification.requestPermission();if(r!=='granted'){S.al.cfg.notif=0;e.target.checked=false}}catch(x){}}if(k==='sound'&&e.target.checked)beep();alSave()};
+ $('al_test').onclick=()=>fire('Test : les alertes fonctionnent sur cet appareil.');
+ document.querySelector('.tabs button[data-p="pa"]').addEventListener('click',()=>{setTimeout(()=>{const v=S.pair.s;$('al_pair').value=v;renderAlerts()},30)});
+ renderAlerts();setInterval(alTick,3000)})();
 
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
