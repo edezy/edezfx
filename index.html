@@ -102,6 +102,16 @@ body.fs .wrap{max-width:none;padding:0}body.fs .grid{display:block}
 body.fs main{position:fixed!important;inset:0;z-index:50;display:flex;flex-direction:column;border-radius:0;border:0;background:var(--bg);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 body.fs #cv{flex:1 1 0;height:0;min-height:0}body.fs .fsonly{display:inline-block}body.fs #fs_btn,body.fs #pn_btn{display:none}
 body.fs #ind_row{display:none}body.fs.ind #ind_row{display:flex}body.fs #ind_btn.on{background:var(--accent);color:var(--accent-fg)}
+/* interface aérée */
+#ind_btn{display:inline-block!important}
+body:not(.ind) #ind_row{display:none}body.ind #ind_row{display:flex}#ind_btn.on{background:var(--accent);color:var(--accent-fg)}
+main>.tools:not(#ind_row){flex-wrap:nowrap;overflow-x:auto;gap:2px;padding:4px 6px;scrollbar-width:none}
+main>.tools:not(#ind_row)::-webkit-scrollbar{display:none}
+main>.tools:not(#ind_row) .tool{white-space:nowrap;flex:none;padding:6px 9px}
+#cv{height:max(440px,calc(100vh - 130px))}
+@media (max-width:820px){#cv{height:max(420px,calc(100vh - 150px))}header h1 small{display:none}}
+.ohlc{padding:3px 10px;min-height:22px;font-size:11px}
+@media (max-width:820px){.wrap{padding-block:6px 20px}header{gap:6px 10px;padding-bottom:6px}header h1{font-size:18px}.warn{font-size:11px;padding:5px 8px;margin-bottom:6px}#watchp .ph{display:none}.wi{padding:5px 10px;min-width:120px}#theme{padding:3px 8px!important}.grid{gap:6px}#hint{font-size:12px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <div class="wrap">
@@ -171,7 +181,7 @@ body.fs #ind_row{display:none}body.fs.ind #ind_row{display:flex}body.fs #ind_btn
     </form>
     <div class="rows" id="pl_rows"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="pl_copy">Copier pour MT5</button><button class="btn ghost" id="pl_del">Supprimer</button></div>
-    <p class="note" id="pl_msg"></p>
+    <p class="note" id="pl_res" style="font-weight:600;margin:8px 0"></p><p class="note" id="pl_msg"></p>
    </div>
    <p class="note">Valeurs indicatives. Vérifiez la valeur du pip et la taille du contrat chez votre courtier avant d'ouvrir la position sur MT5.</p>
   </section>
@@ -531,7 +541,7 @@ function draw(){
   lab(0,'VAH '+fmt(vp.mn+(vp.vah+1)*vp.st,d),[4,4],Y(vp.mn+(vp.vah+1)*vp.st));
   lab(0,'VAL '+fmt(vp.mn+vp.val*vp.st,d),[4,4],Y(vp.mn+vp.val*vp.st))}}
  /* Tracés */
- const dr=S.hide?[]:(S.draw[S.pair.s]||[]),T0=C[N-1].t,sc=sec(),tx=t=>X(N-1+(t-T0)/sc),cur=C[N-1].c;
+ const dr=S.hide?[]:(S.draw[S.pair.s]||[]),T0=C[N-1].t,sc=sec(),tx=t=>X(N-1+(t-T0)/sc),cur=C[N-1].c;S.sc.TX=tx;
  const mp=S.mouse?{t:T0+(IX(S.mouse.x)-(N-1))*sc,p:PY(S.mouse.y)}:null;
  const live=S.pend&&S.pend.k!=='plan'&&mp?[{...S.pend,t2:mp.t,p2:mp.p}]:[];
  ctx.font='11px '+css('--mono');
@@ -546,15 +556,24 @@ function draw(){
  if(typeof drawRP==='function')drawRP({ctx,X,Y,pW,mH,lo,hi,col,N,bw,C});
  if(typeof drawBT==='function')drawBT({ctx,X,Y,pW,mH,lo,hi,col,N,bw,C});
  /* Plan de position */
+ {const pp=S.plan[S.pair.s],k=pp?planOut(pp).state:'';if(k!==S._ps){S._ps=k;setTimeout(renderPlan,0)}}
  const pls=[];if(S.plan[S.pair.s])pls.push(S.plan[S.pair.s]);
  if(S.pend&&S.pend.k==='plan'&&mp){const sl=S.pend.sl!=null;pls.push({side:S.pend.side,t:S.pend.t,entry:S.pend.entry,sl:sl?S.pend.sl:mp.p,tp:sl?mp.p:null})}
  const pz=pipSize(S.pair);
- pls.forEach(pl=>{const x0=Math.max(0,tx(pl.t)),ye=Y(pl.entry),ys=Y(pl.sl),ds=Math.abs(pl.entry-pl.sl);
-  ctx.fillStyle=col.cd;ctx.fillRect(x0,Math.min(ye,ys),pW-x0,Math.abs(ys-ye));
-  const ln=(y,c,dash)=>{ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(pW,y);ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1};
+  pls.forEach(pl=>{const x0=Math.max(0,tx(pl.t)),x1=pl.t2!=null?Math.min(pW,tx(pl.t2)):pW,ye=Y(pl.entry),ys=Y(pl.sl),ds=Math.abs(pl.entry-pl.sl);if(x1<=x0)return;
+  const yt0=pl.tp!=null?Y(pl.tp):ye,ytop=Math.min(ye,ys,yt0),ybot=Math.max(ye,ys,yt0),bw2=x1-x0;
+  ctx.fillStyle=col.cd;ctx.fillRect(x0,Math.min(ye,ys),bw2,Math.abs(ys-ye));
+  const ln=(y,c,dash)=>{ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1};
   ln(ye,col.fg,[]);ln(ys,col.dn,[5,3]);ctx.fillStyle=col.fg;ctx.fillText((pl.side==='long'?'ACHAT ':'VENTE ')+fmt(pl.entry,d),x0+6,ye-4);
   ctx.fillStyle=col.dn;ctx.fillText('SL '+fmt(pl.sl,d)+' · '+fmt(ds/pz,1)+' pips',x0+6,ys+(pl.sl<pl.entry?13:-4));
-  if(pl.tp!=null){const yt=Y(pl.tp),dt=Math.abs(pl.tp-pl.entry);ctx.fillStyle=col.cu;ctx.fillRect(x0,Math.min(ye,yt),pW-x0,Math.abs(yt-ye));ln(yt,col.up,[5,3]);ctx.fillStyle=col.up;ctx.fillText('TP '+fmt(pl.tp,d)+' · '+fmt(dt/pz,1)+' pips · RR 1:'+fmt(ds?dt/ds:0,2),x0+6,yt+(pl.tp>pl.entry?13:-4))}});
+  if(pl.tp!=null){const yt=Y(pl.tp),dt=Math.abs(pl.tp-pl.entry);ctx.fillStyle=col.cu;ctx.fillRect(x0,Math.min(ye,yt),bw2,Math.abs(yt-ye));ln(yt,col.up,[5,3]);ctx.fillStyle=col.up;ctx.fillText('TP '+fmt(pl.tp,d)+' · '+fmt(dt/pz,1)+' pips · RR 1:'+fmt(ds?dt/ds:0,2),x0+6,yt+(pl.tp>pl.entry?13:-4))}
+  /* poignées gauche / droite */
+  if(pl===S.plan[S.pair.s]){const ym=(ytop+ybot)/2;[x0,Math.min(x1,pW-8)].forEach(hx=>{ctx.fillStyle=col.bg;ctx.strokeStyle=col.fg;ctx.lineWidth=1.5;ctx.beginPath();ctx.rect(hx-4,ym-9,8,18);ctx.fill();ctx.stroke();ctx.lineWidth=1})}
+  /* résultat : ligne qui suit le prix après l'entrée */
+  if(pl===S.plan[S.pair.s]&&pl.tp!=null){const o=planOut(pl);if(o.state!=='wait'){const xe=X(o.ie),xf=X(o.fe),yf=o.state==='win'?Y(pl.tp):o.state==='loss'?Y(pl.sl):Y(C[o.fe].c),c2=o.state==='win'?col.up:o.state==='loss'?col.dn:col.acc;
+    ctx.strokeStyle=c2;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(xe,ye);ctx.lineTo(xf,yf);ctx.stroke();ctx.lineWidth=1;
+    ctx.fillStyle=c2;ctx.beginPath();ctx.arc(xe,ye,4,0,6.3);ctx.fill();ctx.beginPath();ctx.arc(xf,yf,4,0,6.3);ctx.fill();
+    ctx.fillText(o.state==='win'?'✔ TP atteint':o.state==='loss'?'✖ SL touché':'● En cours',Math.min(xf+6,pW-80),yf+(yf<ye?-6:14))}}});
  ctx.restore();
  /* Prix courant */
  const last=C[N-1],yl=Y(last.c),upL=last.c>=last.o;
@@ -602,7 +621,9 @@ const clampOff=v=>clamp(v,-(S.candles.length-8),220);
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function coords(m){const sc=S.sc,N=sc.N;return{t:S.candles[N-1].t+(sc.IX(m.x)-(N-1))*sec(),p:sc.PY(m.y)}}
 function hit(m){const sc=S.sc;if(!sc||S.lock||m.x>sc.pW||m.y>sc.mH)return null;const pl=S.plan[S.pair.s];
- if(pl)for(const k of ['entry','sl','tp'])if(Math.abs(sc.Y(pl[k])-m.y)<7)return{o:pl,k,plan:1};
+ if(pl){const x0=Math.max(0,sc.TX(pl.t)),x1=pl.t2!=null?Math.min(sc.pW,sc.TX(pl.t2)):sc.pW,ys=[sc.Y(pl.entry),sc.Y(pl.sl)];if(pl.tp!=null)ys.push(sc.Y(pl.tp));const yt=Math.min(...ys)-6,yb=Math.max(...ys)+6;
+  if(m.y>=yt&&m.y<=yb){if(Math.abs(m.x-Math.min(x1,sc.pW-8))<14)return{o:pl,k:'t2',plan:1,edge:1};if(Math.abs(m.x-x0)<14)return{o:pl,k:'t',plan:1,edge:1}}
+  for(const k of ['entry','sl','tp'])if(pl[k]!=null&&Math.abs(sc.Y(pl[k])-m.y)<7)return{o:pl,k,plan:1}}
  for(const o of S.draw[S.pair.s]||[])if(o.k==='h'&&Math.abs(sc.Y(o.p)-m.y)<7)return{o,k:'p'};return null}
 const HINTS={h:'Cliquez sur le prix du support ou de la résistance (la couleur dépend du prix actuel).',z:'Cliquez deux fois : bord haut puis bord bas de la zone.',t:'Cliquez deux points pour tracer la tendance.',f:'Cliquez le début puis la fin du mouvement.',long:'Achat : cliquez 1) l\'entrée, 2) le stop loss, 3) le take profit.',short:'Vente : cliquez 1) l\'entrée, 2) le stop loss, 3) le take profit.',eraser:'Gomme : cliquez un dessin pour le supprimer.'};
 function hint(){const h=$('hint'),f=$('fin');if(!S.tool){h.hidden=true;return}h.hidden=false;let t=HINTS[S.tool];const T=TOOLS[S.tool];
@@ -636,13 +657,13 @@ cv.addEventListener('pointermove',e=>{const m=pos(e);S.mouse=m;if(ptrs.has(e.poi
   if(g.k==='pinch'){if(ptrs.size>=2){const [a,b]=[...ptrs.values()],mx=(a.x+b.x)/2;S.view.bw=clamp(g.bw0*Math.hypot(a.x-b.x,a.y-b.y)/g.d0,2,60);S.view.off=clampOff((N-1)-g.idx+(sc.pW-mx-S.view.bw/2)/S.view.bw)}}
   else if(g.k==='axis'){const dy=m.y-g.y;g.y=m.y;S.view.yz=clamp(S.view.yz*Math.exp(-dy*.006),.05,40);S.view.man=1}
   else if(g.k==='tax'){const dx=m.x-g.x;g.x=m.x;const idx=sc.IX(sc.pW/2);S.view.bw=clamp(S.view.bw*Math.exp(dx*.006),2,60);S.view.off=clampOff((N-1)-idx+(sc.pW/2-S.view.bw/2)/S.view.bw)}
-  else if(g.k==='plan'){g.h.o[g.h.k]=sc.PY(m.y);renderPlan()}
+  else if(g.k==='plan'){if(g.h.edge){const C=S.candles,T0=C[C.length-1].t,tt=Math.round(T0+(sc.IX(m.x)-(sc.N-1))*sec()),pl=g.h.o,mn=sec();if(g.h.k==='t'){if(pl.t2==null||tt<pl.t2-mn)pl.t=tt}else{if(tt>pl.t+mn)pl.t2=tt}}else g.h.o[g.h.k]=sc.PY(m.y);renderPlan()}
   else if(g.k==='shape'){const dx=m.x-g.m0.x,dy=m.y-g.m0.y;if(Math.abs(dx)+Math.abs(dy)>3)g.moved=1;if(g.moved){if(g.h.anchor!=null){g.h.sh.pts[g.h.anchor]=c2pt(m,1)}else movePts(g.h.sh,g.orig,dx,dy)}}
   else if(g.k==='brush')moveBrush(m);
   else if(g.k==='dd'){if(!g.st&&Math.hypot(m.x-g.m0.x,m.y-g.m0.y)>6){g.st=1;S.pend={k:'shape',id:S.tool,pts:[c2pt(g.m0,1)],lt:0,lm:null};hint()}}
   else if(g.k==='pan'){const dx=m.x-g.x;if(Math.abs(dx)+Math.abs(m.y-g.m0.y)>5)g.moved=1;S.view.off=clampOff(g.off-dx/S.view.bw);
    if(g.moved){g.tdy+=0;const dy=m.y-(g.ly==null?g.m0.y:g.ly);g.ly=m.y;if(Math.abs(m.y-g.m0.y)>12||S.view.man){const pp=(sc.PY(0)-sc.PY(sc.mH))/sc.mH;S.view.yo+=dy*pp;S.view.man=1}}}}
- else if(S.sc)cv.style.cursor=S.tool==='eraser'?'not-allowed':S.tool?'crosshair':(hit(m)?'ns-resize':(S.sc&&shapeHit&&!S.lock&&shapeHit(m))?'pointer':'crosshair');
+ else if(S.sc)cv.style.cursor=S.tool==='eraser'?'not-allowed':S.tool?'crosshair':(hit(m)?(hit(m).edge?'ew-resize':'ns-resize'):(S.sc&&shapeHit&&!S.lock&&shapeHit(m))?'pointer':'crosshair');
  requestDraw();if(g&&(g.k==='pan'||g.k==='pinch'))renderAnalysis()});
 function endPtr(e){const had=ptrs.delete(e.pointerId);if(!g)return;
  if(g.k==='pinch'){if(ptrs.size<2){g={k:'none'}}if(!ptrs.size)g=null;return}
@@ -678,7 +699,15 @@ $('t_c').onclick=()=>{S.shp[S.pair.s]=[];S.measure=null;S.sel=null;saveShp();S.d
 /* ---------- Plan de position ---------- */
 function tabTo(id){document.querySelector('.tabs button[data-p="'+id+'"]').click()}
 try{const r=JSON.parse(localStorage.getItem('risk')||'{}');if(r.b)$('pl_bal').value=r.b;if(r.r)$('pl_risk').value=r.r;S.plan=JSON.parse(localStorage.getItem('plan')||'{}')}catch(e){}
+if(!S.plan||typeof S.plan!=='object')S.plan={};Object.keys(S.plan).forEach(k=>{const v=S.plan[k];if(!v||!isFinite(v.entry)||!isFinite(v.sl)||!isFinite(v.t)||(v.side!=='long'&&v.side!=='short'))delete S.plan[k]});
 function qUSD(sym,entry){const [b,q]=sym.split('/');if(q==='USD')return 1;if(b==='USD')return 1/entry;const a=S.px[q+'/USD'];if(a)return a;const c=S.px['USD/'+q];return c?1/c:1}
+function planOut(pl){const C=S.candles,N=C.length,s=sec(),r={state:'wait',ie:-1,fe:-1};if(!N||pl.tp==null)return r;const long=pl.side==='long';
+ let i=0;while(i<N&&C[i].t+s<=pl.t)i++;
+ for(;i<N;i++){if(pl.t2!=null&&C[i].t>pl.t2)break;if(C[i].l<=pl.entry&&C[i].h>=pl.entry){r.ie=i;break}}
+ if(r.ie<0)return r;r.state='run';r.fe=N-1;
+ for(let j=r.ie+1;j<N;j++){if(pl.t2!=null&&C[j].t>pl.t2){r.fe=j-1;break}const c=C[j],sl=long?c.l<=pl.sl:c.h>=pl.sl,tp=long?c.h>=pl.tp:c.l<=pl.tp;
+  if(sl){r.state='loss';r.fe=j;break}if(tp){r.state='win';r.fe=j;break}r.fe=j}
+ return r}
 function planCalc(pl){const long=pl.side==='long',ds=Math.abs(pl.entry-pl.sl),dt=Math.abs(pl.tp-pl.entry),rr=ds?dt/ds:0,pip=pipSize(S.pair),sym=S.pair.s;
  const bal=+$('pl_bal').value||0,rp=+$('pl_risk').value||0,risk=bal*rp/100;let size='',lots=null;
  if(S.pair.bin){const u=ds?risk/ds:0;size=u.toFixed(sym.startsWith('BTC')?4:3)+' '+sym.split('/')[0]}
@@ -689,6 +718,7 @@ function renderPlan(){const pl=S.plan[S.pair.s],box=$('pl_box');$('pl_none').hid
  $('pl_side').innerHTML=`<span class="${c.long?'up':'dn'}">${c.long?'ACHAT':'VENTE'} ${S.pair.s}</span><small>RR 1:${c.rr.toFixed(2)}</small>`;
  [['pl_e','entry'],['pl_s','sl'],['pl_t','tp']].forEach(([id,k])=>{const el=$(id);if(ae!==el)el.value=fmt(pl[k],d)});
  $('pl_rows').innerHTML=row('Stop loss','Distance',fmt(c.ds/c.pip,1)+' pips','dn')+row('Take profit','Distance',fmt(c.dt/c.pip,1)+' pips','up')+row('Risque','Perte si le stop est touché','−'+c.risk.toFixed(2)+' $','dn')+row('Gain visé','Si le take profit est touché','+'+(c.risk*c.rr).toFixed(2)+' $','up')+row('Taille de position','Pour respecter le risque',c.size);
+ {const o=planOut(pl),el=$('pl_res');if(el){el.textContent=o.state==='wait'?'Statut : en attente (le prix n\'a pas encore touché l\'entrée)':o.state==='run'?'Statut : en cours (entrée touchée)':o.state==='win'?'Statut : GAGNÉ — TP atteint (+'+fmt(c.dt/c.pip,1)+' pips)':'Statut : PERDU — SL touché (−'+fmt(c.ds/c.pip,1)+' pips)'}}
  $('pl_msg').textContent=c.ok?'':'Le stop loss ou le take profit est du mauvais côté de l\'entrée.'}
 [['pl_e','entry'],['pl_s','sl'],['pl_t','tp']].forEach(([id,k])=>$(id).oninput=()=>{const pl=S.plan[S.pair.s],v=parseFloat($(id).value);if(pl&&!isNaN(v)){pl[k]=v;save('plan',S.plan);renderPlan();requestDraw()}});
 ['pl_bal','pl_risk'].forEach(id=>$(id).oninput=()=>{save('risk',{b:+$('pl_bal').value,r:+$('pl_risk').value});renderPlan()});
@@ -1531,9 +1561,10 @@ async function calLoad(manual){let last=null;
 /* ===== Journal de trades réels + limites de risque ===== */
 S.jr=[];S.jc={cap:100,lossPct:3,maxTr:4,riskPct:1};
 try{S.jr=JSON.parse(localStorage.getItem('jr')||'[]');Object.assign(S.jc,JSON.parse(localStorage.getItem('jrc')||'{}'))}catch(e){}
+if(!Array.isArray(S.jr))S.jr=[];S.jr=S.jr.filter(x=>x&&typeof x==='object'&&isFinite(x.ts)&&x.ts>0);
 const jSave=()=>{save('jr',S.jr);save('jrc',S.jc)};
 const money=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2)+' $';
-const dayKey=ts=>new Date(ts).toISOString().slice(0,10);
+const dayKey=ts=>isFinite(ts)?new Date(ts).toISOString().slice(0,10):'';
 function jStats(a){const n=a.length;if(!n)return null;const w=a.filter(x=>x.res>0),l=a.filter(x=>x.res<0),sum=a.reduce((s,x)=>s+x.res,0),gw=w.reduce((s,x)=>s+x.res,0),gl=-l.reduce((s,x)=>s+x.res,0);
  let eq=S.jc.cap,pk=eq,dd=0,cur=0,mxL=0;a.slice().sort((x,y)=>x.ts-y.ts).forEach(x=>{eq+=x.res;pk=Math.max(pk,eq);dd=Math.max(dd,(pk-eq)/Math.max(pk,1e-9));if(x.res<0){cur++;mxL=Math.max(mxL,cur)}else cur=0});
  const rs=a.filter(x=>x.risk>0).map(x=>x.res/x.risk);
