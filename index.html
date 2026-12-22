@@ -162,7 +162,7 @@ main>.tools:not(#ind_row) .tool{white-space:nowrap;flex:none;padding:6px 9px}
   <canvas id="cv"></canvas>
  </main>
  <aside class="panel" id="rightp">
-  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="p8">IA</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button></div>
+  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="p8">IA</button><button data-p="pk">Décision</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button></div>
   <section class="pane on" id="p1">
    <div class="verdict" id="verdict"></div>
    <div class="rows" id="rows"></div>
@@ -205,6 +205,7 @@ main>.tools:not(#ind_row) .tool{white-space:nowrap;flex:none;padding:6px 9px}
    <p class="note">Colonnes : taux directeur, inflation, croissance, chômage. Le score de chaque devise compare les 8 économies entre elles (taux : poids fort, croissance : moyen, chômage : négatif, inflation : faible). Les chiffres de la Banque mondiale sont annuels et en retard : ils donnent un biais de fond, pas un signal d'entrée. Saisissez les taux et mettez les chiffres à jour vous-même après chaque publication.</p>
    <p class="note"><b>Limites honnêtes :</b> ces moteurs appliquent des règles fixes et affichées. Ils ne prédisent pas l'avenir, ne connaissent pas les décisions des banques centrales avant leur annonce et ne remplacent pas votre jugement. Vérifiez toujours la fiabilité passée, puis testez sur compte démo avant de risquer de l'argent.</p>
   </section>
+  <section class="pane" id="pk"><div id="pk_body"></div></section>
   <section class="pane" id="p8">
    <div class="verdict" style="font-size:16px">IA : actualités et graphique<small>clé Gemini gratuite, ou bouton Copier pour Claude</small></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn aibtn" id="ai_b">Analyse complète</button><button class="btn ghost aibtn" id="ai_f">Fondamentale seule</button><button class="btn ghost aibtn" id="ai_c">Filtre graphique seul</button></div>
@@ -1694,6 +1695,55 @@ function renderCheck(){const R=$('chk_r'),N=$('chk_n');if(!R)return;const C=S.ca
  R.innerHTML=h;N.textContent='Dans TradingView, ajoutez « Ichimoku Cloud » (9, 26, 52, 26), touchez la dernière bougie et comparez avec ces valeurs. Les petits écarts viennent de la source de prix : choisissez le même courtier ou les mêmes données dans les deux outils.'+(classic?'':' Pour comparer l\'indicateur RS, choisissez le préréglage « Classique 9/26/52 » dans l\'onglet Indicateur.')}
 function updInd(){if($('p4').classList.contains('on')){renderFlow();renderCheck()}}
 document.querySelector('.tabs button[data-p="p4"]').addEventListener('click',()=>setTimeout(updInd,40));setInterval(updInd,5000);
+
+/* Décision : alignement des unités de temps, structure, niveaux, ATR, liste avant entrée */
+const DK={dir:null};
+function aggC(C,f){const o=[];let cur=null;for(const c of C){const b=c.t-c.t%f;if(!cur||cur.t!==b){cur={t:b,o:c.o,h:c.h,l:c.l,c:c.c};o.push(cur)}else{cur.h=Math.max(cur.h,c.h);cur.l=Math.min(cur.l,c.l);cur.c=c.c}}return o}
+function atrOf(C,n=14){if(C.length<n+2)return null;let s=0;for(let i=C.length-n;i<C.length;i++){const p=C[i-1].c;s+=Math.max(C[i].h-C[i].l,Math.abs(C[i].h-p),Math.abs(C[i].l-p))}return s/n}
+function trendOf(C){const c=C.map(x=>x.c),n=c.length;if(n<25)return null;const e20=ema(c,20)[n-1],e50=n>=55?ema(c,50)[n-1]:null,px=c[n-1];
+ let s=(px>e20?1:-1)+(e50!=null?(px>e50?1:-1)+(e20>e50?1:-1):0);const m=e50!=null?3:1;return{dir:s>=m-0?(s>0?1:0):s<=-m?-1:0,s,m,e50:e50!=null}}
+function swings(C,k=3){const H=[],L=[];for(let i=k;i<C.length-k;i++){let hi=true,lo=true;for(let j=1;j<=k;j++){if(C[i].h<=C[i-j].h||C[i].h<C[i+j].h)hi=false;if(C[i].l>=C[i-j].l||C[i].l>C[i+j].l)lo=false}if(hi)H.push({i,p:C[i].h});if(lo)L.push({i,p:C[i].l})}return{H,L}}
+function structOf(C){const s=swings(C),h=s.H.slice(-2),l=s.L.slice(-2);if(h.length<2||l.length<2)return null;const hh=h[1].p>h[0].p,hl=l[1].p>l[0].p,px=C[C.length-1].c;
+ let dir=hh&&hl?1:(!hh&&!hl?-1:0),bos=px>h[1].p?1:px<l[1].p?-1:0;return{dir,hh,hl,bos,lastH:h[1].p,lastL:l[1].p,s}}
+function dayPivot(C){const day=86400,T=C[C.length-1].t,d0=T-T%day,prev=C.filter(c=>c.t>=d0-day&&c.t<d0);if(prev.length<4)return null;const H=Math.max(...prev.map(c=>c.h)),L=Math.min(...prev.map(c=>c.l)),Cl=prev[prev.length-1].c,P=(H+L+Cl)/3;return{P,R1:2*P-L,S1:2*P-H,H,L}}
+function dkItems(dir){const C=S.candles,N=C.length,px=C[N-1].c,d=pd(),it=[],pip=pipSize(S.pair),at=atrOf(C),want=dir==='long'?1:-1;
+ const add=(ok,t,sub)=>it.push({ok,t,sub});
+ const mt=mtfList();const hs=mt.filter(x=>x.higher&&x.tr&&x.tr.dir!==0);const agree=hs.filter(x=>x.tr.dir===want).length;
+ if(hs.length)add(agree>=Math.ceil(hs.length/2)+(hs.length>2?0:0)&&agree>0,'Unités de temps supérieures dans le même sens',agree+' sur '+hs.length+' vont dans votre sens');else add(null,'Unités de temps supérieures','pas assez d\'historique pour juger');
+ const st=structOf(C);if(st)add(st.dir===want||st.bos===want,'Structure du marché',st.dir===want?'sommets/creux dans votre sens':st.bos===want?'cassure dans votre sens':'structure contre vous');else add(null,'Structure du marché','pas assez de données');
+ try{const ich=rsGet(),A=ich.A[N-1],B=ich.B[N-1];if(A!=null&&B!=null){const top=Math.max(A,B),bot=Math.min(A,B);const ok=want===1?px>top:px<bot;add(ok,'Prix par rapport au nuage Ichimoku',ok?'du bon côté du nuage':px>=bot&&px<=top?'dans le nuage (indécision)':'du mauvais côté du nuage')}}catch(e){}
+ const pl=S.plan[S.pair.s];
+ if(pl&&pl.tp!=null){const c=planCalc(pl);add(c.ok&&c.rr>=1.5,'Ratio gain/risque d\'au moins 1,5',c.ok?'RR 1:'+c.rr.toFixed(2):'stop ou objectif du mauvais côté');
+  if(at)add(c.ds>=at*.9,'Stop au moins égal à l\'ATR',fmt(c.ds/pip,1)+' pips pour un ATR de '+fmt(at/pip,1)+' pips'+(c.ds<at*.9?' : stop trop proche, risque d\'être touché par le bruit':''))}
+ else add(null,'Plan de position','dessinez un plan (▲ Achat / ▼ Vente) pour vérifier le RR et le stop');
+ const now=Date.now(),cu=pairCurs(),news=EV.filter(e=>e.i>=2&&Math.abs(e.ts-now)<30*6e4&&(e.c===cu.b||e.c===cu.q||e.c==='ALL'||!e.c));
+ add(!news.length,'Pas d\'annonce importante dans ±30 min',news.length?news[0].c+' · '+news[0].t:'rien de prévu (si votre calendrier est à jour)');
+ if(!S.pair.bin){const h=new Date().getUTCHours();add(h>=7&&h<17,'Heure de bonne liquidité (07h–17h GMT)','il est '+String(h).padStart(2,'0')+'h GMT')}
+ const age=Date.now()/1000-C[N-1].t-sec();add(S.mode!=='sim'&&(S.pair.bin||forexOpen(Math.floor(Date.now()/1000)))&&age<sec()*3,'Données récentes et réelles',S.mode==='sim'?'SIMULATION : ne tradez pas dessus':age>=sec()*3?'la dernière bougie a plus de '+Math.round(age/60)+' min (marché fermé ?)':'dernière bougie à jour');
+ try{const r=jRisk();add(!(r.hitLoss||r.hitN),'Limites du journal respectées',r.hitLoss?'limite de perte du jour atteinte':r.hitN?'nombre max de trades atteint':'OK')}catch(e){}
+ return it}
+function mtfList(){const C=S.candles,s=sec(),o=[];[['15m',900],['1h',3600],['4h',14400],['1D',86400]].forEach(([n,f])=>{if(f<s||f%s)return;const A=f===s?C:aggC(C,f),tr=trendOf(A);o.push({n,f,tr,nb:A.length,higher:f>s,cur:f===s})});return o}
+function renderDecision(){const el=$('pk_body');if(!el||!$('pk').classList.contains('on'))return;const C=S.candles,N=C.length;if(N<60){el.textContent='Pas assez de données.';return}
+ const d=pd(),px=C[N-1].c,pip=pipSize(S.pair),at=atrOf(C),mt=mtfList(),st=structOf(C),pv=dayPivot(C);
+ const dn=(v,c)=>v==null?'<em>—</em>':'<em class="'+(c||'')+'">'+v+'</em>';let h='<div class="rows">';
+ h+='<div class="row"><span><b>Unités de temps</b><small>tendance par moyennes 20/50</small></span></div>';
+ mt.forEach(x=>{const t=x.tr;h+=row(x.n+(x.cur?' (actuelle)':''),t?(t.e50?'EMA 20 et 50':'EMA 20 seulement, historique court')+' · '+x.nb+' bougies':'seulement '+x.nb+' bougies',t?(t.dir>0?'Haussier':t.dir<0?'Baissier':'Neutre'):'—',t?(t.dir>0?'up':t.dir<0?'dn':''):'')});
+ h+=row('Structure','sommets et creux (pivots de 3 bougies)',st?(st.dir>0?'Haussière':st.dir<0?'Baissière':'Mixte'):'—',st?(st.dir>0?'up':st.dir<0?'dn':''):'');
+ if(st)h+=row('Dernier sommet / creux',(st.bos>0?'Cassure du sommet : ':st.bos<0?'Cassure du creux : ':'Prix entre les deux : ')+'repères de stop et d\'objectif',fmt(st.lastH,d)+' / '+fmt(st.lastL,d),st.bos>0?'up':st.bos<0?'dn':'');
+ if(pv)h+=row('Pivots du jour (hier)','P · R1 · S1',fmt(pv.P,d)+' · '+fmt(pv.R1,d)+' · '+fmt(pv.S1,d));
+ if(at){h+=row('ATR 14','mouvement moyen d\'une bougie',fmt(at/pip,1)+' pips');
+  h+=row('Idée de stop (1,5 × ATR)','achat sous le prix / vente au-dessus',fmt(px-1.5*at,d)+' / '+fmt(px+1.5*at,d))}
+ h+='</div>';
+ const sg=!DK.dir?(mt.filter(x=>x.tr&&x.tr.dir).reduce((a,x)=>a+x.tr.dir,0)>=0?'long':'short'):DK.dir,pl=S.plan[S.pair.s];if(!DK.dir&&pl)DK.sel=pl.side;const dir=DK.dir||(pl?pl.side:sg);
+ const it=dkItems(dir),ok=it.filter(x=>x.ok===true).length,tot=it.filter(x=>x.ok!==null).length,bad=it.filter(x=>x.ok===false).length,pc=tot?ok/tot:0;
+ const crit=it.some(x=>x.ok===false&&/^(Données|Limites)/.test(x.t)),v=crit?['À éviter : donnée ou limite bloquante','dn']:bad===0&&pc>=.8?['Conditions réunies','up']:pc>=.6?['Prudence : des points manquent','']:['À éviter pour le moment','dn'];
+ h+='<div class="ph" style="margin-top:12px;border:0;padding-left:0">Dois-je entrer ?</div><div class="seg" id="pk_dir" style="margin-bottom:8px"><button data-d="long" class="'+(dir==='long'?'on':'')+'">Achat</button><button data-d="short" class="'+(dir==='short'?'on':'')+'">Vente</button></div>';
+ h+='<div class="verdict"><b class="'+v[1]+'">'+v[0]+'</b> · '+ok+' / '+tot+' conditions<br><small>Chaque ligne ci-dessous est une condition vérifiable.</small></div><div class="rows">';
+ it.forEach(x=>{h+=row((x.ok===true?'✔ ':x.ok===false?'✖ ':'• ')+x.t,x.sub,x.ok===true?'OK':x.ok===false?'Non':'?',x.ok===true?'up':x.ok===false?'dn':'')});
+ h+='</div><p class="note">Cette liste aide à rester discipliné, elle ne prédit pas le marché. Un trade qui coche toutes les cases peut quand même perdre : gardez toujours votre stop et un petit risque.</p>';
+ el.innerHTML=h;el.querySelectorAll('#pk_dir button').forEach(b=>b.onclick=()=>{DK.dir=b.dataset.d;renderDecision()})}
+setInterval(()=>{try{renderDecision()}catch(e){}},4000);
+document.querySelector('.tabs button[data-p="pk"]').addEventListener('click',()=>setTimeout(renderDecision,0));
 
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
