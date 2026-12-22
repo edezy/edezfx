@@ -169,7 +169,7 @@ main>.tools:not(#ind_row) .tool{white-space:nowrap;flex:none;padding:6px 9px}
    <div class="rows" id="rows"></div>
    <p class="note">Lecture automatique des indicateurs, à titre d'aide à l'analyse. Ce n'est pas un conseil en investissement.</p>
   </section>
-  <section class="pane" id="p3">
+  <section class="pane" id="p3"><div id="pl_list" class="rows" style="margin-bottom:10px"></div>
    <p class="note" id="pl_none">Choisissez ▲ Achat ou ▼ Vente sous le graphique, puis cliquez : 1) l'entrée, 2) le stop loss, 3) le take profit. Vous pourrez ensuite faire glisser chaque ligne.</p>
    <div id="pl_box" hidden style="display:flex;flex-direction:column;gap:12px">
     <div class="verdict" id="pl_side"></div>
@@ -181,7 +181,7 @@ main>.tools:not(#ind_row) .tool{white-space:nowrap;flex:none;padding:6px 9px}
      <label class="note full">Take profit<input id="pl_t" type="number" step="any"></label>
     </form>
     <div class="rows" id="pl_rows"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="pl_copy">Copier pour MT5</button><button class="btn ghost" id="pl_del">Supprimer</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="pl_copy">Copier pour MT5</button><button class="btn ghost" id="pl_go">Voir sur le graphique</button><button class="btn ghost" id="pl_del">Supprimer</button></div>
     <p class="note" id="pl_res" style="font-weight:600;margin:8px 0"></p><p class="note" id="pl_msg"></p>
    </div>
    <p class="note">Valeurs indicatives. Vérifiez la valeur du pip et la taille du contrat chez votre courtier avant d'ouvrir la position sur MT5.</p>
@@ -321,7 +321,7 @@ const TFS={'1m':60,'5m':300,'15m':900,'1h':3600,'4h':14400,'1D':86400};
 const BIN={'1m':'1m','5m':'5m','15m':'15m','1h':'1h','4h':'4h','1D':'1d'};
 const TDI={'1m':'1min','5m':'5min','15m':'15min','1h':'1h','4h':'4h','1D':'1day'};
 function defView(){const n=innerWidth<600;return{bw:n?6:9,off:n?14:28,yz:1,yo:0,man:0}}
-const S={pair:PAIRS[0],tf:'15m',mode:'sim',candles:[],px:{},open0:{},hist:{},draw:{},plan:{},tool:null,pend:null,
+const S={pair:PAIRS[0],tf:'15m',mode:'sim',candles:[],px:{},open0:{},hist:{},draw:{},plan:{},pls:{},tool:null,pend:null,
  view:defView(),ind:{ich:1,vp:1,tpo:0,ema:0,bb:0,rsi:0,vol:1},key:'',ws:null,poll:null,mouse:null};
 try{S.key=localStorage.getItem('tdkey')||'';S.draw=JSON.parse(localStorage.getItem('draw')||'{}')}catch(e){}
 const fmt=(v,d)=>v==null||isNaN(v)?'–':v.toFixed(d);
@@ -490,6 +490,8 @@ function draw(){
  let mn=1/0,mx=-1/0;const ext=v=>{if(v!=null){if(v<mn)mn=v;if(v>mx)mx=v}};
  for(let i=lo;i<=hi;i++){ext(C[i].l);ext(C[i].h);if(S.ind.ich){ext(ich.t[i]);ext(ich.k[i])}if(bb&&bb[i]){ext(bb[i][0]);ext(bb[i][2])}}
  if(S.ind.ich)for(let j=lo;j<=Math.min(N+fo,Math.floor(IX(pW))+0);j++){ext(ich.A[j]);ext(ich.B[j])}
+ (S.pls[S.pair.s]||[]).forEach(pl=>{const i0=(N-1)+(pl.t-C[N-1].t)/sec(),i1=pl.t2!=null?(N-1)+(pl.t2-C[N-1].t)/sec():1e9;if(i0<=hi&&i1>=lo){ext(pl.entry);ext(pl.sl);ext(pl.tp)}});
+ (S.pls[S.pair.s]||[]).forEach(pl=>{const i0=(N-1)+(pl.t-C[N-1].t)/sec(),i1=pl.t2!=null?(N-1)+(pl.t2-C[N-1].t)/sec():1e9;if(i0<=hi&&i1>=lo){ext(pl.entry);ext(pl.sl);ext(pl.tp)}});
  const pad=(mx-mn)*.07||mx*.001;mn-=pad;mx+=pad;S.view.auto=[mn,mx];
  if(S.view.yz!==1||S.view.yo){const cc=(mn+mx)/2+S.view.yo,hh=(mx-mn)/2/S.view.yz;mn=cc-hh;mx=cc+hh}
  const Y=p=>(mx-p)/(mx-mn)*mH,PY=y=>mx-y/mH*(mx-mn);
@@ -559,7 +561,7 @@ function draw(){
  if(typeof drawBT==='function')drawBT({ctx,X,Y,pW,mH,lo,hi,col,N,bw,C});
  /* Plan de position */
  {const pp=S.plan[S.pair.s],k=pp?planOut(pp).state:'';if(k!==S._ps){S._ps=k;setTimeout(renderPlan,0)}}
- const pls=[];if(S.plan[S.pair.s])pls.push(S.plan[S.pair.s]);
+ const pls=(S.pls[S.pair.s]||[]).slice();
  if(S.pend&&S.pend.k==='plan'&&mp){const sl=S.pend.sl!=null;pls.push({side:S.pend.side,t:S.pend.t,entry:S.pend.entry,sl:sl?S.pend.sl:mp.p,tp:sl?mp.p:null})}
  const pz=pipSize(S.pair);
   pls.forEach(pl=>{const x0=Math.max(0,tx(pl.t)),x1=pl.t2!=null?Math.min(pW,tx(pl.t2)):pW,ye=Y(pl.entry),ys=Y(pl.sl),ds=Math.abs(pl.entry-pl.sl);if(x1<=x0)return;
@@ -570,9 +572,9 @@ function draw(){
   ctx.fillStyle=col.dn;ctx.fillText('SL '+fmt(pl.sl,d)+' · '+fmt(ds/pz,1)+' pips',x0+6,ys+(pl.sl<pl.entry?13:-4));
   if(pl.tp!=null){const yt=Y(pl.tp),dt=Math.abs(pl.tp-pl.entry);ctx.fillStyle=col.cu;ctx.fillRect(x0,Math.min(ye,yt),bw2,Math.abs(yt-ye));ln(yt,col.up,[5,3]);ctx.fillStyle=col.up;ctx.fillText('TP '+fmt(pl.tp,d)+' · '+fmt(dt/pz,1)+' pips · RR 1:'+fmt(ds?dt/ds:0,2),x0+6,yt+(pl.tp>pl.entry?13:-4))}
   /* poignées gauche / droite */
-  if(pl===S.plan[S.pair.s]){const ym=(ytop+ybot)/2;[x0,Math.min(x1,pW-8)].forEach(hx=>{ctx.fillStyle=col.bg;ctx.strokeStyle=col.fg;ctx.lineWidth=1.5;ctx.beginPath();ctx.rect(hx-4,ym-9,8,18);ctx.fill();ctx.stroke();ctx.lineWidth=1})}
+  if(pl===S.plan[S.pair.s]&&S.plsel){const ym=(ytop+ybot)/2;[x0,Math.min(x1,pW-8)].forEach(hx=>{ctx.fillStyle=col.bg;ctx.strokeStyle=col.fg;ctx.lineWidth=1.5;ctx.beginPath();ctx.rect(hx-4,ym-9,8,18);ctx.fill();ctx.stroke();ctx.lineWidth=1})}
   /* résultat : ligne qui suit le prix après l'entrée */
-  if(pl===S.plan[S.pair.s]&&pl.tp!=null){const o=planOut(pl);if(o.state!=='wait'){const xe=X(o.ie),xf=X(o.fe),yf=o.state==='win'?Y(pl.tp):o.state==='loss'?Y(pl.sl):Y(C[o.fe].c),c2=o.state==='win'?col.up:o.state==='loss'?col.dn:col.acc;
+  if(S.pls[S.pair.s]&&S.pls[S.pair.s].includes(pl)&&pl.tp!=null){const o=planOut(pl);if(o.state!=='wait'){const xe=X(o.ie),xf=X(o.fe),yf=o.state==='win'?Y(pl.tp):o.state==='loss'?Y(pl.sl):Y(C[o.fe].c),c2=o.state==='win'?col.up:o.state==='loss'?col.dn:col.acc;
     ctx.strokeStyle=c2;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(xe,ye);ctx.lineTo(xf,yf);ctx.stroke();ctx.lineWidth=1;
     ctx.fillStyle=c2;ctx.beginPath();ctx.arc(xe,ye,4,0,6.3);ctx.fill();ctx.beginPath();ctx.arc(xf,yf,4,0,6.3);ctx.fill();
     ctx.fillText(o.state==='win'?'✔ TP atteint':o.state==='loss'?'✖ SL touché':'● En cours',Math.min(xf+6,pW-80),yf+(yf<ye?-6:14))}}});
@@ -622,10 +624,15 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const clampOff=v=>clamp(v,-(S.candles.length-8),220);
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function coords(m){const sc=S.sc,N=sc.N;return{t:S.candles[N-1].t+(sc.IX(m.x)-(N-1))*sec(),p:sc.PY(m.y)}}
-function hit(m){const sc=S.sc;if(!sc||S.lock||m.x>sc.pW||m.y>sc.mH)return null;const pl=S.plan[S.pair.s];
- if(pl){const x0=Math.max(0,sc.TX(pl.t)),x1=pl.t2!=null?Math.min(sc.pW,sc.TX(pl.t2)):sc.pW,ys=[sc.Y(pl.entry),sc.Y(pl.sl)];if(pl.tp!=null)ys.push(sc.Y(pl.tp));const yt=Math.min(...ys)-6,yb=Math.max(...ys)+6;
-  if(m.y>=yt&&m.y<=yb){if(Math.abs(m.x-Math.min(x1,sc.pW-8))<14)return{o:pl,k:'t2',plan:1,edge:1};if(Math.abs(m.x-x0)<14)return{o:pl,k:'t',plan:1,edge:1}}
-  for(const k of ['entry','sl','tp'])if(pl[k]!=null&&Math.abs(sc.Y(pl[k])-m.y)<7)return{o:pl,k,plan:1}}
+function savePl(){save('plans',S.pls);save('plan',S.plan)}
+function addPlan(o){const k=S.pair.s;(S.pls[k]=S.pls[k]||[]).push(o);S.plan[k]=o;S.plsel=1;savePl()}
+function delPlan(o){const k=S.pair.s,a=(S.pls[k]||[]).filter(x=>x!==o);S.pls[k]=a;if(S.plan[k]===o){if(a.length)S.plan[k]=a[a.length-1];else delete S.plan[k]}S.plsel=0;savePl();renderPlan();requestDraw()}
+function hit(m){const sc=S.sc;if(!sc||S.lock||m.x>sc.pW||m.y>sc.mH)return null;const act=S.plan[S.pair.s],list=(S.pls[S.pair.s]||[]).slice().sort((x,y)=>(y===act)-(x===act));
+ for(const pl of list){const x0=Math.max(0,sc.TX(pl.t)),x1=pl.t2!=null?Math.min(sc.pW,sc.TX(pl.t2)):sc.pW,ys=[sc.Y(pl.entry),sc.Y(pl.sl)];if(pl.tp!=null)ys.push(sc.Y(pl.tp));const yt=Math.min(...ys)-8,yb=Math.max(...ys)+8;
+  if(m.x<x0-14||m.x>x1+14||m.y<yt||m.y>yb)continue;
+  if(pl===act&&S.plsel){if(Math.abs(m.x-Math.min(x1,sc.pW-8))<16)return{o:pl,k:'t2',plan:1,edge:1};if(Math.abs(m.x-x0)<16)return{o:pl,k:'t',plan:1,edge:1}}
+  for(const k of ['entry','sl','tp'])if(pl[k]!=null&&Math.abs(sc.Y(pl[k])-m.y)<12)return{o:pl,k,plan:1};
+  if(pl===act&&S.plsel&&m.x>=x0&&m.x<=x1)return{o:pl,k:'body',plan:1,body:1}}
  for(const o of S.draw[S.pair.s]||[])if(o.k==='h'&&Math.abs(sc.Y(o.p)-m.y)<7)return{o,k:'p'};return null}
 const HINTS={h:'Cliquez sur le prix du support ou de la résistance (la couleur dépend du prix actuel).',z:'Cliquez deux fois : bord haut puis bord bas de la zone.',t:'Cliquez deux points pour tracer la tendance.',f:'Cliquez le début puis la fin du mouvement.',long:'Achat : cliquez 1) l\'entrée, 2) le stop loss, 3) le take profit.',short:'Vente : cliquez 1) l\'entrée, 2) le stop loss, 3) le take profit.',eraser:'Gomme : cliquez un dessin pour le supprimer.'};
 function hint(){const h=$('hint'),f=$('fin');if(!S.tool){h.hidden=true;return}h.hidden=false;let t=HINTS[S.tool];const T=TOOLS[S.tool];
@@ -638,7 +645,7 @@ function toolClick(c){const a=S.draw[S.pair.s]=S.draw[S.pair.s]||[],t=S.tool;
  if(t==='h'){a.push({k:'h',p:c.p});save('draw',S.draw);setTool(null);return}
  if(t==='long'||t==='short'){const d=S.pend;
   if(!d)S.pend={k:'plan',side:t,t:c.t,entry:c.p};else if(d.sl==null)d.sl=c.p;
-  else{S.plan[S.pair.s]={side:d.side,t:d.t,entry:d.entry,sl:d.sl,tp:c.p};save('plan',S.plan);setTool(null);renderPlan();tabTo('p3');return}
+  else{addPlan({side:d.side,t:d.t,entry:d.entry,sl:d.sl,tp:c.p});setTool(null);renderPlan();tabTo('p3');return}
   hint();return}
  if(!S.pend){S.pend={k:t,t1:c.t,p1:c.p};hint()}else{const p=S.pend;a.push({k:t,t1:p.t1,p1:p.p1,t2:c.t,p2:c.p});save('draw',S.draw);setTool(null)}}
 function doClick(m){if(S.tool==='eraser'||!S.tool)return;if(TOOLS[S.tool]&&!TOOLS[S.tool].plan)shapeClick(m);else toolClick(coords(m));requestDraw()}
@@ -653,13 +660,14 @@ cv.addEventListener('pointerdown',e=>{const m=pos(e),sc=S.sc;if(!sc)return;try{c
  if(!S.lock&&(!S.tool||S.tool==='eraser')){const h=shapeHit(m);
   if(S.tool==='eraser'){if(h){S.shp[S.pair.s]=S.shp[S.pair.s].filter(x=>x!==h.sh);saveShp();requestDraw()}else{const o=hit(m);if(o&&!o.plan){S.draw[S.pair.s]=S.draw[S.pair.s].filter(x=>x!==o.o);save('draw',S.draw);requestDraw()}}g={k:'none'};return}
   if(h){S.sel=h.sh;showSty();g={k:'shape',h,m0:m,orig:h.sh.pts.map(p=>({...p})),moved:0};requestDraw();return}}
- const h=S.tool?null:hit(m);g=h?{k:'plan',h}:{k:'pan',x:m.x,y:m.y,off:S.view.off,moved:0,m0:m,tdy:0}});
+ const h=S.tool?null:hit(m);if(S.tool&&!h){g={k:'tool',m0:m};return}if(h&&h.plan){S.plan[S.pair.s]=h.o;S.plsel=1;renderPlan()}else if(S.plsel&&!h){S.plsel=0}
+ g=h?{k:'plan',h,m0:m,y0:m.y,orig:{...h.o}}:{k:'pan',x:m.x,y:m.y,off:S.view.off,moved:0,m0:m,tdy:0}});
 cv.addEventListener('pointermove',e=>{const m=pos(e);S.mouse=m;if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,m);const sc=S.sc;
  if(g&&sc){const N=sc.N;
   if(g.k==='pinch'){if(ptrs.size>=2){const [a,b]=[...ptrs.values()],mx=(a.x+b.x)/2;S.view.bw=clamp(g.bw0*Math.hypot(a.x-b.x,a.y-b.y)/g.d0,2,60);S.view.off=clampOff((N-1)-g.idx+(sc.pW-mx-S.view.bw/2)/S.view.bw)}}
   else if(g.k==='axis'){const dy=m.y-g.y;g.y=m.y;S.view.yz=clamp(S.view.yz*Math.exp(-dy*.006),.05,40);S.view.man=1}
   else if(g.k==='tax'){const dx=m.x-g.x;g.x=m.x;const idx=sc.IX(sc.pW/2);S.view.bw=clamp(S.view.bw*Math.exp(dx*.006),2,60);S.view.off=clampOff((N-1)-idx+(sc.pW/2-S.view.bw/2)/S.view.bw)}
-  else if(g.k==='plan'){if(g.h.edge){const C=S.candles,T0=C[C.length-1].t,tt=Math.round(T0+(sc.IX(m.x)-(sc.N-1))*sec()),pl=g.h.o,mn=sec();if(g.h.k==='t'){if(pl.t2==null||tt<pl.t2-mn)pl.t=tt}else{if(tt>pl.t+mn)pl.t2=tt}}else g.h.o[g.h.k]=sc.PY(m.y);renderPlan()}
+  else if(g.k==='plan'){if(g.h.body){const dy=m.y-g.y0;if(Math.abs(dy)>6||g.mv){g.mv=1;const dp=sc.PY(m.y)-sc.PY(g.y0),o=g.h.o;['entry','sl','tp'].forEach(k=>{if(g.orig[k]!=null)o[k]=g.orig[k]+dp});renderPlan()}}else if(g.h.edge){const C=S.candles,T0=C[C.length-1].t,tt=Math.round(T0+(sc.IX(m.x)-(sc.N-1))*sec()),pl=g.h.o,mn=sec();if(g.h.k==='t'){if(pl.t2==null||tt<pl.t2-mn)pl.t=tt}else{if(tt>pl.t+mn)pl.t2=tt}}else g.h.o[g.h.k]=sc.PY(m.y);renderPlan()}
   else if(g.k==='shape'){const dx=m.x-g.m0.x,dy=m.y-g.m0.y;if(Math.abs(dx)+Math.abs(dy)>3)g.moved=1;if(g.moved){if(g.h.anchor!=null){g.h.sh.pts[g.h.anchor]=c2pt(m,1)}else movePts(g.h.sh,g.orig,dx,dy)}}
   else if(g.k==='brush')moveBrush(m);
   else if(g.k==='dd'){if(!g.st&&Math.hypot(m.x-g.m0.x,m.y-g.m0.y)>6){g.st=1;S.pend={k:'shape',id:S.tool,pts:[c2pt(g.m0,1)],lt:0,lm:null};hint()}}
@@ -670,17 +678,18 @@ cv.addEventListener('pointermove',e=>{const m=pos(e);S.mouse=m;if(ptrs.has(e.poi
 function endPtr(e){const had=ptrs.delete(e.pointerId);if(!g)return;
  if(g.k==='pinch'){if(ptrs.size<2){g={k:'none'}}if(!ptrs.size)g=null;return}
  if(ptrs.size)return;
- if(g.k==='plan'){save('draw',S.draw);save('plan',S.plan)}
+ if(g.k==='plan'){save('draw',S.draw);savePl();renderPlan();requestDraw()}
  else if(g.k==='shape'){if(g.moved)saveShp()}
  else if(g.k==='brush')finishShape();
  else if(g.k==='dd'){if(e.type==='pointercancel'){S.pend=null;hint()}else if(g.st&&S.pend&&S.pend.k==='shape'){S.pend.pts.push(c2pt(pos(e),1));finishShape()}else if(!g.st){shapeClick(g.m0)}requestDraw()}
+ else if(g.k==='tool'){if(e.type==='pointerup'&&Math.hypot(pos(e).x-g.m0.x,pos(e).y-g.m0.y)<16)doClick(g.m0)}
  else if(g.k==='pan'&&!g.moved&&e.type==='pointerup'){if(S.tool)doClick(g.m0);else if(S.sel){S.sel=null;showSty();requestDraw()}}
  g=null;if(S.view.man)$('t_a').hidden=false}
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!g){S.mouse=null;requestDraw()}});
 cv.addEventListener('contextmenu',e=>{const m=pos(e),sh=S.lock?null:shapeHit(m);if(sh){e.preventDefault();S.shp[S.pair.s]=S.shp[S.pair.s].filter(x=>x!==sh.sh);if(S.sel===sh.sh)S.sel=null;saveShp();showSty();requestDraw();return}
  const h=hit(m);if(!h)return;e.preventDefault();
- if(h.plan){delete S.plan[S.pair.s];save('plan',S.plan);renderPlan()}else{S.draw[S.pair.s]=S.draw[S.pair.s].filter(o=>o!==h.o);save('draw',S.draw)}requestDraw()});
+ if(h.plan){delPlan(h.o)}else{S.draw[S.pair.s]=S.draw[S.pair.s].filter(o=>o!==h.o);save('draw',S.draw)}requestDraw()});
 cv.addEventListener('wheel',e=>{e.preventDefault();const m=pos(e),sc=S.sc;if(!sc)return;const f=e.deltaY<0?1.12:1/1.12;
  if(m.x>sc.pW){S.view.yz=clamp(S.view.yz*f,.05,40);S.view.man=1;$('t_a').hidden=false;requestDraw();return}
  const idx=sc.IX(m.x);S.view.bw=clamp(S.view.bw*f,2,60);const N=sc.N;S.view.off=clampOff((N-1)-idx+(sc.pW-m.x-S.view.bw/2)/S.view.bw);requestDraw();renderAnalysis()},{passive:false});
@@ -696,12 +705,19 @@ new ResizeObserver(requestDraw).observe(cv);
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',requestDraw);
 [['t_h','h'],['t_z','z'],['t_t','trend'],['t_f','f'],['t_l','long'],['t_s','short']].forEach(([id,k])=>$(id).onclick=()=>setTool(k));
 $('t_u').onclick=()=>{const sl=S.shp[S.pair.s]||[],a=S.draw[S.pair.s]||[];if(sl.length){const x=sl.pop();if(S.sel===x)S.sel=null;saveShp();showSty()}else a.pop();save('draw',S.draw);S.pend=null;requestDraw()};
-$('t_c').onclick=()=>{S.shp[S.pair.s]=[];S.measure=null;S.sel=null;saveShp();S.draw[S.pair.s]=[];delete S.plan[S.pair.s];save('draw',S.draw);save('plan',S.plan);setTool(null);renderPlan()};
+$('t_c').onclick=()=>{const b=$('t_c');if(!b._cf){b._cf=1;b._t0=b.textContent;b.textContent='Confirmer ?';b.style.background='var(--down)';setTimeout(()=>{b._cf=0;b.textContent=b._t0;b.style.background=''},3000);return}
+ b._cf=0;b.textContent=b._t0;b.style.background='';S.trash={k:S.pair.s,shp:JSON.stringify(S.shp[S.pair.s]||[]),draw:JSON.stringify(S.draw[S.pair.s]||[]),pls:JSON.stringify(S.pls[S.pair.s]||[])};showUndo();
+ S.pls[S.pair.s]=[];S.shp[S.pair.s]=[];S.measure=null;S.sel=null;saveShp();S.draw[S.pair.s]=[];delete S.plan[S.pair.s];save('draw',S.draw);savePl();setTool(null);renderPlan()};
 ['ich','vp','tpo','ema','bb','rsi','vol','ses','dlt'].forEach(k=>{const el=$('i_'+k);S.ind[k]=el.checked?1:0;el.onchange=()=>{S.ind[k]=el.checked?1:0;requestDraw();renderAnalysis()}});
 /* ---------- Plan de position ---------- */
 function tabTo(id){document.querySelector('.tabs button[data-p="'+id+'"]').click()}
 try{const r=JSON.parse(localStorage.getItem('risk')||'{}');if(r.b)$('pl_bal').value=r.b;if(r.r)$('pl_risk').value=r.r;S.plan=JSON.parse(localStorage.getItem('plan')||'{}')}catch(e){}
-if(!S.plan||typeof S.plan!=='object')S.plan={};Object.keys(S.plan).forEach(k=>{const v=S.plan[k];if(!v||!isFinite(v.entry)||!isFinite(v.sl)||!isFinite(v.t)||(v.side!=='long'&&v.side!=='short'))delete S.plan[k]});
+if(!S.plan||typeof S.plan!=='object'||Array.isArray(S.plan))S.plan={};
+try{S.pls=JSON.parse(localStorage.getItem('plans')||'null')}catch(e){S.pls=null}if(!S.pls||typeof S.pls!=='object'||Array.isArray(S.pls)){S.pls={};Object.keys(S.plan).forEach(k=>{S.pls[k]=[S.plan[k]]})}
+const okPl=v=>v&&isFinite(v.entry)&&isFinite(v.sl)&&isFinite(v.t)&&(v.side==='long'||v.side==='short');
+Object.keys(S.pls).forEach(k=>{S.pls[k]=Array.isArray(S.pls[k])?S.pls[k].filter(okPl):[];if(!S.pls[k].length)delete S.pls[k]});
+Object.keys(S.plan).forEach(k=>{if(!S.pls[k]||!S.pls[k].some(x=>x===S.plan[k]))S.plan[k]=(S.pls[k]||[]).slice(-1)[0];if(!S.plan[k])delete S.plan[k]});
+Object.keys(S.pls).forEach(k=>{if(!S.plan[k])S.plan[k]=S.pls[k][S.pls[k].length-1]});Object.keys(S.plan).forEach(k=>{const v=S.plan[k];if(!v||!isFinite(v.entry)||!isFinite(v.sl)||!isFinite(v.t)||(v.side!=='long'&&v.side!=='short'))delete S.plan[k]});
 function qUSD(sym,entry){const [b,q]=sym.split('/');if(q==='USD')return 1;if(b==='USD')return 1/entry;const a=S.px[q+'/USD'];if(a)return a;const c=S.px['USD/'+q];return c?1/c:1}
 function planOut(pl){const C=S.candles,N=C.length,s=sec(),r={state:'wait',ie:-1,fe:-1};if(!N||pl.tp==null)return r;const long=pl.side==='long';
  let i=0;while(i<N&&C[i].t+s<=pl.t)i++;
@@ -724,7 +740,7 @@ function renderPlan(){const pl=S.plan[S.pair.s],box=$('pl_box');$('pl_none').hid
  $('pl_msg').textContent=c.ok?'':'Le stop loss ou le take profit est du mauvais côté de l\'entrée.'}
 [['pl_e','entry'],['pl_s','sl'],['pl_t','tp']].forEach(([id,k])=>$(id).oninput=()=>{const pl=S.plan[S.pair.s],v=parseFloat($(id).value);if(pl&&!isNaN(v)){pl[k]=v;save('plan',S.plan);renderPlan();requestDraw()}});
 ['pl_bal','pl_risk'].forEach(id=>$(id).oninput=()=>{save('risk',{b:+$('pl_bal').value,r:+$('pl_risk').value});renderPlan()});
-$('pl_del').onclick=()=>{delete S.plan[S.pair.s];save('plan',S.plan);renderPlan();requestDraw()};
+$('pl_del').onclick=()=>{const o=S.plan[S.pair.s];if(o)delPlan(o)};
 $('pl_copy').onclick=async()=>{const pl=S.plan[S.pair.s];if(!pl)return;const c=planCalc(pl),d=pd(),sym=S.pair.s.replace('/','');
  const txt=`${c.long?'ACHAT':'VENTE'} ${sym} | Entrée ${fmt(pl.entry,d)} | SL ${fmt(pl.sl,d)} | TP ${fmt(pl.tp,d)} | RR 1:${c.rr.toFixed(2)} | Taille ${c.size} | Risque ${c.risk.toFixed(2)} $`;
  try{await navigator.clipboard.writeText(txt);$('pl_msg').textContent='Copié : '+txt}catch(e){$('pl_msg').textContent=txt}};
@@ -1315,7 +1331,7 @@ function renderEng(){const box=$('eng_out'),r=S.eng.res;if(!r){box.innerHTML='<p
  else h+='<p class="note">Aucun niveau proposé : les moteurs ne s\'accordent pas assez. Attendre est une décision valable.</p>';
  const hi=r.hist;h+='<div class="ph" style="padding:8px 0;border:0">Fiabilité passée de la règle technique</div>'+(hi?row('Sur '+hi.bars+' bougies de '+S.tf,hi.n+' trades · stop 1,5 ATR, objectif 2R, spread inclus',(hi.wr*100).toFixed(0)+' % gagnants')+row('Espérance par trade','Positive = la règle a gagné de l\'argent dans le passé',hi.exp.toFixed(2)+' R',hi.exp>0?'up':'dn')+row('Facteur de profit','Plus de 1 = gains supérieurs aux pertes',isFinite(hi.pf)?hi.pf.toFixed(2):'∞',hi.pf>=1?'up':'dn')+(hi.n<30?'<p class="note">Moins de 30 trades : échantillon trop faible pour s\'y fier.</p>':'')+(S.mode==='sim'?'<p class="note" style="color:var(--accent)">Données simulées : cette fiabilité ne veut rien dire.</p>':''):'<p class="note">Pas assez de trades pour mesurer.</p>');
  h+='<div class="ph" style="padding:8px 0;border:0">Détails techniques</div>'+row('Prix / EMA 20 / 50 / 200','',fmt(r.c,d)+' / '+fmt(r.e20,d)+' / '+fmt(r.e50,d)+' / '+fmt(r.e200,d))+row('RSI 14 · ATR 14','',fmt(r.rs,1)+' · '+fmt(r.atr,d))+row('Force de tendance (ADX)','Sous 20 : le score est réduit',fmt(r.R.adx[S.candles.length-1],1));
- box.innerHTML=h;const b=$('eng_plan');if(b)b.onclick=()=>{const p=r.plan;S.plan[S.pair.s]={side:p.dir>0?'long':'short',t:S.candles[S.candles.length-1].t,entry:p.entry,sl:p.sl,tp:p.tp2};save('plan',S.plan);renderPlan();requestDraw();tabTo('p3')}}
+ box.innerHTML=h;const b=$('eng_plan');if(b)b.onclick=()=>{const p=r.plan;addPlan({side:p.dir>0?'long':'short',t:S.candles[S.candles.length-1].t,entry:p.entry,sl:p.sl,tp:p.tp2});save('plan',S.plan);renderPlan();requestDraw();tabTo('p3')}}
 function engRun(){S.eng.res=engAnalyze();renderEng();renderMac()}
 /* --- Tableau macro --- */
 const MAC_F=[['rate','Taux directeur (%)'],['infl','Inflation (%)'],['gdp','Croissance PIB (%)'],['unemp','Chômage (%)']];
@@ -1484,7 +1500,7 @@ function renderAI(){const box=$('ai_out'),f=S.ai.fund[S.pair.s],c=S.ai.chart[S.p
   const lv=aiLevels(c);if(lv)h+='<div style="margin-top:6px"><button class="btn" id="ai_plan">Envoyer vers Position</button></div>';else if(c.decision!=='attendre')h+='<p class="note">Niveaux incohérents ou absents : non transférables.</p>'}
  if(f&&c){const fs=sensCls(String(f.biais||'')),cs=c.decision==='acheter'?'up':c.decision==='vendre'?'dn':'',ok=fs&&fs===cs;
   h+='<div class="ph" style="padding:12px 0 8px;border:0">Décision finale</div><div class="verdict"><span class="'+(ok?cs:'')+'">'+(ok?(cs==='up'?'ACHAT CONFIRMÉ':'VENTE CONFIRMÉE'):'ATTENDRE')+'</span><small>'+(ok?'les deux IA vont dans le même sens':'les deux IA ne s\'accordent pas ou une dit d\'attendre')+'</small></div>'}
- box.innerHTML=h;const pb=$('ai_plan');if(pb)pb.onclick=()=>{const lv=aiLevels(S.ai.chart[S.pair.s]);if(!lv)return;S.plan[S.pair.s]={side:lv.side,t:S.candles[S.candles.length-1].t,entry:lv.entry,sl:lv.sl,tp:lv.tp};save('plan',S.plan);renderPlan();requestDraw();tabTo('p3')}}
+ box.innerHTML=h;const pb=$('ai_plan');if(pb)pb.onclick=()=>{const lv=aiLevels(S.ai.chart[S.pair.s]);if(!lv)return;addPlan({side:lv.side,t:S.candles[S.candles.length-1].t,entry:lv.entry,sl:lv.sl,tp:lv.tp});save('plan',S.plan);renderPlan();requestDraw();tabTo('p3')}}
 async function aiRun(kind){if(S.ai.busy)return;S.ai.busy=true;document.querySelectorAll('.aibtn').forEach(b=>b.disabled=true);
  try{if(kind!=='chart'){aiStatus('Analyse fondamentale en cours (recherche web, 20 à 60 s)…');await aiFund();renderAI()}
   if(kind!=='fund'){aiStatus('Analyse graphique en cours…');await aiChart()}
@@ -1747,6 +1763,33 @@ setInterval(()=>{try{renderDecision()}catch(e){}},4000);
 document.querySelector('.tabs button[data-p="pk"]').addEventListener('click',()=>setTimeout(renderDecision,0));
 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestDraw()});
+
+/* Plans multiples, suppression ciblée, annulation, retrouver son plan */
+(function(){
+const main=document.querySelector('main');
+const x=document.createElement('button');x.id='pl_x';x.className='tool';x.hidden=true;x.textContent='🗑 Supprimer ce plan';x.style.cssText='position:absolute;left:8px;bottom:8px;z-index:6;background:var(--down);color:#fff;border-color:var(--down)';main.appendChild(x);
+x.onclick=()=>{const o=S.plan[S.pair.s];if(o)delPlan(o);sync()};
+function sync(){x.hidden=!(S.plsel&&S.plan[S.pair.s]&&(S.pls[S.pair.s]||[]).length)}
+setInterval(sync,250);
+const u=document.createElement('div');u.id='undo_t';u.hidden=true;u.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:50;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 4px 18px #0006';
+u.innerHTML='<span>Dessins effacés.</span><button class="btn" id="undo_b" type="button">Annuler</button>';document.body.appendChild(u);
+let ut=0;
+window.showUndo=function(){u.hidden=false;clearTimeout(ut);ut=setTimeout(()=>{u.hidden=true},10000)};
+$('undo_b').onclick=()=>{const t=S.trash;if(!t)return;S.shp[t.k]=JSON.parse(t.shp);S.draw[t.k]=JSON.parse(t.draw);S.pls[t.k]=JSON.parse(t.pls);if(S.pls[t.k].length)S.plan[t.k]=S.pls[t.k][S.pls[t.k].length-1];saveShp();save('draw',S.draw);savePl();S.trash=null;u.hidden=true;renderPlan();requestDraw()};
+window.viewPlan=function(pl){const C=S.candles,N=C.length;if(!N||!S.sc)return;const idx=(N-1)+(pl.t-C[N-1].t)/sec();S.view.off=clampOff((N-1)-idx+(S.sc.pW-40-S.view.bw/2)/S.view.bw);S.view.man=0;S.view.yz=1;S.view.yo=0;requestDraw()};
+const rp=renderPlan;
+window.renderPlan=function(){rp();renderPlList()};
+function renderPlList(){const el=$('pl_list');if(!el)return;const a=S.pls[S.pair.s]||[];el.replaceChildren();if(!a.length)return;
+ const h=document.createElement('div');h.className='ph';h.textContent='Vos plans sur '+S.pair.s+' ('+a.length+')';el.appendChild(h);
+ a.forEach((pl,i)=>{const o=planOut(pl),st=o.state==='wait'?'en attente':o.state==='run'?'en cours':o.state==='win'?'GAGNÉ':'PERDU';
+  const r=document.createElement('div');r.className='row';r.style.cssText='align-items:center;gap:6px;'+(pl===S.plan[S.pair.s]?'outline:1px solid var(--accent);':'');
+  const s=document.createElement('span');s.innerHTML='<b>'+(pl.side==='long'?'Achat':'Vente')+' '+fmt(pl.entry,pd())+'</b><small>'+st+' · '+new Date(pl.t*1000).toISOString().slice(5,16).replace('T',' ')+' GMT</small>';
+  const v=document.createElement('button');v.className='btn ghost';v.type='button';v.textContent='Voir';v.onclick=()=>{S.plan[S.pair.s]=pl;S.plsel=1;savePl();renderPlan();viewPlan(pl)};
+  const d=document.createElement('button');d.className='btn ghost';d.type='button';d.textContent='Supprimer';d.onclick=()=>delPlan(pl);
+  r.append(s,v,d);el.appendChild(r)})}
+const go=$('pl_go');if(go)go.onclick=()=>{const o=S.plan[S.pair.s];if(o)viewPlan(o)};
+renderPlan();
+})();
 
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
