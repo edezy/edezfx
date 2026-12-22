@@ -103,6 +103,7 @@ body.fs main{position:fixed!important;inset:0;z-index:50;display:flex;flex-direc
 body.fs #cv{flex:1 1 0;height:0;min-height:0}body.fs .fsonly{display:inline-block}body.fs #fs_btn,body.fs #pn_btn{display:none}
 body.fs #ind_row{display:none}body.fs.ind #ind_row{display:flex}body.fs #ind_btn.on{background:var(--accent);color:var(--accent-fg)}
 /* interface aérée */
+html,body{overscroll-behavior-y:contain}
 #ind_btn{display:inline-block!important}
 body:not(.ind) #ind_row{display:none}body.ind #ind_row{display:flex}#ind_btn.on{background:var(--accent);color:var(--accent-fg)}
 main>.tools:not(#ind_row){flex-wrap:nowrap;overflow-x:auto;gap:2px;padding:4px 6px;scrollbar-width:none}
@@ -466,14 +467,14 @@ function tpoProfile(c,lo,hi,bins=48){
 const cv=$('cv'),ctx=cv.getContext('2d');let raf=0;
 const sec=()=>S.mode==='csv'&&S.csvSec?S.csvSec:TFS[S.tf];
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-function requestDraw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})}
+function requestDraw(){if(document.hidden)return;if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})}
 const p2=n=>String(n).padStart(2,'0');
 function fmtT(t,full){const d=new Date(t*1000),s=sec();
  if(s>=86400)return p2(d.getUTCDate())+'/'+p2(d.getUTCMonth()+1);
  const h=p2(d.getUTCHours())+':'+p2(d.getUTCMinutes());return full?p2(d.getUTCDate())+'/'+p2(d.getUTCMonth()+1)+' '+h:h}
 function niceStep(r,n){const raw=r/n,m=10**Math.floor(Math.log10(raw)),f=raw/m;return(f<1.5?1:f<3.5?2:f<7.5?5:10)*m}
 function draw(){
- const r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1,W=Math.round(r.width),H=Math.round(r.height);
+ const r=cv.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2),W=Math.round(r.width),H=Math.round(r.height);
  if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
  const C=S.candles,N=C.length;if(!N||W<50)return;
@@ -1744,6 +1745,8 @@ function renderDecision(){const el=$('pk_body');if(!el||!$('pk').classList.conta
  el.innerHTML=h;el.querySelectorAll('#pk_dir button').forEach(b=>b.onclick=()=>{DK.dir=b.dataset.d;renderDecision()})}
 setInterval(()=>{try{renderDecision()}catch(e){}},4000);
 document.querySelector('.tabs button[data-p="pk"]').addEventListener('click',()=>setTimeout(renderDecision,0));
+
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestDraw()});
 
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
