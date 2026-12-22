@@ -1791,6 +1791,28 @@ const go=$('pl_go');if(go)go.onclick=()=>{const o=S.plan[S.pair.s];if(o)viewPlan
 renderPlan();
 })();
 
+/* Suivi automatique des résultats de vos plans */
+(function(){
+const ap=addPlan;
+window.addPlan=function(o){try{const it=dkItems(o.side);o.chk={ok:it.filter(x=>x.ok===true).length,tot:it.filter(x=>x.ok!==null).length}}catch(e){}ap(o)};
+function track(){if(S.mode==='sim'||!S.candles.length)return;let ch=0;(S.pls[S.pair.s]||[]).forEach(pl=>{if(pl.res||pl.tp==null)return;const o=planOut(pl);if(o.state==='win'||o.state==='loss'){const ds=Math.abs(pl.entry-pl.sl),dt=Math.abs(pl.tp-pl.entry);pl.res={s:o.state,r:o.state==='win'?(ds?dt/ds:0):-1,ts:Date.now()};ch=1}});if(ch){savePl();renderPJ()}}
+setInterval(()=>{try{track()}catch(e){}},3000);
+const host=document.getElementById('pj');let box=null;if(host){box=document.createElement('div');box.id='pj_plans';host.insertBefore(box,host.firstChild)}
+function stat(a){const n=a.length,w=a.filter(x=>x.res.s==='win').length,R=a.reduce((s,x)=>s+x.res.r,0);return{n,w,R,wr:n?w/n:0,ex:n?R/n:0}}
+
+function renderPJ(){if(!box)return;const all=[];Object.keys(S.pls).forEach(k=>S.pls[k].forEach(pl=>{if(pl.res)all.push({...pl,pair:k})}));
+ const pend=Object.keys(S.pls).reduce((n,k)=>n+S.pls[k].filter(p=>!p.res).length,0);
+ let h='<div class="ph" style="border:0;padding-left:0">Résultats de vos plans (automatique)</div>';
+ if(!all.length){box.innerHTML=h+'<p class="note">Aucun plan terminé pour l\'instant. Quand le prix touche le TP ou le SL d\'un plan dessiné sur le graphique, le résultat est enregistré ici tout seul (site ouvert sur la paire).</p>';return}
+ const s=stat(all),hi=all.filter(x=>x.chk&&x.chk.tot&&x.chk.ok/x.chk.tot>=.8),lo=all.filter(x=>x.chk&&x.chk.tot&&x.chk.ok/x.chk.tot<.8);
+ const L=(t,s)=>'<div class="row"><span><b>'+t+'</b><small>'+s.n+' plans · '+s.w+' gagnés · '+(s.n-s.w)+' perdus · '+Math.round(s.wr*100)+' % gagnants</small></span><em class="'+(s.R>=0?'up':'dn')+'">'+(s.R>=0?'+':'')+s.R.toFixed(2)+' R</em></div>';
+ h+='<div class="rows">'+L('Tous les plans',s)+(hi.length?L('Liste « Dois-je entrer ? » ≥ 80 %',stat(hi)):'')+(lo.length?L('Liste < 80 %',stat(lo)):'')+'</div>';
+ h+='<p class="note">1 R = le risque pris sur un plan (distance entrée → stop). '+(s.n<30?'Avec seulement '+s.n+' plan'+(s.n>1?'s':'')+', ces chiffres ne prouvent rien : il faut au moins 30 plans pour commencer à juger. ':'')+'Si le TP et le SL sont touchés dans la même bougie, le plan est compté perdu. Un plan dessiné après coup sur des bougies passées fausse les statistiques : dessinez avant l\'entrée. '+pend+' plan(s) encore ouvert(s) ou en attente.</p>';
+ box.innerHTML=h}
+window.renderPJ=renderPJ;renderPJ();
+const tb=document.querySelector('.tabs button[data-p="pj"]');if(tb)tb.addEventListener('click',()=>setTimeout(renderPJ,0));
+})();
+
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
 
