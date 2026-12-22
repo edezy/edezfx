@@ -569,7 +569,7 @@ function draw(){
   ctx.fillStyle=col.cd;ctx.fillRect(x0,Math.min(ye,ys),bw2,Math.abs(ys-ye));
   const ln=(y,c,dash)=>{ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1};
   ln(ye,col.fg,[]);ln(ys,col.dn,[5,3]);ctx.fillStyle=col.fg;ctx.fillText((pl.side==='long'?'ACHAT ':'VENTE ')+fmt(pl.entry,d),x0+6,ye-4);
-  ctx.fillStyle=col.dn;ctx.fillText('SL '+fmt(pl.sl,d)+' · '+fmt(ds/pz,1)+' pips',x0+6,ys+(pl.sl<pl.entry?13:-4));
+  const atD=atrOf(C);ctx.fillStyle=col.dn;ctx.fillText('SL '+fmt(pl.sl,d)+' · '+fmt(ds/pz,1)+' pips'+(atD&&ds<atD*.9?' ⚠ TROP SERRÉ':''),x0+6,ys+(pl.sl<pl.entry?13:-4));
   if(pl.tp!=null){const yt=Y(pl.tp),dt=Math.abs(pl.tp-pl.entry);ctx.fillStyle=col.cu;ctx.fillRect(x0,Math.min(ye,yt),bw2,Math.abs(yt-ye));ln(yt,col.up,[5,3]);ctx.fillStyle=col.up;ctx.fillText('TP '+fmt(pl.tp,d)+' · '+fmt(dt/pz,1)+' pips · RR 1:'+fmt(ds?dt/ds:0,2),x0+6,yt+(pl.tp>pl.entry?13:-4))}
   /* poignées gauche / droite */
   if(pl===S.plan[S.pair.s]&&S.plsel){const ym=(ytop+ybot)/2;[x0,Math.min(x1,pW-8)].forEach(hx=>{ctx.fillStyle=col.bg;ctx.strokeStyle=col.fg;ctx.lineWidth=1.5;ctx.beginPath();ctx.rect(hx-4,ym-9,8,18);ctx.fill();ctx.stroke();ctx.lineWidth=1})}
@@ -1723,19 +1723,23 @@ function swings(C,k=3){const H=[],L=[];for(let i=k;i<C.length-k;i++){let hi=true
 function structOf(C){const s=swings(C),h=s.H.slice(-2),l=s.L.slice(-2);if(h.length<2||l.length<2)return null;const hh=h[1].p>h[0].p,hl=l[1].p>l[0].p,px=C[C.length-1].c;
  let dir=hh&&hl?1:(!hh&&!hl?-1:0),bos=px>h[1].p?1:px<l[1].p?-1:0;return{dir,hh,hl,bos,lastH:h[1].p,lastL:l[1].p,s}}
 function dayPivot(C){const day=86400,T=C[C.length-1].t,d0=T-T%day,prev=C.filter(c=>c.t>=d0-day&&c.t<d0);if(prev.length<4)return null;const H=Math.max(...prev.map(c=>c.h)),L=Math.min(...prev.map(c=>c.l)),Cl=prev[prev.length-1].c,P=(H+L+Cl)/3;return{P,R1:2*P-L,S1:2*P-H,H,L}}
-function dkItems(dir){const C=S.candles,N=C.length,px=C[N-1].c,d=pd(),it=[],pip=pipSize(S.pair),at=atrOf(C),want=dir==='long'?1:-1;
- const add=(ok,t,sub)=>it.push({ok,t,sub});
+function dkItems(dir,plO){const C=S.candles,N=C.length,px=C[N-1].c,d=pd(),it=[],pip=pipSize(S.pair),at=atrOf(C),want=dir==='long'?1:-1;
+ const add=(ok,t,sub,c)=>it.push({ok,t,sub,c});
  const mt=mtfList();const hs=mt.filter(x=>x.higher&&x.tr&&x.tr.dir!==0);const agree=hs.filter(x=>x.tr.dir===want).length;
  if(hs.length)add(agree>=Math.ceil(hs.length/2)+(hs.length>2?0:0)&&agree>0,'Unités de temps supérieures dans le même sens',agree+' sur '+hs.length+' vont dans votre sens');else add(null,'Unités de temps supérieures','pas assez d\'historique pour juger');
  const st=structOf(C);if(st)add(st.dir===want||st.bos===want,'Structure du marché',st.dir===want?'sommets/creux dans votre sens':st.bos===want?'cassure dans votre sens':'structure contre vous');else add(null,'Structure du marché','pas assez de données');
  try{const ich=rsGet(),A=ich.A[N-1],B=ich.B[N-1];if(A!=null&&B!=null){const top=Math.max(A,B),bot=Math.min(A,B);const ok=want===1?px>top:px<bot;add(ok,'Prix par rapport au nuage Ichimoku',ok?'du bon côté du nuage':px>=bot&&px<=top?'dans le nuage (indécision)':'du mauvais côté du nuage')}}catch(e){}
- const pl=S.plan[S.pair.s];
+ const pl=plO||S.plan[S.pair.s];
  if(pl&&pl.tp!=null){const c=planCalc(pl);add(c.ok&&c.rr>=1.5,'Ratio gain/risque d\'au moins 1,5',c.ok?'RR 1:'+c.rr.toFixed(2):'stop ou objectif du mauvais côté');
-  if(at)add(c.ds>=at*.9,'Stop au moins égal à l\'ATR',fmt(c.ds/pip,1)+' pips pour un ATR de '+fmt(at/pip,1)+' pips'+(c.ds<at*.9?' : stop trop proche, risque d\'être touché par le bruit':''))}
+  if(at)add(c.ds>=at*.9,'Stop au moins égal à l\'ATR',fmt(c.ds/pip,1)+' pips pour un ATR de '+fmt(at/pip,1)+' pips'+(c.ds<at*.9?' : stop trop proche, il sera touché par le simple bruit du marché':''),true)}
  else add(null,'Plan de position','dessinez un plan (▲ Achat / ▼ Vente) pour vérifier le RR et le stop');
+ {const ent=pl&&pl.entry!=null?pl.entry:px;if(at){const sw=swings(C.slice(-300)),opp=dir==='long'?sw.H.map(x=>x.p).filter(v=>v>ent&&v-ent<at*1.0):sw.L.map(x=>x.p).filter(v=>v<ent&&ent-v<at*1.0);
+  add(!opp.length,dir==='long'?'Pas d\'achat collé sous une résistance':'Pas de vente collée sur un support',opp.length?'un obstacle à '+fmt(opp[0],d)+' est à moins d\'1 ATR : le prix risque d\'être repoussé':'aucun sommet/creux proche devant vous',true);
+  const rec=C.slice(-20),ext=dir==='long'?ent-Math.min(...rec.map(c=>c.l)):Math.max(...rec.map(c=>c.h))-ent;
+  add(ext<=2.5*at,'Pas d\'entrée tardive',ext>2.5*at?'le prix a déjà bougé de '+fmt(ext/pip,0)+' pips ('+fmt(ext/at,1)+' ATR) : attendez un repli':'mouvement récent : '+fmt(ext/at,1)+' ATR',true)}}
  const now=Date.now(),cu=pairCurs(),news=EV.filter(e=>e.i>=2&&Math.abs(e.ts-now)<30*6e4&&(e.c===cu.b||e.c===cu.q||e.c==='ALL'||!e.c));
  add(!news.length,'Pas d\'annonce importante dans ±30 min',news.length?news[0].c+' · '+news[0].t:'rien de prévu (si votre calendrier est à jour)');
- if(!S.pair.bin){const h=new Date().getUTCHours();add(h>=7&&h<17,'Heure de bonne liquidité (07h–17h GMT)','il est '+String(h).padStart(2,'0')+'h GMT')}
+ if(!S.pair.bin){const h=new Date().getUTCHours();add(h>=7&&h<17,'Heure de bonne liquidité (07h–17h GMT)','il est '+String(h).padStart(2,'0')+'h GMT : faible liquidité, spread plus large',true)}
  const age=Date.now()/1000-C[N-1].t-sec();add(S.mode!=='sim'&&(S.pair.bin||forexOpen(Math.floor(Date.now()/1000)))&&age<sec()*3,'Données récentes et réelles',S.mode==='sim'?'SIMULATION : ne tradez pas dessus':age>=sec()*3?'la dernière bougie a plus de '+Math.round(age/60)+' min (marché fermé ?)':'dernière bougie à jour');
  try{const r=jRisk();add(!(r.hitLoss||r.hitN),'Limites du journal respectées',r.hitLoss?'limite de perte du jour atteinte':r.hitN?'nombre max de trades atteint':'OK')}catch(e){}
  return it}
@@ -1753,7 +1757,7 @@ function renderDecision(){const el=$('pk_body');if(!el||!$('pk').classList.conta
  h+='</div>';
  const sg=!DK.dir?(mt.filter(x=>x.tr&&x.tr.dir).reduce((a,x)=>a+x.tr.dir,0)>=0?'long':'short'):DK.dir,pl=S.plan[S.pair.s];if(!DK.dir&&pl)DK.sel=pl.side;const dir=DK.dir||(pl?pl.side:sg);
  const it=dkItems(dir),ok=it.filter(x=>x.ok===true).length,tot=it.filter(x=>x.ok!==null).length,bad=it.filter(x=>x.ok===false).length,pc=tot?ok/tot:0;
- const crit=it.some(x=>x.ok===false&&/^(Données|Limites)/.test(x.t)),v=crit?['À éviter : donnée ou limite bloquante','dn']:bad===0&&pc>=.8?['Conditions réunies','up']:pc>=.6?['Prudence : des points manquent','']:['À éviter pour le moment','dn'];
+ const crit=it.some(x=>x.ok===false&&(x.c||/^(Données|Limites)/.test(x.t))),v=crit?['NE PAS ENTRER : '+it.filter(x=>x.ok===false&&(x.c||/^(Données|Limites)/.test(x.t))).length+' condition(s) bloquante(s)','dn']:bad===0&&pc>=.8?['Conditions réunies','up']:pc>=.6?['Prudence : des points manquent','']:['À éviter pour le moment','dn'];
  h+='<div class="ph" style="margin-top:12px;border:0;padding-left:0">Dois-je entrer ?</div><div class="seg" id="pk_dir" style="margin-bottom:8px"><button data-d="long" class="'+(dir==='long'?'on':'')+'">Achat</button><button data-d="short" class="'+(dir==='short'?'on':'')+'">Vente</button></div>';
  h+='<div class="verdict"><b class="'+v[1]+'">'+v[0]+'</b> · '+ok+' / '+tot+' conditions<br><small>Chaque ligne ci-dessous est une condition vérifiable.</small></div><div class="rows">';
  it.forEach(x=>{h+=row((x.ok===true?'✔ ':x.ok===false?'✖ ':'• ')+x.t,x.sub,x.ok===true?'OK':x.ok===false?'Non':'?',x.ok===true?'up':x.ok===false?'dn':'')});
@@ -1812,6 +1816,51 @@ function renderPJ(){if(!box)return;const all=[];Object.keys(S.pls).forEach(k=>S.
 window.renderPJ=renderPJ;renderPJ();
 const tb=document.querySelector('.tabs button[data-p="pj"]');if(tb)tb.addEventListener('click',()=>setTimeout(renderPJ,0));
 })();
+
+/* Proposition d'entrée / stop / objectif par le site */
+function propose(dir){const C=S.candles,N=C.length;if(N<60)return null;const at=atrOf(C),px=C[N-1].c,long=dir==='long',pip=pipSize(S.pair);if(!at)return null;
+ const sw=swings(C.slice(-300)),buf=at*.25,cl=C.map(x=>x.c),e20=ema(cl,20)[N-1];let kij=null;try{kij=rsGet().k[N-1]}catch(e){}
+ const pv=dayPivot(C),cand=[],lv=(v,n)=>{if(v!=null&&isFinite(v))cand.push({v,n})};
+ lv(e20,'moyenne mobile 20');lv(kij,'Kijun (Ichimoku)');if(pv){lv(pv.P,'pivot du jour');lv(long?pv.S1:pv.R1,long?'support S1':'résistance R1')}
+ (long?sw.L:sw.H).slice(-6).forEach(x=>lv(x.p,long?'ancien creux':'ancien sommet'));
+ const rec=C.slice(-20),ext=long?px-Math.min(...rec.map(c=>c.l)):Math.max(...rec.map(c=>c.h))-px;
+ const opp0=(long?sw.H.map(x=>x.p).filter(v=>v>px):sw.L.map(x=>x.p).filter(v=>v<px)).sort((a,b)=>Math.abs(a-px)-Math.abs(b-px));
+ const blocked=opp0.length&&Math.abs(opp0[0]-px)<at;
+ const near=cand.filter(c=>long?(c.v<px-.3*at&&c.v>px-2.2*at):(c.v>px+.3*at&&c.v<px+2.2*at)).sort((a,b)=>Math.abs(a.v-px)-Math.abs(b.v-px));
+ const why=[];let entry=px,limit=false,wait=false;
+ if(ext>2*at||blocked){if(near.length){entry=near[0].v;limit=true;why.push((ext>2*at?'Le prix a déjà bougé de '+fmt(ext/at,1)+' ATR : ':'Obstacle trop proche devant : ')+'on n\'entre pas maintenant, on attend un repli vers '+near[0].n+' ('+fmt(entry,pd())+').')}else{wait=true;why.push('Le prix est étiré ou collé à un obstacle et aucun niveau de repli proche : attendre.')}}
+ else why.push('Prix proche d\'un point d\'appui, pas d\'obstacle à moins d\'1 ATR : entrée au prix actuel possible.');
+ const behind=(long?sw.L.map(x=>x.p).filter(v=>v<entry):sw.H.map(x=>x.p).filter(v=>v>entry)).sort((a,b)=>Math.abs(a-entry)-Math.abs(b-entry));
+ const minD=1.5*at;let sl,sd;const L1=behind[0];
+ if(L1!=null){sl=long?Math.min(L1-buf,entry-minD):Math.max(L1+buf,entry+minD);sd=L1}else sl=long?entry-minD:entry+minD;
+ const dist=Math.abs(entry-sl);why.push('Stop placé de l\'autre côté du dernier '+(long?'creux':'sommet')+(sd!=null?' ('+fmt(sd,pd())+')':'')+' avec une marge, et jamais à moins de 1,5 ATR : '+fmt(dist/pip,1)+' pips ('+fmt(dist/at,1)+' ATR).');
+ let wide=dist>3.5*at;if(wide)why.push('Stop très éloigné : réduisez fortement la taille de position ou ne prenez pas ce trade.');
+ const obs=(long?sw.H.map(x=>x.p).filter(v=>v>entry):sw.L.map(x=>x.p).filter(v=>v<entry)).sort((a,b)=>Math.abs(a-entry)-Math.abs(b-entry));
+ let tp=null;for(const o of obs){const t=long?o-.1*at:o+.1*at,rr=Math.abs(t-entry)/dist;if(rr>=1.5){tp=t;why.push('Objectif juste avant le '+(long?'sommet':'creux')+' à '+fmt(o,pd())+' (RR 1:'+rr.toFixed(2)+').');break}}
+ if(tp==null){tp=long?entry+2*dist:entry-2*dist;const bl=obs.filter(o=>long?o<tp:o>tp);why.push(bl.length?'Un obstacle ('+fmt(bl[0],pd())+') se trouve avant l\'objectif 2R : le prix peut s\'y arrêter.':'Aucun obstacle visible devant : objectif à 2 fois le risque.')}
+ const pl={side:dir,t:C[N-1].t,entry,sl,tp},c=planCalc(pl),it=dkItems(dir,pl),ok=it.filter(x=>x.ok===true).length,tot=it.filter(x=>x.ok!==null).length,blk=it.filter(x=>x.ok===false&&(x.c||/^(Données|Limites)/.test(x.t)));
+ return{pl,c,why,limit,wait,wide,ok,tot,blk,it}}
+const rdOrig=renderDecision;
+window.renderDecision=function(){rdOrig();const el=$('pk_body');if(!el||!$('pk').classList.contains('on')||!S.candles.length)return;
+ const dir=(el.querySelector('#pk_dir .on')||{dataset:{}}).dataset.d||'long';let r=null;try{r=propose(dir)}catch(e){}
+ const box=document.createElement('div');box.id='pk_prop';
+ if(!r){box.innerHTML='<p class="note">Pas assez de données pour proposer un plan.</p>'}else{const d=pd(),pip=pipSize(S.pair),p=r.pl,c=r.c;
+  const bad=r.wait||r.wide||c.rr<1.5||r.blk.filter(x=>!/Heure|Données|Limites/.test(x.t)).length>0;
+  const v=r.wait?['Attendre : pas de bonne entrée maintenant','dn']:bad?['Plan imparfait : voir les points ci-dessous','']:['Plan cohérent selon l\'analyse','up'];
+  box.innerHTML='<div class="ph" style="margin-top:14px;border:0;padding-left:0">Proposition du site ('+(dir==='long'?'achat':'vente')+')</div><div class="verdict"><b class="'+v[1]+'">'+v[0]+'</b></div><div class="rows">'
+   +row('Entrée'+(r.wait?' (non conseillée maintenant)':r.limit?' (ordre limite)':' (au prix actuel)'),r.limit?'attendre que le prix revienne':'prix actuel',fmt(p.entry,d))
+   +row('Stop loss',fmt(Math.abs(p.entry-p.sl)/pip,1)+' pips',fmt(p.sl,d),'dn')
+   +row('Objectif (TP)','RR 1:'+c.rr.toFixed(2),fmt(p.tp,d),'up')
+   +row('Taille conseillée','selon votre capital et % de risque (onglet Position)',c.size||'—')
+   +row('Conditions de la liste',r.ok+' sur '+r.tot+' remplies',r.blk.length?r.blk.length+' bloquante(s)':'aucune bloquante',r.blk.length?'dn':'up')+'</div>'
+   +'<ul class="note" style="padding-left:18px;margin:8px 0">'+r.why.map(x=>'<li>'+x+'</li>').join('')+(r.blk.length?'<li><b>Bloquant : </b>'+r.blk.map(x=>x.t).join(' ; ')+'</li>':'')+'</ul>'
+   +'<button class="btn'+(r.wait?' ghost':'')+'" id="pk_draw" type="button">'+(r.wait?'Dessiner quand même (déconseillé)':'Dessiner ce plan sur le graphique')+'</button>'
+   +'<p class="note">Un stop plus large évite le bruit mais fait perdre plus quand il est touché : c\'est la taille de position qui s\'ajuste, pas le stop. Aucune méthode n\'évite tous les stops.</p>';
+  el.appendChild(box);const b=$('pk_draw');if(b)b.onclick=()=>{addPlan({...p});tabTo('p3');requestDraw()};return}
+ el.appendChild(box)};
+/* alerte sur le plan lui-même (onglet Position + graphique) */
+const rp2=renderPlan;
+window.renderPlan=function(){rp2();try{const pl=S.plan[S.pair.s],m=$('pl_msg');if(!pl||pl.tp==null||!m)return;const at=atrOf(S.candles),c=planCalc(pl);if(at&&c.ok&&c.ds<at*.9){m.textContent='⚠ Stop trop serré : '+fmt(c.ds/c.pip,1)+' pips pour un ATR de '+fmt(at/c.pip,1)+' pips. Il sera probablement touché par le bruit du marché. Stop conseillé : au moins '+fmt(1.5*at/c.pip,1)+' pips (onglet Décision).';m.style.color='var(--down)'}else if(m)m.style.color=''}catch(e){}};
 
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
