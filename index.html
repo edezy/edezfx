@@ -1862,6 +1862,34 @@ window.renderDecision=function(){rdOrig();const el=$('pk_body');if(!el||!$('pk')
 const rp2=renderPlan;
 window.renderPlan=function(){rp2();try{const pl=S.plan[S.pair.s],m=$('pl_msg');if(!pl||pl.tp==null||!m)return;const at=atrOf(S.candles),c=planCalc(pl);if(at&&c.ok&&c.ds<at*.9){m.textContent='⚠ Stop trop serré : '+fmt(c.ds/c.pip,1)+' pips pour un ATR de '+fmt(at/c.pip,1)+' pips. Il sera probablement touché par le bruit du marché. Stop conseillé : au moins '+fmt(1.5*at/c.pip,1)+' pips (onglet Décision).';m.style.color='var(--down)'}else if(m)m.style.color=''}catch(e){}};
 
+/* Sauvegarde / restauration (changement de téléphone). Les clés API ne sont JAMAIS incluses. */
+(function(){
+const cfg=document.getElementById('cfg');if(!cfg)return;
+const SECRET=['tdkey','oa','gk'];
+const w=document.createElement('div');w.id='bk';w.style.cssText='flex:1 1 100%;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)';
+w.innerHTML='<div style="margin-bottom:6px"><b>Sauvegarde de mes données</b> (dessins, ordres, journal, réglages) : sans vos clés, pour changer de téléphone.</div>'
++'<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="bk_dl" type="button">Télécharger</button><button class="btn ghost" id="bk_cp" type="button">Copier</button><button class="btn ghost" id="bk_rd" type="button">Voir en clair</button><label class="btn ghost" style="cursor:pointer">Restaurer un fichier<input id="bk_f" type="file" accept=".json,.txt" hidden></label><button class="btn ghost" id="bk_pr" type="button">Restaurer le texte collé</button></div>'
++'<textarea id="bk_ta" rows="6" style="width:100%;margin-top:6px;font:12px var(--mono);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px" placeholder="Le texte de sauvegarde ou le résumé apparaît ici. Pour restaurer : collez ici le texte copié, puis touchez « Restaurer le texte collé »."></textarea><div id="bk_m" style="margin-top:4px"></div>';
+const ts=cfg.querySelector('#trysim');cfg.insertBefore(w,ts||null);
+const msg=t=>{document.getElementById('bk_m').textContent=t};
+function snap(){const d={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(SECRET.includes(k))continue;d[k]=localStorage.getItem(k)}}catch(e){}return JSON.stringify({app:'eDeZfx',v:1,date:new Date().toISOString(),data:d})}
+function readable(){const L=[];const f=(v,d)=>(+v).toFixed(d);L.push('eDeZfx — résumé au '+new Date().toISOString().slice(0,16).replace('T',' ')+' GMT','');
+ Object.keys(S.pls||{}).forEach(k=>(S.pls[k]||[]).forEach(p=>{const r=p.res?(p.res.s==='win'?'GAGNÉ '+f(p.res.r,2)+'R':'PERDU −1R'):'ouvert/en attente';L.push((p.side==='long'?'ACHAT ':'VENTE ')+k+' entrée '+p.entry+' SL '+p.sl+' TP '+p.tp+' ('+new Date(p.t*1000).toISOString().slice(0,16).replace('T',' ')+' GMT) : '+r)}));
+ L.push('');(S.jr||[]).slice().sort((a,b)=>a.ts-b.ts).forEach(j=>L.push(new Date(j.ts).toISOString().slice(0,16).replace('T',' ')+' '+(j.pair||'')+' '+(j.side||'')+' '+(j.res!=null?j.res+' $':'')+(j.note?' — '+j.note:'')));
+ return L.join('\n')}
+const ta=document.getElementById('bk_ta');
+document.getElementById('bk_rd').onclick=()=>{ta.value=readable();msg('Résumé lisible : vous pouvez le recopier dans votre carnet.')};
+document.getElementById('bk_cp').onclick=async()=>{const t=snap();ta.value=t;try{await navigator.clipboard.writeText(t);msg('Copié. Collez-le dans une note ou un message à vous-même.')}catch(e){ta.select();msg('Copie automatique refusée : le texte est sélectionné, copiez-le à la main.')}};
+document.getElementById('bk_dl').onclick=()=>{const t=snap();ta.value=t;try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='sauvegarde-eDeZfx-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();msg('Fichier téléchargé (dossier Téléchargements). Gardez-le dans vos documents.')}catch(e){msg('Téléchargement impossible : utilisez « Copier ».')}};
+function restore(txt){let o;try{o=JSON.parse(txt)}catch(e){msg('Ce texte n\'est pas une sauvegarde valide.');return}
+ if(!o||o.app!=='eDeZfx'||!o.data||typeof o.data!=='object'){msg('Ce n\'est pas une sauvegarde eDeZfx.');return}
+ const b=document.getElementById('bk_pr');if(!restore._c){restore._c=1;msg('Cela remplace vos données actuelles. Touchez encore « Restaurer » dans 5 secondes pour confirmer.');setTimeout(()=>{restore._c=0},5000);restore._t=txt;return}
+ restore._c=0;try{Object.keys(o.data).forEach(k=>{if(!SECRET.includes(k)&&typeof o.data[k]==='string')localStorage.setItem(k,o.data[k])})}catch(e){msg('Impossible d\'écrire dans la mémoire du navigateur.');return}
+ msg('Restauré. Rechargement…');setTimeout(()=>location.reload(),600)}
+document.getElementById('bk_pr').onclick=()=>restore(ta.value);
+document.getElementById('bk_f').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{ta.value=r.result;restore._c=0;restore(r.result)};r.readAsText(f);e.target.value=''};
+})();
+
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
 
