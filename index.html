@@ -386,22 +386,31 @@ async function loadBinance(){
   S.px[S.pair.s]=b.c;afterData()};
  ws.onclose=()=>{if(S.ws===ws&&S.mode==='live')setTimeout(()=>S.ws===ws&&loadData(),3000)};
  setMode('live','Flux Binance connecté (crypto).')}
+function tdCredits(){try{const o=JSON.parse(localStorage.getItem('tdc')||'{}'),d=new Date().toISOString().slice(0,10);return o.d===d?(o.n||0):0}catch(e){return 0}}
+function tdCount(){try{const d=new Date().toISOString().slice(0,10),o=JSON.parse(localStorage.getItem('tdc')||'{}');const n=(o.d===d?(o.n||0):0)+1;localStorage.setItem('tdc',JSON.stringify({d,n}))}catch(e){}}
 async function loadTwelve(){
  const sc=TFS[S.tf],u=`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(S.pair.s)}&interval=${TDI[S.tf]}&outputsize=${S.depth||800}&order=ASC&timezone=UTC&apikey=${S.key}`;
- const j=await (await ftimeout(u,8000)).json();if(j.status==='error'||!j.values)throw new Error(j.message||'twelvedata');
- S.candles=j.values.map(x=>({t:Math.floor(Date.parse(x.datetime.replace(' ','T')+'Z')/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0}));
+ const ck=S.pair.s+'|'+S.tf;S.tdc=S.tdc||{};const hit=S.tdc[ck];let vals=null,keep=false;
+ if(hit&&Date.now()-hit.at<45000){S.candles=JSON.parse(hit.js)}
+ else{
+  if(tdCredits()>=780)throw new Error('Limite journalière Twelve Data presque atteinte ('+tdCredits()+' / 800). Le site s\'arrête pour ne pas dépasser. Retour demain (UTC), ou utilisez Binance/OANDA/CSV.');
+  let j=null;try{tdCount();j=await (await ftimeout(u,8000)).json()}catch(e){if(!hit)throw e}
+  if(!j||j.status==='error'||!j.values){const msg=(j&&j.message)||'twelvedata',lim=j&&(j.code===429||/credit|limit|minute/i.test(msg));
+   if(hit){S.candles=JSON.parse(hit.js);keep=true;$('cfgmsg').textContent=(lim?'Limite Twelve Data atteinte (8 requêtes par minute)':'Twelve Data indisponible')+' : anciennes données conservées, nouvelle tentative dans 1 minute.';clearTimeout(S.tdRetry);S.tdRetry=setTimeout(()=>{if(S.mode==='live')loadData()},65000)}
+   else{if(lim){clearTimeout(S.tdRetry);S.tdRetry=setTimeout(()=>{if(S.mode!=='sim'||S.key)loadData()},65000);throw new Error('Limite Twelve Data atteinte (8 requêtes par minute). Nouvelle tentative automatique dans 1 minute. '+msg)}throw new Error(msg)}}
+  else{S.candles=j.values.map(x=>({t:Math.floor(Date.parse(x.datetime.replace(' ','T')+'Z')/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0}));S.tdc[ck]={at:Date.now(),js:JSON.stringify(S.candles)}}}
  const fake=!S.candles.some(c=>c.v>0);if(fake)S.candles.forEach(c=>c.v=Math.round((c.h-c.l)/(S.candles[0].c*S.pair.v*.5)*500));
  S.px[S.pair.s]=S.candles[S.candles.length-1].c;
  const tick=px=>{const now=Math.floor(Date.now()/1000);let c=S.candles[S.candles.length-1];const k=Math.floor((now-c.t)/sc);
   if(k>=1){c={t:c.t+k*sc,o:c.c,h:px,l:px,c:px,v:0};S.candles.push(c)}c.c=px;c.h=Math.max(c.h,px);c.l=Math.min(c.l,px);if(fake)c.v+=20;S.px[S.pair.s]=px;afterData()};
- const poll=()=>{if(S.poll)return;S.poll=setInterval(async()=>{try{const q=await (await ftimeout(`https://api.twelvedata.com/price?symbol=${encodeURIComponent(S.pair.s)}&apikey=${S.key}`)).json();if(q.price)tick(+q.price)}catch(e){}},15000)};
+ const poll=()=>{if(S.poll)return;S.poll=setInterval(async()=>{if(document.hidden||tdCredits()>=780)return;try{tdCount();const q=await (await ftimeout(`https://api.twelvedata.com/price?symbol=${encodeURIComponent(S.pair.s)}&apikey=${S.key}`)).json();if(q.price)tick(+q.price)}catch(e){}},30000)};
  let how='flux temps réel (WebSocket)';
  try{const ws=new WebSocket('wss://ws.twelvedata.com/v1/quotes/price?apikey='+S.key);S.ws=ws;let hb;
   ws.onopen=()=>{ws.send(JSON.stringify({action:'subscribe',params:{symbols:S.pair.s}}));hb=setInterval(()=>ws.readyState===1&&ws.send(JSON.stringify({action:'heartbeat'})),10000)};
   ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event==='price'&&m.price)tick(+m.price)}catch(_){}};
-  ws.onclose=ws.onerror=()=>{clearInterval(hb);if(S.ws===ws){S.ws=null;poll();$('cfgmsg').textContent='WebSocket indisponible avec cette clé : prix actualisé toutes les 15 s.'}}}
- catch(e){poll();how='actualisation toutes les 15 s'}
- setMode('live','Twelve Data connecté : '+how+(fake?'. Volume estimé à partir de l\'amplitude (le forex n\'a pas de volume central).':'.'))}
+  ws.onclose=ws.onerror=()=>{clearInterval(hb);if(S.ws===ws){S.ws=null;poll();$('cfgmsg').textContent='WebSocket indisponible avec cette clé : prix actualisé toutes les 30 s.'}}}
+ catch(e){poll();how='actualisation toutes les 30 s'}
+ setMode('live','Twelve Data connecté : '+how+(fake?'. Volume estimé à partir de l\'amplitude (le forex n\'a pas de volume central).':'.')+' Crédits utilisés aujourd\'hui dans ce navigateur : '+tdCredits()+' / 800.')}
 
 /* ---------- OANDA v20 (compte démo gratuit) ---------- */
 S.oa={tok:'',env:'practice',acc:''};try{Object.assign(S.oa,JSON.parse(localStorage.getItem('oa')||'{}'))}catch(e){}
