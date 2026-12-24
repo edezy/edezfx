@@ -2111,7 +2111,9 @@ async function rbFetch(p,tf){const map=x=>({t:Math.floor(x[0]/1000),o:+x[1],h:+x
  if(S.oa.tok){const j=await oaFetch(`/v3/instruments/${p.oa||p.s.replace('/','_')}/candles?granularity=${OAG[tf]}&count=3000&price=M`);return(j.candles||[]).filter(c=>c.mid).map(c=>({t:Math.floor(Date.parse(c.time.slice(0,19)+'Z')/1000),o:+c.mid.o,h:+c.mid.h,l:+c.mid.l,c:+c.mid.c,v:c.volume||0}))}
  if(!S.key||p.oa)return null;if(tdCredits()>=780)throw new Error('limite');await rbWait();if(S.rbStop)return null;tdCount();
  const j=await (await ftimeout(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(p.s)}&interval=${TDI[tf]}&outputsize=3000&order=ASC&timezone=UTC&apikey=${S.key}`,10000)).json();
- if(!j.values)throw new Error(j.code===429?'limite':'refusé');return j.values.map(x=>({t:Math.floor(Date.parse(x.datetime.replace(' ','T')+'Z')/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0}))}
+ if(!j.values)throw new Error(j.code===429?'limite':'refusé');const C=j.values.map(x=>({t:Math.floor(Date.parse(x.datetime.replace(' ','T')+'Z')/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0}));
+ /* Si la source n'envoie pas la bougie en cours, on l'ouvre à la dernière clôture (le graphique revérifie ensuite avec le prix réel). */
+ const L=C[C.length-1],now=Date.now()/1000;if(L&&now>=L.t+TFS[tf]&&now<L.t+2*TFS[tf]&&forexOpen(Math.floor(now)))C.push({t:L.t+TFS[tf],o:L.c,h:L.c,l:L.c,c:L.c,v:0});return C}
 async function rbScan(){const btn=$('rb_scan'),msg=$('rb_msg'),box=$('rb_scanres');if(S.rbBusy){S.rbStop=1;return}
  const tf=S.tf,rule=S.rb.rule,rr=S.rb.rr,list=PAIRS.filter(p=>p.bin||S.oa.tok||(S.key&&!p.oa)),res=[];
  S.rbBusy=1;S.rbStop=0;btn.textContent='Arrêter la recherche';box.replaceChildren();
