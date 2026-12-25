@@ -372,7 +372,7 @@ function simHistory(pair,tf,n=700){
   out.push({t:T-(n-1-i)*sec,o,h,l,c,v:Math.round((200+800*r())*(1+Math.abs(c-o)/(cl[i]*pair.v*scale+1e-9))*(pair.bin?1:1))})}
  return out}
 function simTick(){
- const _n=Math.floor(Date.now()/1000);PAIRS.forEach(p=>{if(S.mode==='live'&&p===S.pair)return;if(!p.bin&&!forexOpen(_n))return;const r=Math.random();S.px[p.s]*=1+gauss(Math.random)*p.v*.07+(r-.5)*0});
+ const _n=Math.floor(Date.now()/1000);if(S.mode!=='sim')return;PAIRS.forEach(p=>{if(!p.bin&&!forexOpen(_n))return;const r=Math.random();S.px[p.s]*=1+gauss(Math.random)*p.v*.07+(r-.5)*0});
  if(S.mode!=='sim'||!S.candles.length)return;
  const sec=TFS[S.tf],now=Math.floor(Date.now()/1000),T=now-now%sec,px=S.px[S.pair.s];let c=S.candles[S.candles.length-1];
  if(T>c.t){c={t:T,o:c.c,h:Math.max(c.c,px),l:Math.min(c.c,px),c:px,v:0};S.candles.push(c);if(S.candles.length>1500)S.candles.shift()}
@@ -397,6 +397,7 @@ async function loadBinance(old){
   S.px[S.pair.s]=b.c;afterData()};
  ws.onclose=()=>{if(S.ws===ws&&S.mode==='live')setTimeout(()=>S.ws===ws&&loadData(),3000)};
  setMode('live','Flux Binance connecté (crypto).')}
+const tdTime=d=>Date.parse(d.length>10?d.replace(' ','T')+'Z':d+'T00:00:00Z');
 function tdCredits(){try{const o=JSON.parse(localStorage.getItem('tdc')||'{}'),d=new Date().toISOString().slice(0,10);return o.d===d?(o.n||0):0}catch(e){return 0}}
 function tdCount(){try{const d=new Date().toISOString().slice(0,10),o=JSON.parse(localStorage.getItem('tdc')||'{}');const n=(o.d===d?(o.n||0):0)+1;localStorage.setItem('tdc',JSON.stringify({d,n}))}catch(e){}}
 async function loadTwelve(old){
@@ -410,7 +411,7 @@ async function loadTwelve(old){
   if(!j||j.status==='error'||!j.values){const msg=(j&&j.message)||'twelvedata',lim=j&&(j.code===429||/credit|limit|minute/i.test(msg));
    if(hit){S.candles=JSON.parse(hit.js);keep=true;$('cfgmsg').textContent=(lim?'Limite Twelve Data atteinte (8 requêtes par minute)':'Twelve Data indisponible')+' : anciennes données conservées, nouvelle tentative dans 1 minute.';clearTimeout(S.tdRetry);S.tdRetry=setTimeout(()=>{if(S.mode==='live')loadData()},65000)}
    else{if(lim){clearTimeout(S.tdRetry);S.tdRetry=setTimeout(()=>{if(S.mode!=='sim'||S.key)loadData()},65000);throw new Error('Limite Twelve Data atteinte (8 requêtes par minute). Nouvelle tentative automatique dans 1 minute. '+msg)}throw new Error(msg)}}
-  else{S.candles=j.values.map(x=>({t:Math.floor(Date.parse(x.datetime.replace(' ','T')+'Z')/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0}));S.tdc[ck]={at:Date.now(),js:JSON.stringify(S.candles)}}}
+  else{S.candles=j.values.map(x=>({t:Math.floor(tdTime(x.datetime)/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0}));S.tdc[ck]={at:Date.now(),js:JSON.stringify(S.candles)}}}
  const fake=!S.candles.some(c=>c.v>0);if(fake)S.candles.forEach(c=>c.v=Math.round((c.h-c.l)/(S.candles[0].c*S.pair.v*.5)*500));
  S.px[S.pair.s]=S.candles[S.candles.length-1].c;
  const tick=px=>{const now=Math.floor(Date.now()/1000);let c=S.candles[S.candles.length-1];const k=Math.floor((now-c.t)/sc);
@@ -460,7 +461,23 @@ S.loaded={};
 function refClose(){const C=S.candles,N=C.length;if(N<3)return null;const T=C[N-1].t;if(sec()>=86400)return C[N-2].c;let u;
  if(S.pair.bin)u=Math.floor(T/86400)*86400;else{const o=tzOff('New York',T)*3600,l=T+o;u=Math.floor((l-61200)/86400)*86400+61200-o}
  let lo=0,hi=N-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(C[m].t<u){r=m;lo=m+1}else hi=m-1}return r>=0?C[r].c:null}
-function afterData(reset){S.lastTick=Date.now();if(S.mode!=='sim'){const rc=refClose();if(rc){S.open0[S.pair.s]=rc;S.loaded[S.pair.s]=1}}if(typeof renderPlan==='function')renderPlan();requestDraw();renderWatch();renderAnalysis()}
+/* ---------- Prix réels horodatés (jamais de valeur inventée) ---------- */
+S.real={};
+function setReal(s,p){if(p>0&&isFinite(p))S.real[s]={p:+p,at:Date.now()}}
+function realPx(s,age=90000){const x=S.real[s];return x&&Date.now()-x.at<=age?x.p:null}
+const pxAge=p=>p.bin?90000:p===S.pair?90000:660000;
+const tdSym=p=>!p.bin&&!p.oa;
+async function tdPrices(list){if(!S.key||!list.length||tdCredits()+list.length>780)return;for(let i=0;i<list.length;i++)tdCount();
+ const j=await (await ftimeout(`https://api.twelvedata.com/price?symbol=${list.map(encodeURIComponent).join(',')}&apikey=${S.key}`,8000)).json();
+ list.forEach(s=>{const v=list.length>1?j[s]&&j[s].price:j.price;if(v){setReal(s,+v);S.px[s]=+v}})}
+let lastTdAlert=0;
+async function refreshOthers(){if(document.hidden||S.mode==='sim'||S.mode==='replay')return;
+ try{const b=PAIRS.filter(p=>p.bin);const j=await (await ftimeout('https://api.binance.com/api/v3/ticker/price?symbols='+encodeURIComponent(JSON.stringify(b.map(p=>p.bin))),8000)).json();
+  if(Array.isArray(j))j.forEach(x=>{const p=b.find(y=>y.bin===x.symbol);if(p){setReal(p.s,+x.price);if(p!==S.pair){S.px[p.s]=+x.price;S.loaded[p.s]=1}}})}catch(e){}
+ try{const need=[...new Set((S.al?S.al.list:[]).filter(a=>!a.done).map(a=>a.pair))].filter(s=>{const p=PAIRS.find(y=>y.s===s);return p&&tdSym(p)&&p!==S.pair}).slice(0,6);
+  if(need.length&&Date.now()-lastTdAlert>600000){lastTdAlert=Date.now();await tdPrices(need)}}catch(e){}
+ renderWatch()}
+function afterData(reset){S.lastTick=Date.now();if(S.mode==='live'&&S.candles.length)setReal(S.pair.s,S.candles[S.candles.length-1].c);if(S.mode!=='sim'){const rc=refClose();if(rc){S.open0[S.pair.s]=rc;S.loaded[S.pair.s]=1}}if(typeof renderPlan==='function')renderPlan();requestDraw();renderWatch();renderAnalysis()}
 /* ---------- Indicateurs ---------- */
 function sma(a,n){const o=Array(a.length).fill(null);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];if(i>=n-1)o[i]=s/n}return o}
 function ema(a,n){const o=Array(a.length).fill(null),k=2/(n+1);let e=null,s=0;for(let i=0;i<a.length;i++){if(i<n-1){s+=a[i];continue}if(i===n-1){s+=a[i];e=s/n}else e=a[i]*k+e*(1-k);o[i]=e}return o}
@@ -749,7 +766,11 @@ const okPl=v=>v&&isFinite(v.entry)&&isFinite(v.sl)&&isFinite(v.t)&&(v.side==='lo
 Object.keys(S.pls).forEach(k=>{S.pls[k]=Array.isArray(S.pls[k])?S.pls[k].filter(okPl):[];if(!S.pls[k].length)delete S.pls[k]});
 Object.keys(S.plan).forEach(k=>{if(!S.pls[k]||!S.pls[k].some(x=>x===S.plan[k]))S.plan[k]=(S.pls[k]||[]).slice(-1)[0];if(!S.plan[k])delete S.plan[k]});
 Object.keys(S.pls).forEach(k=>{if(!S.plan[k])S.plan[k]=S.pls[k][S.pls[k].length-1]});Object.keys(S.plan).forEach(k=>{const v=S.plan[k];if(!v||!isFinite(v.entry)||!isFinite(v.sl)||!isFinite(v.t)||(v.side!=='long'&&v.side!=='short'))delete S.plan[k]});
-function qUSD(sym,entry){const [b,q]=sym.split('/');if(q==='USD')return 1;if(b==='USD')return 1/entry;const a=S.px[q+'/USD'];if(a)return a;const c=S.px['USD/'+q];return c?1/c:1}
+const qAsked={};
+function qUSD(sym,entry){const [b,q]=sym.split('/');if(q==='USD'||q==='USDT')return 1;if(b==='USD')return 1/entry;
+ const get=s=>S.mode==='sim'?S.px[s]:realPx(s,3600000);const a=get(q+'/USD');if(a)return a;const c=get('USD/'+q);if(c)return 1/c;
+ const w=PAIRS.find(p=>p.s===q+'/USD')?q+'/USD':'USD/'+q;if(S.key&&S.mode!=='sim'&&!(Date.now()-qAsked[w]<120000)&&PAIRS.some(p=>p.s===w)){qAsked[w]=Date.now();tdPrices([w]).then(()=>renderPlan()).catch(()=>{})}
+ return null}
 function planOut(pl){const C=S.candles,N=C.length,s=sec(),r={state:'wait',ie:-1,fe:-1};if(!N||pl.tp==null)return r;const long=pl.side==='long';
  let i=0;while(i<N&&C[i].t+s<=pl.t)i++;
  for(;i<N;i++){if(pl.t2!=null&&C[i].t>pl.t2)break;if(C[i].l<=pl.entry&&C[i].h>=pl.entry){r.ie=i;break}}
@@ -760,7 +781,7 @@ function planOut(pl){const C=S.candles,N=C.length,s=sec(),r={state:'wait',ie:-1,
 function planCalc(pl){const long=pl.side==='long',ds=Math.abs(pl.entry-pl.sl),dt=Math.abs(pl.tp-pl.entry),rr=ds?dt/ds:0,pip=pipSize(S.pair),sym=S.pair.s;
  const bal=+$('pl_bal').value||0,rp=+$('pl_risk').value||0,risk=bal*rp/100;let size='',lots=null;
  if(S.pair.bin){const u=ds?risk/ds:0;size=u.toFixed(sym.startsWith('BTC')?4:3)+' '+sym.split('/')[0]}
- else{const loss=S.pair.ct?ds*S.pair.ct:sym.startsWith('XAU')?ds*100:sym.startsWith('XAG')?ds*5000:ds*1e5*qUSD(sym,pl.entry);lots=loss?Math.floor(risk/loss*100)/100:0;size=lots.toFixed(2)+' lot'}
+ else{const q=S.pair.ct&&S.pair.cur!=='EUR'?1:qUSD(S.pair.cur==='EUR'?'X/EUR':sym,pl.entry);const loss=q==null?0:S.pair.ct?ds*S.pair.ct:sym.startsWith('XAU')?ds*100:sym.startsWith('XAG')?ds*5000:ds*1e5*q;lots=loss?Math.floor(risk/loss*100)/100:0;size=q==null?'taux de change réel inconnu':lots.toFixed(2)+' lot'}
  return{long,ds,dt,rr,pip,risk,size,ok:long?(pl.sl<pl.entry&&pl.tp>pl.entry):(pl.sl>pl.entry&&pl.tp<pl.entry)}}
 function renderPlan(){const pl=S.plan[S.pair.s],box=$('pl_box');$('pl_none').hidden=!!pl;box.hidden=!pl;if(!pl)return;
  const d=pd(),c=planCalc(pl),ae=document.activeElement;
@@ -802,7 +823,7 @@ function renderWatch(){
  if(!wBuilt){$('watch').replaceChildren(...PAIRS.map(p=>{const b=document.createElement('button');b.className='wi';b.dataset.s=p.s;b.innerHTML='<b></b><span></span><i></i><i style="text-align:right"></i>';b.firstChild.textContent=p.s;
   b.onclick=()=>{S.pair=p;S.mode='sim';S.csvData=null;S.csvSec=null;S.view=defView();S.pend=null;loadData()};return b}));wBuilt=true}
  document.querySelectorAll('.wi').forEach(b=>{const p=PAIRS.find(x=>x.s===b.dataset.s),px=S.px[p.s],ch=(px/S.open0[p.s]-1)*100;
-  b.classList.toggle('on',p===S.pair);const [,sp,i1,i2]=b.children;const stale=(S.mode==='live'||S.mode==='replay')&&!S.loaded[p.s];sp.textContent=stale?'–':fmt(px,p.d);i1.textContent=p.bin?'Crypto':p.cat?p.cat:/^XA[UG]/.test(p.s)?'Métal':'Forex';i2.textContent=stale?'':(ch>=0?'+':'')+ch.toFixed(2)+'%';i2.className=ch>=0?'up':'dn'})}
+  b.classList.toggle('on',p===S.pair);const [,sp,i1,i2]=b.children;const stale=S.mode!=='sim'&&!(p===S.pair&&S.mode!=='live')&&(realPx(p.s,pxAge(p))==null||(!p.bin&&!S.loaded[p.s]));sp.textContent=stale?'–':fmt(px,p.d);i1.textContent=p.bin?'Crypto':p.cat?p.cat:/^XA[UG]/.test(p.s)?'Métal':'Forex';i2.textContent=stale?'':(ch>=0?'+':'')+ch.toFixed(2)+'%';i2.className=ch>=0?'up':'dn'})}
 /* ---------- Unités de temps, thème, données ---------- */
 $('tfs').replaceChildren(...Object.keys(TFS).map(k=>{const b=document.createElement('button');b.textContent=k;b.dataset.tf=k;b.onclick=()=>{S.tf=k;S.mode='sim';S.csvData=null;S.csvSec=null;S.pend=null;document.querySelectorAll('#tfs button').forEach(x=>x.classList.toggle('on',x===b));loadData()};if(k===S.tf)b.className='on';return b}));
 $('theme').onclick=()=>{const r=document.documentElement,eff=r.dataset.theme||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');r.dataset.theme=eff==='light'?'dark':'light';requestDraw()};
@@ -1677,8 +1698,8 @@ function renderAlerts(){const l=$('al_list');if(!l)return;
  l.replaceChildren(...(S.al.list.length?S.al.list.map(a=>{const d=document.createElement('div');d.className='row';const s=document.createElement('span'),b=document.createElement('b');b.textContent=a.pair+' '+(a.dir>0?'≥ ':'≤ ')+a.lvl;s.append(b,a.done?'déclenchée':'en attente');const x=document.createElement('button');x.className='x';x.textContent='×';x.onclick=()=>{S.al.list=S.al.list.filter(y=>y!==a);alSave();renderAlerts()};d.append(s,x);return d}):[Object.assign(document.createElement('p'),{className:'note',textContent:'Aucune alerte de prix.'})]));
  $('al_log').replaceChildren(...S.al.log.slice(-12).reverse().map(m=>Object.assign(document.createElement('div'),{className:'note',textContent:m})));
  for(const k of ['sound','notif','sig','ann','vib'])$('al_'+k).checked=!!S.al.cfg[k]}
-function alTick(){if(S.mode==='sim'||S.mode==='replay'||(S.mode==='live'&&S.ready!==S.pair.s+'|'+S.tf))return;
- S.al.list.forEach(a=>{if(a.done)return;const p=S.px[a.pair];if(!(p>0))return;if((a.dir>0&&p>=a.lvl)||(a.dir<0&&p<=a.lvl)){a.done=1;fire(a.pair+' a atteint '+a.lvl+' (prix '+p+')')}});
+function alTick(){if(S.mode==='sim'||S.mode==='replay'||S.mode==='csv'||(S.mode==='live'&&S.ready!==S.pair.s+'|'+S.tf))return;
+ S.al.list.forEach(a=>{if(a.done)return;const pp=PAIRS.find(y=>y.s===a.pair),p=pp?realPx(a.pair,pxAge(pp)):null;if(!(p>0))return;if((a.dir>0&&p>=a.lvl)||(a.dir<0&&p<=a.lvl)){a.done=1;fire(a.pair+' a atteint '+a.lvl+' (prix '+p+')')}});
  if(S.al.cfg.sig&&S.candles.length>300){try{const R=rsGet(),N=S.candles.length,i=N-2,s=R.sig[i];if(s){const k='s|'+S.pair.s+'|'+S.tf+'|'+S.candles[i].t;if(!S.al.fired[k]){const age=Math.floor(Date.now()/1000)-S.candles[i].t;S.al.fired[k]=1;if(age<TFS[S.tf]*3)fire('Signal Ichimoku RS confirmé : '+(s>0?'ACHAT':'VENTE')+' sur '+S.pair.s+' '+S.tf)}}}catch(e){}}
  if(S.al.cfg.ann){const now=Date.now();EV.forEach(ev=>{if(ev.i<2)return;const m=(ev.ts-now)/6e4;[[15,'15 min'],[5,'5 min']].forEach(([lim,txt])=>{const k='a|'+ev.ts+'|'+ev.c+'|'+ev.t+'|'+lim;if(m<=lim&&m>lim-3&&!S.al.fired[k]){S.al.fired[k]=1;fire('Annonce dans '+txt+' : '+ev.c+' · '+ev.t+'. Évitez d\'ouvrir une position juste avant.')}})});
   const keys=Object.keys(S.al.fired);if(keys.length>400){keys.slice(0,200).forEach(k=>delete S.al.fired[k])}}}
@@ -1691,11 +1712,11 @@ function alTick(){if(S.mode==='sim'||S.mode==='replay'||(S.mode==='live'&&S.read
  '<div><button class="btn ghost" id="al_test" type="button">Tester une alerte</button></div><div class="ph" style="padding:6px 0;border:0">Dernières alertes</div><div id="al_log"></div>'+
  '<p class="note">Limite : le navigateur du téléphone suspend souvent les pages en arrière-plan ou écran éteint, et les alertes se déclenchent alors à la réouverture. Pour des alertes fiables écran éteint, créez aussi l\'alerte dans TradingView ou MT5. Aucune alerte n\'est envoyée avec des données simulées.</p>';
  $('pj').after(sec);$('al_pair').replaceChildren(...PAIRS.map(p=>Object.assign(document.createElement('option'),{textContent:p.s})));
- $('al_add').onclick=()=>{const pair=$('al_pair').value,lvl=parseFloat($('al_lvl').value);if(!isFinite(lvl)){$('al_msg').textContent='Niveau invalide.';return}const p=S.px[pair];S.al.list.push({pair,lvl,dir:lvl>=p?1:-1,done:0});$('al_lvl').value='';$('al_msg').textContent='Alerte créée (prix actuel '+p+').';alSave();renderAlerts()};
+ $('al_add').onclick=async()=>{const pair=$('al_pair').value,lvl=parseFloat($('al_lvl').value);if(!isFinite(lvl)){$('al_msg').textContent='Niveau invalide.';return}const pp=PAIRS.find(y=>y.s===pair);let p=realPx(pair,pxAge(pp));if(p==null&&tdSym(pp)){try{await tdPrices([pair])}catch(e){}p=realPx(pair)}if(p==null){$('al_msg').textContent='Prix réel inconnu pour '+pair+' : ouvrez la paire en direct, puis recommencez.';return}S.al.list.push({pair,lvl,dir:lvl>=p?1:-1,done:0});$('al_lvl').value='';$('al_msg').textContent='Alerte créée (prix actuel '+p+').';alSave();renderAlerts()};
  for(const k of ['sound','notif','sig','ann','vib'])$('al_'+k).onchange=async e=>{S.al.cfg[k]=e.target.checked?1:0;if(k==='notif'&&e.target.checked&&window.Notification){try{const r=await Notification.requestPermission();if(r!=='granted'){S.al.cfg.notif=0;e.target.checked=false}}catch(x){}}if(k==='sound'&&e.target.checked)beep();alSave()};
  $('al_test').onclick=()=>fire('Test : les alertes fonctionnent sur cet appareil.');
  document.querySelector('.tabs button[data-p="pa"]').addEventListener('click',()=>{setTimeout(()=>{const v=S.pair.s;$('al_pair').value=v;renderAlerts()},30)});
- renderAlerts();setInterval(alTick,3000)})();
+ renderAlerts();setInterval(alTick,3000);setInterval(refreshOthers,30000);setTimeout(refreshOthers,4000)})();
 
 /* ===== Robustesse statistique du backtest : intervalle de confiance, Monte Carlo, test en deux moitiés ===== */
 function wilson(k,n){if(!n)return[0,0];const z=1.96,p=k/n,d=1+z*z/n,c=p+z*z/(2*n),m=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n));return[(c-m)/d,(c+m)/d]}
@@ -2111,7 +2132,7 @@ async function rbFetch(p,tf){const map=x=>({t:Math.floor(x[0]/1000),o:+x[1],h:+x
  if(S.oa.tok){const j=await oaFetch(`/v3/instruments/${p.oa||p.s.replace('/','_')}/candles?granularity=${OAG[tf]}&count=3000&price=M`);return(j.candles||[]).filter(c=>c.mid).map(c=>({t:Math.floor(Date.parse(c.time.slice(0,19)+'Z')/1000),o:+c.mid.o,h:+c.mid.h,l:+c.mid.l,c:+c.mid.c,v:c.volume||0}))}
  if(!S.key||p.oa)return null;if(tdCredits()>=780)throw new Error('limite');await rbWait();if(S.rbStop)return null;tdCount();
  const j=await (await ftimeout(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(p.s)}&interval=${TDI[tf]}&outputsize=3000&order=ASC&timezone=UTC&apikey=${S.key}`,10000)).json();
- if(!j.values)throw new Error(j.code===429?'limite':'refusé');const C=j.values.map(x=>({t:Math.floor(Date.parse(x.datetime.replace(' ','T')+'Z')/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0}));
+ if(!j.values)throw new Error(j.code===429?'limite':'refusé');const C=j.values.map(x=>({t:Math.floor(tdTime(x.datetime)/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0}));
  /* Si la source n'envoie pas la bougie en cours, on l'ouvre à la dernière clôture (le graphique revérifie ensuite avec le prix réel). */
  const L=C[C.length-1],now=Date.now()/1000;if(L&&now>=L.t+TFS[tf]&&now<L.t+2*TFS[tf]&&forexOpen(Math.floor(now)))C.push({t:L.t+TFS[tf],o:L.c,h:L.c,l:L.c,c:L.c,v:0});return C}
 async function rbScan(){const btn=$('rb_scan'),msg=$('rb_msg'),box=$('rb_scanres');if(S.rbBusy){S.rbStop=1;return}
