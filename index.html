@@ -2343,6 +2343,37 @@ function stats(T){const n=T.length;if(!n)return{n:0,win:0,E:0,sum:0,pf:0,dd:0,ms
  return{n,win:w/n,E,sum:s,pf:gl?gw/gl:Infinity,dd,ms,lo:E-half,hi:E+half}}
 return{M15,H1,H4,D1,P,CF,HTF,ema,atr,rsi,dmi,tracker,prep,upTo,look,newCur,trendH4,htfChecks,conf,filters,plan,size,decide,exitOn,breakEven,test,stats}})();
 
+/* ===== Moteur « tendance H4 » : la règle mesurée sur le passé, la même pour tous les actifs =====
+   Calcul pur (aucun accès à la page). Bougies TERMINÉES seulement ; t = heure d'ouverture, en secondes GMT.
+   Signal : clôture H4 au-delà des 20 bougies précédentes, dans le sens du jour (D1 : clôture et pente de l'EMA 50).
+   Stop à 2 ATR, puis stop suiveur à 3 ATR du meilleur prix. Pas d'objectif fixe. */
+const TRN=(()=>{
+const H4=14400,D1=86400;
+const P={n:20,stop:2,trail:3,atr:14,ema:50,slope:5,warm:60,chase:.5};
+const prep=(h4,d1)=>({C:h4,D:d1,a:RBX.atr(h4,P.atr),e:RBX.ema(d1.map(c=>c.c),P.ema)});
+/* dernière bougie D1 terminée à l'instant T (k = indice déjà connu) */
+function dayAt(X,T,k=-1){while(k+1<X.D.length&&X.D[k+1].t+D1<=T)k++;return k}
+/* tendance du jour : +1 haussière, -1 baissière, 0 aucune */
+function day(X,k){if(k<P.warm-P.slope||X.e[k]==null||X.e[k-P.slope]==null)return 0;const c=X.D[k].c,e=X.e[k],u=e-X.e[k-P.slope];return c>e&&u>0?1:c<e&&u<0?-1:0}
+/* plus haut et plus bas des 20 bougies avant i */
+function levels(C,i){let hh=-Infinity,ll=Infinity;for(let j=Math.max(0,i-P.n);j<i;j++){hh=Math.max(hh,C[j].h);ll=Math.min(ll,C[j].l)}return{hh,ll}}
+/* signal à la clôture de la bougie H4 numéro i */
+function signal(X,i,k){if(i<P.warm)return null;const{hh,ll}=levels(X.C,i),c=X.C[i].c,a=X.a[i],d=c>hh?1:c<ll?-1:0;if(!d||!(a>0)||day(X,k)!==d)return null;return{d,a,c,risk:P.stop*a,i,t:X.C[i].t,lvl:d>0?hh:ll}}
+/* stop suiveur après une bougie terminée : il ne recule jamais */
+function follow(p,b,a){p.best=p.d>0?Math.max(p.best,b.h):Math.min(p.best,b.l);const s=p.best-p.d*P.trail*a;if(p.d>0?s>p.sl:s<p.sl)p.sl=s}
+/* Rejoue la règle : entrée à l'ouverture suivante, un trade à la fois, trou au-delà du stop = sortie à l'ouverture.
+   o.cost(prix) = spread et frais aller-retour ; o.swap(prix,sens) = frais par nuit. */
+function replay(X,o){const C=X.C,T=[];let pos=null,pend=null,k=-1;
+ for(let i=1;i<C.length;i++){const b=C[i];
+  if(pend&&!pos){const d=pend.d,e=b.o;pos={d,e,sl:e-d*pend.risk,risk:pend.risk,a:i,t:b.t,best:d>0?b.h:b.l,sig:pend};pend=null}
+  if(pos){const d=pos.d;let x=null;
+   if(d>0){if(i>pos.a&&b.o<=pos.sl)x=b.o;else if(b.l<=pos.sl)x=pos.sl}else{if(i>pos.a&&b.o>=pos.sl)x=b.o;else if(b.h>=pos.sl)x=pos.sl}
+   if(x!=null){const nights=Math.floor(b.t/D1)-Math.floor(pos.t/D1),fee=o.cost(pos.e)+nights*o.swap(pos.e,d);T.push({d,t:pos.t,tx:b.t,e:pos.e,x,risk:pos.risk,fee:fee/pos.risk,r:(d*(x-pos.e)-fee)/pos.risk});pos=null}
+   else follow(pos,b,X.a[i])}
+  if(!pos&&!pend){k=dayAt(X,b.t+H4,k);pend=signal(X,i,k)}}
+ return{T,pos,pend}}
+return{H4,D1,P,prep,dayAt,day,levels,signal,follow,replay}})();
+
 /* ===== Robot multi-unités de temps (D1 / H4 / H1 / M15) : branchement au site ===== */
 const MX={bars:{},res:{},msg:'',busy:0,bt:null,cfg:{score:9,risk:1,ich:1,max:1,watch:['BTC/USDT','ETH/USDT','EUR/USD'],auto:1},open:[],hist:[]};
 try{Object.assign(MX.cfg,JSON.parse(localStorage.getItem('mxc')||'{}'));MX.open=JSON.parse(localStorage.getItem('mxo')||'[]');MX.hist=JSON.parse(localStorage.getItem('mxh')||'[]')}catch(e){}
