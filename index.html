@@ -1608,7 +1608,8 @@ setInterval(()=>{if(document.body.classList.contains('fs'))syncFs()},1500);
 applyPanel();
 
 /* ===== Calendrier économique automatique (source gratuite type ForexFactory) ===== */
-const CAL_URLS=['https://nfs.faireconomy.media/ff_calendar_thisweek.json'];
+/* Le fournisseur bloque la lecture directe par un navigateur : la tâche GitHub « calendrier » en fait une copie toutes les 4 h (branche « donnees »). */
+const CAL_URLS=['https://raw.githubusercontent.com/edezy/edezfx/donnees/calendar.json','https://nfs.faireconomy.media/ff_calendar_thisweek.json'];
 function calNum(s){if(s==null||s==='')return null;const m=String(s).replace(',','.').match(/-?\d+(\.\d+)?/);if(!m)return null;let v=+m[0];const u=String(s).toUpperCase();if(/K\s*$/.test(u))v*=1e3;else if(/M\s*$/.test(u))v*=1e6;else if(/B\s*$/.test(u))v*=1e9;return v}
 function calParse(arr){const out=[];if(!Array.isArray(arr))return out;
  arr.forEach(o=>{if(!o||!o.date||!o.title||!CURS.includes(o.country))return;const ts=Date.parse(o.date);if(!isFinite(ts))return;
@@ -1617,13 +1618,14 @@ function calParse(arr){const out=[];if(!Array.isArray(arr))return out;
   out.push({ts,c:o.country,t:String(o.title).slice(0,80),i:imp,f:calNum(o.forecast),p:calNum(o.previous),g:neg?-1:1,a:o.actual!=null&&o.actual!==''?calNum(o.actual):null,auto:1})});return out}
 function calStatus(t,err){const e=$('cal_st');if(e){e.textContent=t;e.style.color=err?'var(--down)':'var(--mute)'}}
 async function calLoad(manual){let last=null;
- for(const u of CAL_URLS){try{const r=await ftimeout(u,12000);if(!r.ok)throw new Error('HTTP '+r.status);const arr=calParse(await r.json());if(!arr.length)throw new Error('calendrier vide');
+ for(const u of CAL_URLS){try{const r=await ftimeout(u,12000);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json(),copie=!Array.isArray(j),arr=calParse(copie?j.events:j);if(!arr.length)throw new Error('calendrier vide');
+   const at=copie&&Date.parse(j.updated)||Date.now(),vieux=Date.now()-at>30*36e5;
    const keep=EV.filter(e=>!e.auto),old=new Map(EV.filter(e=>e.auto).map(e=>[e.ts+'|'+e.c+'|'+e.t,e]));
    arr.forEach(e=>{const o=old.get(e.ts+'|'+e.c+'|'+e.t);if(o&&o.a!=null&&e.a==null)e.a=o.a});
-   EV.length=0;EV.push(...keep,...arr);saveEv();renderEv();try{localStorage.setItem('calt',String(Date.now()))}catch(x){}
-   calStatus('Calendrier chargé : '+arr.length+' annonces (impact moyen et fort), '+new Date().toISOString().slice(11,16)+' GMT.');return true}
+   EV.length=0;EV.push(...keep,...arr);saveEv();renderEv();try{localStorage.setItem('calt',String(at))}catch(x){}
+   calStatus('Calendrier chargé : '+arr.length+' annonces (impact moyen et fort), mis à jour le '+new Date(at).toISOString().slice(8,10)+'/'+new Date(at).toISOString().slice(5,7)+' à '+new Date(at).toISOString().slice(11,16)+' GMT.'+(vieux?' Trop ancien : ouvrez l\'onglet « Actions » du dépôt GitHub et relancez « calendrier ».':''),vieux);return !vieux}
   catch(e){last=e}}
- calStatus('Calendrier automatique indisponible ('+(last&&last.message||'erreur')+'). Le navigateur ou le réseau bloque cette source : ajoutez les annonces à la main.',1);return false}
+ calStatus('Calendrier automatique indisponible ('+(last&&last.message||'erreur')+'). Vérifiez les annonces sur ForexFactory, ou ajoutez-les à la main.',1);return false}
 (function(){const f=$('evf');const b=document.createElement('div');b.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px';
  b.innerHTML='<button class="btn" id="cal_btn" type="button">Charger le calendrier de la semaine</button><span class="note" id="cal_st" style="flex:1 1 200px"></span>';f.parentNode.insertBefore(b,f);
  $('cal_btn').onclick=()=>calLoad(1);

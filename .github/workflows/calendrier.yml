@@ -1,0 +1,47 @@
+# Calendrier économique pour le site eDeZfx.
+# Le fournisseur interdit la lecture directe par un navigateur (pas d'en-tête CORS) :
+# cette tâche le télécharge toutes les 4 heures et le publie dans la branche « donnees ».
+# Aucune clé, aucun compte : elle n'utilise que le jeton interne de GitHub pour écrire dans ce dépôt.
+name: calendrier
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main, robot-adapte]
+    paths: ['.github/workflows/calendrier.yml']
+permissions:
+  contents: write
+concurrency:
+  group: calendrier
+  cancel-in-progress: true
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Télécharger le calendrier et le publier
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          curl -sSfL --retry 4 --retry-delay 120 --max-time 60 -A "eDeZfx-calendrier" \
+            https://nfs.faireconomy.media/ff_calendar_thisweek.json -o brut.json
+          python3 - <<'PY'
+          import json, datetime
+          a = json.load(open('brut.json', encoding='utf-8-sig'))
+          assert isinstance(a, list) and len(a) > 0, 'liste vide'
+          assert all(isinstance(x, dict) and x.get('date') and x.get('title') for x in a), 'format inattendu'
+          now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          with open('calendar.json', 'w', encoding='utf-8') as f:
+              json.dump({'updated': now, 'source': 'nfs.faireconomy.media', 'events': a}, f, ensure_ascii=False, separators=(',', ':'))
+          print(len(a), 'annonces')
+          PY
+          mkdir pub && cp calendar.json pub/ && cd pub
+          git init -q -b donnees
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add calendar.json
+          git commit -qm "calendrier : mise à jour automatique"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${REPO}.git" donnees
