@@ -2477,7 +2477,7 @@ function mxBlocks(p,d,data){const out=[],now=Date.now(),t=now/1000|0,L=data.m15[
  if(op.some(x=>x.s===p.s))out.push('Un trade est déjà ouvert sur cette paire');
  return out}
 /* Réduit ou refuse le lot si un trade ouvert est le même pari. */
-function mxExposure(p,d){let k=1;const why=[];for(const t of MX.open){const c=mxCorr(p.s,t.s);if(c==null){k=Math.min(k,.5);why.push('corrélation inconnue avec '+t.s+' : lot divisé par 2');continue}
+function mxExposure(p,d){let k=1;const why=[];for(const t of axPos()){let c=mxCorr(p.s,t.s);if(c==null)c=axCorr(p.s,t.s);if(c==null){k=Math.min(k,.5);why.push('corrélation inconnue avec '+t.s+' : lot divisé par 2');continue}
   const same=c*d*t.d;if(same>=.85){k=0;why.push('même pari que '+t.s+' (corrélation '+c.toFixed(2)+')')}else if(same>=.6){k=Math.min(k,.5);why.push('proche de '+t.s+' ('+c.toFixed(2)+') : lot divisé par 2')}}return{k,why}}
 /* --- Décision sur la dernière bougie M15 terminée --- */
 async function mxEval(p){const data=await mxDeep(p),C=data.m15;if(C.length<200||data.h1.length<250||data.h4.length<130)return{p,err:'pas assez d\'historique'};
