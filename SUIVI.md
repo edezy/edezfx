@@ -2,6 +2,21 @@
 
 Sauvegarde avant ces changements : branche `sauvegarde-2026-12-25`.
 
+## En cours (27/12/2026), demande de fusion n°1, branche `robot-adapte`
+Sauvegarde de la version en ligne : branche `sauvegarde-2026-12-26`. Rien n'est fusionné.
+
+Fait :
+- Moteur « tendance H4 » dans index.html (mêmes trades que les essais : 0 différence sur 14 séries).
+- Calendrier réparé : une tâche GitHub le recopie toutes les 4 h dans la branche `donnees` (premier essai réussi).
+- Robot adapté à l'actif écrit : `brouillon-robot-adapte.js` (pas encore branché, pas encore testé).
+
+À faire, par étapes :
+1. Plans sans objectif (stop suiveur) sur le graphique et l'onglet Position.
+2. Brancher le robot dans l'onglet Robot.
+3. Arrêt d'urgence et protections communs avec le robot D1/H4/H1/M15, onglet Décision.
+4. Tests dans un navigateur (données fabriquées), puis comparaison avec les essais sur de vrais prix.
+5. Relecture indépendante, mise à jour de ce fichier, demande de fusion prête.
+
 ## Fait (25/12/2026)
 - Prix : plus aucun prix au hasard hors mode Simulation. Liste, alertes et lot utilisent des prix réels datés.
 - Bougies journalières Twelve Data : lecture des dates sans heure.
