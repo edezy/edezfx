@@ -2025,7 +2025,7 @@ marketInfo=(base=>p=>{const r=base(p),h=holidayInfo(Math.floor(Date.now()/1000))
 S.rb={rule:'mtf',rr:'2',al:1,cost:{},fired:{}};
 try{Object.assign(S.rb,JSON.parse(localStorage.getItem('rob')||'{}'))}catch(e){}
 if(!S.rb.cost||typeof S.rb.cost!=='object')S.rb.cost={};if(!S.rb.fired||typeof S.rb.fired!=='object')S.rb.fired={};
-if(!S.rb.v2){S.rb.v2=1;S.rb.rule='mtf'}if(!['auto','mtf','repli','cassure'].includes(S.rb.rule))S.rb.rule='mtf';if(!['1.5','2','3'].includes(String(S.rb.rr)))S.rb.rr='2';
+if(!S.rb.v2){S.rb.v2=1;S.rb.rule='mtf'}if(!S.rb.v3){S.rb.v3=1;S.rb.rule='auto'}if(!['auto','mtf','repli','cassure'].includes(S.rb.rule))S.rb.rule='auto';if(!['1.5','2','3'].includes(String(S.rb.rr)))S.rb.rr='2';
 const rbSave=()=>save('rob',S.rb);
 const RB_RULES={repli:'Repli dans la tendance',cassure:'Cassure de 20 bougies'},RB_START=210,RB_MIN=260,RB_HOLD=60;
 function rbAtr(C,n=14){const o=Array(C.length).fill(null);let a=0,r=null;for(let i=0;i<C.length;i++){const p=i?C[i-1].c:C[i].o,tr=Math.max(C[i].h-C[i].l,Math.abs(C[i].h-p),Math.abs(C[i].l-p));if(i<n){a+=tr;if(i===n-1)r=a/n}else r=(r*(n-1)+tr)/n;o[i]=r}return o}

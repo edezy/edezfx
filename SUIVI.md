@@ -11,9 +11,9 @@ Fait :
 - Étape 1 : un plan sans objectif (stop suiveur) s'affiche correctement. Avant : « RR 1:100 » et gain faux. Testé dans un navigateur ; les plans avec objectif sont inchangés.
 - Étape 2 : robot adapté branché dans l'onglet Robot (liste « Règle », pas encore choisi par défaut). Le brouillon est supprimé (son code est dans index.html). Testé dans un navigateur avec des prix FABRIQUÉS : signal, refus, saisie du trade, suivi, journal, arrêt d'urgence, anciennes règles, données gardées après rechargement, aucune erreur.
 - L'onglet Position affiche la taille du robot quand le plan vient de lui (il a son propre capital).
+- Le nouveau robot est choisi par défaut (une seule fois) ; votre choix dans « Règle » est ensuite gardé. Les trades D1/H4/H1/M15 déjà ouverts restent suivis. Testé (nouvel et ancien utilisateur, rechargement).
 
 À faire, par étapes :
-2 bis. Choisir le nouveau robot par défaut.
 3. Arrêt d'urgence et protections communs avec le robot D1/H4/H1/M15, onglet Décision.
 4. Tests dans un navigateur (données fabriquées), puis comparaison avec les essais sur de vrais prix.
 5. Relecture indépendante, mise à jour de ce fichier, demande de fusion prête.
