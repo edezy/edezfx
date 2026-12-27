@@ -779,23 +779,23 @@ function planOut(pl){const C=S.candles,N=C.length,s=sec(),r={state:'wait',ie:-1,
  for(let j=r.ie+1;j<N;j++){if(pl.t2!=null&&C[j].t>pl.t2){r.fe=j-1;break}const c=C[j],sl=long?c.l<=pl.sl:c.h>=pl.sl,tp=long?c.h>=pl.tp:c.l<=pl.tp;
   if(sl){r.state='loss';r.fe=j;break}if(tp){r.state='win';r.fe=j;break}r.fe=j}
  return r}
-function planCalc(pl){const long=pl.side==='long',ds=Math.abs(pl.entry-pl.sl),dt=Math.abs(pl.tp-pl.entry),rr=ds?dt/ds:0,pip=pipSize(S.pair),sym=S.pair.s;
+function planCalc(pl){const long=pl.side==='long',nt=pl.tp==null,ds=Math.abs(pl.entry-pl.sl),dt=nt?0:Math.abs(pl.tp-pl.entry),rr=ds?dt/ds:0,pip=pipSize(S.pair),sym=S.pair.s;
  const bal=+$('pl_bal').value||0,rp=+$('pl_risk').value||0,risk=bal*rp/100;let size='',lots=null;
  if(S.pair.bin){const u=ds?risk/ds:0;size=u.toFixed(sym.startsWith('BTC')?4:3)+' '+sym.split('/')[0]}
  else{const q=S.pair.ct&&S.pair.cur!=='EUR'?1:qUSD(S.pair.cur==='EUR'?'X/EUR':sym,pl.entry);const loss=q==null?0:S.pair.ct?ds*S.pair.ct:sym.startsWith('XAU')?ds*100:sym.startsWith('XAG')?ds*5000:ds*1e5*q;lots=loss?Math.floor(risk/loss*100)/100:0;size=q==null?'taux de change réel inconnu':lots.toFixed(2)+' lot'}
- return{long,ds,dt,rr,pip,risk,size,ok:long?(pl.sl<pl.entry&&pl.tp>pl.entry):(pl.sl>pl.entry&&pl.tp<pl.entry)}}
+ return{long,nt,ds,dt,rr,pip,risk,size,ok:long?(pl.sl<pl.entry&&(nt||pl.tp>pl.entry)):(pl.sl>pl.entry&&(nt||pl.tp<pl.entry))}}
 function renderPlan(){const pl=S.plan[S.pair.s],box=$('pl_box');$('pl_none').hidden=!!pl;box.hidden=!pl;if(!pl)return;
  const d=pd(),c=planCalc(pl),ae=document.activeElement;
- $('pl_side').innerHTML=`<span class="${c.long?'up':'dn'}">${c.long?'ACHAT':'VENTE'} ${S.pair.s}</span><small>RR 1:${c.rr.toFixed(2)}</small>`;
+ $('pl_side').innerHTML=`<span class="${c.long?'up':'dn'}">${c.long?'ACHAT':'VENTE'} ${S.pair.s}</span><small>${c.nt?'stop suiveur':'RR 1:'+c.rr.toFixed(2)}</small>`;
  [['pl_e','entry'],['pl_s','sl'],['pl_t','tp']].forEach(([id,k])=>{const el=$(id);if(ae!==el)el.value=fmt(pl[k],d)});
- $('pl_rows').innerHTML=row('Stop loss','Distance',ecart(c.ds,c.pip,1)+'','dn')+row('Take profit','Distance',ecart(c.dt,c.pip,1)+'','up')+row('Risque','Perte si le stop est touché','−'+c.risk.toFixed(2)+' $','dn')+row('Gain visé','Si le take profit est touché','+'+(c.risk*c.rr).toFixed(2)+' $','up')+row('Taille de position','Pour respecter le risque',c.size);
- {const o=planOut(pl),el=$('pl_res');if(el){el.textContent=o.state==='wait'?'Statut : en attente (le prix n\'a pas encore touché l\'entrée)':o.state==='run'?'Statut : en cours (entrée touchée)':o.state==='win'?'Statut : GAGNÉ — TP atteint (+'+ecart(c.dt,c.pip,1)+')':'Statut : PERDU — SL touché (−'+ecart(c.ds,c.pip,1)+')'}}
+ $('pl_rows').innerHTML=row('Stop loss','Distance',ecart(c.ds,c.pip,1)+'','dn')+(c.nt?row('Take profit','Aucun objectif : le stop suit le prix','suiveur'):row('Take profit','Distance',ecart(c.dt,c.pip,1)+'','up'))+row('Risque','Perte si le stop est touché','−'+c.risk.toFixed(2)+' $','dn')+(c.nt?'':row('Gain visé','Si le take profit est touché','+'+(c.risk*c.rr).toFixed(2)+' $','up'))+row('Taille de position','Pour respecter le risque',c.size);
+ {const o=planOut(pl),el=$('pl_res');if(el){el.textContent=c.nt?'Statut : plan à stop suiveur, sans objectif (le robot le suit dans l\'onglet Robot)':o.state==='wait'?'Statut : en attente (le prix n\'a pas encore touché l\'entrée)':o.state==='run'?'Statut : en cours (entrée touchée)':o.state==='win'?'Statut : GAGNÉ — TP atteint (+'+ecart(c.dt,c.pip,1)+')':'Statut : PERDU — SL touché (−'+ecart(c.ds,c.pip,1)+')'}}
  $('pl_msg').textContent=c.ok?'':'Le stop loss ou le take profit est du mauvais côté de l\'entrée.'}
 [['pl_e','entry'],['pl_s','sl'],['pl_t','tp']].forEach(([id,k])=>$(id).oninput=()=>{const pl=S.plan[S.pair.s],v=parseFloat($(id).value);if(pl&&!isNaN(v)){pl[k]=v;save('plan',S.plan);renderPlan();requestDraw()}});
 ['pl_bal','pl_risk'].forEach(id=>$(id).oninput=()=>{save('risk',{b:+$('pl_bal').value,r:+$('pl_risk').value});renderPlan()});
 $('pl_del').onclick=()=>{const o=S.plan[S.pair.s];if(o)delPlan(o)};
 $('pl_copy').onclick=async()=>{const pl=S.plan[S.pair.s];if(!pl)return;const c=planCalc(pl),d=pd(),sym=S.pair.s.replace('/','');
- const txt=`${c.long?'ACHAT':'VENTE'} ${sym} | Entrée ${fmt(pl.entry,d)} | SL ${fmt(pl.sl,d)} | TP ${fmt(pl.tp,d)} | RR 1:${c.rr.toFixed(2)} | Taille ${c.size} | Risque ${c.risk.toFixed(2)} $`;
+ const txt=`${c.long?'ACHAT':'VENTE'} ${sym} | Entrée ${fmt(pl.entry,d)} | SL ${fmt(pl.sl,d)} | TP ${c.nt?'aucun (stop suiveur)':fmt(pl.tp,d)+' | RR 1:'+c.rr.toFixed(2)} | Taille ${c.size} | Risque ${c.risk.toFixed(2)} $`;
  try{await navigator.clipboard.writeText(txt);$('pl_msg').textContent='Copié : '+txt}catch(e){$('pl_msg').textContent=txt}};
 /* ---------- Analyse automatique ---------- */
 function row(label,sub,val,cls){return`<div class="row"><span><b>${label}</b>${sub}</span><em class="${cls||''}">${val}</em></div>`}
@@ -1794,6 +1794,7 @@ function dkItems(dir,plO){const C=S.candles,N=C.length,px=C[N-1].c,d=pd(),it=[],
  const pl=plO||S.plan[S.pair.s];
  if(pl&&pl.tp!=null){const c=planCalc(pl);add(c.ok&&c.rr>=1.5,'Ratio gain/risque d\'au moins 1,5',c.ok?'RR 1:'+c.rr.toFixed(2):'stop ou objectif du mauvais côté');
   if(at)add(c.ds>=at*.9,'Stop au moins égal à l\'ATR',ecart(c.ds,pip,1)+' pour un ATR de '+ecart(at,pip,1)+''+(c.ds<at*.9?' : stop trop proche, il sera touché par le simple bruit du marché':''),true)}
+ else if(pl)add(at?Math.abs(pl.entry-pl.sl)>=at*.9:null,'Plan de position sans objectif (stop suiveur)',at?'stop à '+ecart(Math.abs(pl.entry-pl.sl),pip,1)+' pour un ATR de '+ecart(at,pip,1):'ATR indisponible');
  else add(null,'Plan de position','dessinez un plan (▲ Achat / ▼ Vente) pour vérifier le RR et le stop');
  {const ent=pl&&pl.entry!=null?pl.entry:px;if(at){const sw=swings(D.slice(-300)),opp=dir==='long'?sw.H.map(x=>x.p).filter(v=>v>ent&&v-ent<at*1.0):sw.L.map(x=>x.p).filter(v=>v<ent&&ent-v<at*1.0);
   add(!opp.length,dir==='long'?'Pas d\'achat collé sous une résistance':'Pas de vente collée sur un support',opp.length?'un obstacle à '+fmt(opp[0],d)+' est à moins d\'1 ATR : le prix risque d\'être repoussé':'aucun sommet/creux proche devant vous',true);

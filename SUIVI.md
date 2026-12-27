@@ -9,9 +9,9 @@ Fait :
 - Moteur « tendance H4 » dans index.html (mêmes trades que les essais : 0 différence sur 14 séries).
 - Calendrier réparé : une tâche GitHub le recopie toutes les 4 h dans la branche `donnees` (premier essai réussi).
 - Robot adapté à l'actif écrit : `brouillon-robot-adapte.js` (pas encore branché, pas encore testé).
+- Étape 1 : un plan sans objectif (stop suiveur) s'affiche correctement. Avant : « RR 1:100 » et gain faux. Testé dans un navigateur ; les plans avec objectif sont inchangés.
 
 À faire, par étapes :
-1. Plans sans objectif (stop suiveur) sur le graphique et l'onglet Position.
 2. Brancher le robot dans l'onglet Robot.
 3. Arrêt d'urgence et protections communs avec le robot D1/H4/H1/M15, onglet Décision.
 4. Tests dans un navigateur (données fabriquées), puis comparaison avec les essais sur de vrais prix.
