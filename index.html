@@ -1789,7 +1789,7 @@ function dkItems(dir,plO){const C=S.candles,N=C.length,px=C[N-1].c,d=pd(),it=[],
  const add=(ok,t,sub,c)=>it.push({ok,t,sub,c});
   {const m=typeof MX!=='undefined'&&MX.res[S.pair.s];if(m&&!m.err&&Date.now()-m.at<16*6e4){const ok=m.signal&&m.d===want;add(ok,'Moteur robot D1/H4/H1/M15',ok?'même signal':m.signal?'signal dans l\'autre sens':'NE RIEN FAIRE : '+m.why[0],true)}else if(S.rb.rule==='mtf')add(null,'Moteur robot D1/H4/H1/M15','pas encore analysé : onglet Robot')}
  {const a=typeof AX!=='undefined'&&AX&&AX.res[S.pair.s],T='Robot adapté à l\'actif (testé)';
-  if(a&&!a.err&&Date.now()/1000<a.t+28800){if(a.P.st==='paper')add(null,T,'actif non prouvé gagnant : il ne donne pas d\'avis');
+  if(a&&!a.err&&Date.now()-a.at<4*36e5){if(a.P.st==='paper')add(null,T,'actif non prouvé gagnant : il ne donne pas d\'avis');
    else{const v=axLive(a),go=axGo(a,v);add(go&&a.sig.d===want,T,go?(a.sig.d===want?'même signal':'signal dans l\'autre sens'):'NE RIEN FAIRE : '+(v.why[0]||(a.pos?'signal plus tôt, ne pas courir après':'pas de signal')),S.rb.rule==='auto')}}
   else if(S.rb.rule==='auto')add(null,T,'pas encore analysé : onglet Robot')}
  const mt=mtfList();const hs=mt.filter(x=>x.higher&&x.tr&&x.tr.dir!==0);const agree=hs.filter(x=>x.tr.dir===want).length;
@@ -2800,7 +2800,7 @@ async function axDeep(p){const now=Date.now()/1000;let h4=[],d1=[],end=0;
 async function axTest(){const el=$('ax_bt'),p=S.pair;if(!mxCanLoad(p)){el.innerHTML='<p class="note">Clé nécessaire pour cet actif.</p>';return}if(AX.testing)return;AX.testing=1;el.innerHTML='<p class="note">Chargement d\'un long historique et calcul…</p>';
  try{const data=await axDeep(p);if(data.h4.length<300)throw new Error('Pas assez d\'historique');const T=TRN.replay(TRN.prep(data.h4,data.d1),axCost(p)).T;
   const line=(l,a)=>mxStatRow(l,RBX.stats(a)),an=t=>new Date(t.t*1000).getUTCFullYear(),years=[...new Set(T.map(an))];
-  if(S.pair!==p)return;el.innerHTML='<p class="note">'+p.s+' · '+rbDay(data.h4[0].t)+' → '+rbDay(data.h4[data.h4.length-1].t)+' · spread et frais comptés. Annonces, limites et « prix déjà parti » non rejoués.</p><div class="rows">'+line('Tous les trades',T)+line('↳ achats',T.filter(t=>t.d>0))+line('↳ ventes',T.filter(t=>t.d<0))+years.map(y=>line('↳ '+y,T.filter(t=>an(t)===y))).join('')+'</div><p class="note">Environ 1 trade sur 3 gagne avec cette règle : les gains sont plus grands que les pertes. Moins de 30 trades : aucune conclusion.</p>'}
+  if(S.pair!==p)return;el.innerHTML='<p class="note">'+p.s+' · '+rbDay(data.h4[0].t)+' → '+rbDay(data.h4[data.h4.length-1].t)+' · spread et frais comptés. Annonces, limites et « prix déjà parti » non rejoués.</p><div class="rows">'+line('Tous les trades',T)+line('↳ achats',T.filter(t=>t.d>0))+line('↳ ventes',T.filter(t=>t.d<0))+years.map(y=>line('↳ '+y,T.filter(t=>an(t)===y))).join('')+'</div><p class="note">Dans les essais, 30 à 46 % des trades gagnent selon l\'actif (38 % en moyenne) : ce sont les gains, plus grands que les pertes, qui font le résultat. Moins de 30 trades : aucune conclusion.</p>'}
  catch(e){el.innerHTML='<p class="note">'+esc(e.message||'Données indisponibles')+'</p>'}finally{AX.testing=0}}
 function axEvidence(){const r=(l,s,v,c)=>row(l,s,v,c);
  return'<p class="note">R = le risque d\'un trade. +0.20 R de moyenne = 20 % du risque gagné par trade. Frais comptés. Essais faits hors du site, avec le même calcul.</p><div class="rows">'

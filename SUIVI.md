@@ -13,9 +13,10 @@ Fait :
 - L'onglet Position affiche la taille du robot quand le plan vient de lui (il a son propre capital).
 - Le nouveau robot est choisi par défaut (une seule fois) ; votre choix dans « Règle » est ensuite gardé. Les trades D1/H4/H1/M15 déjà ouverts restent suivis. Testé (nouvel et ancien utilisateur, rechargement).
 - Étape 3 : l'arrêt d'urgence coupe tous les robots ; la limite de baisse du capital et les trades ouverts comptent aussi pour le robot D1/H4/H1/M15 (les règles « repli » et « cassure » n'ont que l'arrêt d'urgence) ; l'onglet Décision donne l'avis du nouveau robot. Testé.
+- Étape 4 : le code du site, rejoué sur les vraies bougies des essais, redonne exactement les chiffres affichés (0 écart ; 30 à 46 % de trades gagnants selon l'actif). Tous les onglets s'ouvrent sans erreur ; stop suiveur, stop touché, or, devises, sauvegarde testés avec des prix fabriqués.
+- À savoir : avec un petit capital, l'or n'est pas jouable (le plus petit lot risque plus que 0,5 %). Après un week-end, le robot ne prend pas le signal de vendredi soir (les essais le prenaient à la réouverture).
 
 À faire, par étapes :
-4. Tests dans un navigateur (données fabriquées), puis comparaison avec les essais sur de vrais prix.
 5. Relecture indépendante, mise à jour de ce fichier, demande de fusion prête.
 
 ## Fait (25/12/2026)
