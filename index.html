@@ -1787,7 +1787,11 @@ function nyOff(){try{const d=new Date(),ny=new Date(d.toLocaleString('en-US',{ti
 function dayPivot(C){const day=86400,off=S.pair&&S.pair.bin?0:nyOff()-17*3600,T=C[C.length-1].t,key=t=>Math.floor((t+off)/day),k0=key(T),prev=C.filter(c=>key(c.t)===k0-1);if(prev.length<4)return null;const H=Math.max(...prev.map(c=>c.h)),L=Math.min(...prev.map(c=>c.l)),Cl=prev[prev.length-1].c,P=(H+L+Cl)/3;return{P,R1:2*P-L,S1:2*P-H,H,L}}
 function dkItems(dir,plO){const C=S.candles,N=C.length,px=C[N-1].c,d=pd(),it=[],pip=pipSize(S.pair),D=closedC(),at=sec()<3600?atrOf(aggC(D,3600))||atrOf(D):atrOf(D),want=dir==='long'?1:-1;
  const add=(ok,t,sub,c)=>it.push({ok,t,sub,c});
-  {const m=typeof MX!=='undefined'&&MX.res[S.pair.s];if(m&&!m.err&&Date.now()-m.at<16*6e4){const ok=m.signal&&m.d===want;add(ok,'Moteur robot D1/H4/H1/M15',ok?'même signal':m.signal?'signal dans l\'autre sens':'NE RIEN FAIRE : '+m.why[0],true)}else add(null,'Moteur robot D1/H4/H1/M15','pas encore analysé : onglet Robot')}
+  {const m=typeof MX!=='undefined'&&MX.res[S.pair.s];if(m&&!m.err&&Date.now()-m.at<16*6e4){const ok=m.signal&&m.d===want;add(ok,'Moteur robot D1/H4/H1/M15',ok?'même signal':m.signal?'signal dans l\'autre sens':'NE RIEN FAIRE : '+m.why[0],true)}else if(S.rb.rule==='mtf')add(null,'Moteur robot D1/H4/H1/M15','pas encore analysé : onglet Robot')}
+ {const a=typeof AX!=='undefined'&&AX&&AX.res[S.pair.s],T='Robot adapté à l\'actif (testé)';
+  if(a&&!a.err&&Date.now()/1000<a.t+28800){if(a.P.st==='paper')add(null,T,'actif non prouvé gagnant : il ne donne pas d\'avis');
+   else{const v=axLive(a),go=axGo(a,v);add(go&&a.sig.d===want,T,go?(a.sig.d===want?'même signal':'signal dans l\'autre sens'):'NE RIEN FAIRE : '+(v.why[0]||(a.pos?'signal plus tôt, ne pas courir après':'pas de signal')),S.rb.rule==='auto')}}
+  else if(S.rb.rule==='auto')add(null,T,'pas encore analysé : onglet Robot')}
  const mt=mtfList();const hs=mt.filter(x=>x.higher&&x.tr&&x.tr.dir!==0);const agree=hs.filter(x=>x.tr.dir===want).length;
  if(hs.length)add(agree>=Math.ceil(hs.length/2)+(hs.length>2?0:0)&&agree>0,'Unités de temps supérieures dans le même sens',agree+' sur '+hs.length+' vont dans votre sens');else add(null,'Unités de temps supérieures','pas assez d\'historique pour juger');
  const st=structOf(D);if(st)add(st.dir===want||st.bos===want,'Structure du marché',st.dir===want?'sommets/creux dans votre sens':st.bos===want?'cassure dans votre sens':'structure contre vous');else add(null,'Structure du marché','pas assez de données');
@@ -2075,7 +2079,7 @@ function rbVerdict(s,s1,s2,sim){const no=(t,cls)=>({usable:false,t,cls:cls||''})
 function rbEval(C,p,tfs,rule,rr,cv,o={}){const N=C.length,X=rbPrep(C),T=rbTest(X,p,tfs,rule,+rr,cv),cut=C[Math.floor(RB_START+(N-RB_START)*.7)].t,done=T.filter(t=>!t.open);
  const s=rbStats(done),s1=rbStats(done.filter(t=>C[t.a].t<cut)),s2=rbStats(done.filter(t=>C[t.a].t>=cut)),verdict=rbVerdict(s,s1,s2,o.sim);
  return{X,T,s,s1,s2,verdict,usable:verdict.usable,rr:+rr,cv,p,tfs}}
-function rbFresh(r,C,o={}){const N=C.length,last=r.T[r.T.length-1],out={signal:null,raw:null,stale:null};if(!last||!last.open)return out;
+function rbFresh(r,C,o={}){const N=C.length,last=r.T[r.T.length-1],out={signal:null,raw:null,stale:null};if(!last||!last.open||(typeof AX!=='undefined'&&AX&&AX.stop))return out;
  const px=C[N-1].c,cur=C[N-1],g={...last,dir:last.d,px},dead=last.d>0?cur.l<=last.sl||cur.h>=last.tp:cur.h>=last.sl||cur.l<=last.tp,ran=last.d*(px-last.e)>.5*last.dist,now=Date.now()/1000;
  const fresh=last.a===N-1&&!dead&&!ran&&!o.old&&(o.replay||(now-cur.t<r.tfs+90&&(r.p.bin||forexOpen(Math.floor(now)))));
  if(fresh){out.raw=g;if(r.usable)out.signal=g}else out.stale={...g,dead,ran};return out}
@@ -2466,8 +2470,11 @@ function mxBlocks(p,d,data){const out=[],now=Date.now(),t=now/1000|0,L=data.m15[
  const bias=ctxBias(p);if(bias&&bias.dir===-d)out.push('Contexte de fond contraire (grands fonds et force des devises)');
  const j=jRisk();if(j.hitLoss)out.push('Limite de perte du jour atteinte (journal)');if(j.hitN)out.push('Nombre maximum de trades du jour atteint (journal)');
  const day=dayKey(now);if(MX.hist.filter(x=>x.r<0&&dayKey(x.tx*1000)===day).length>=3)out.push('3 pertes aujourd\'hui : arrêt');
- if(MX.open.length>=+MX.cfg.max)out.push('Déjà '+MX.open.length+' trade ouvert ('+MX.open.map(x=>x.s).join(', ')+')');
- if(MX.open.some(x=>x.s===p.s))out.push('Un trade est déjà ouvert sur cette paire');
+ if(AX.stop)out.push('Arrêt d\'urgence activé');
+ {const dd=axDD();if(dd>=AX.cfg.dd)out.push('Capital en baisse de '+dd.toFixed(1)+' % depuis son plus haut (limite '+AX.cfg.dd+' %) : arrêt')}
+ const op=axPos();
+ if(op.length>=+MX.cfg.max)out.push('Déjà '+op.length+' trade ouvert ('+op.map(x=>x.s).join(', ')+')');
+ if(op.some(x=>x.s===p.s))out.push('Un trade est déjà ouvert sur cette paire');
  return out}
 /* Réduit ou refuse le lot si un trade ouvert est le même pari. */
 function mxExposure(p,d){let k=1;const why=[];for(const t of MX.open){const c=mxCorr(p.s,t.s);if(c==null){k=Math.min(k,.5);why.push('corrélation inconnue avec '+t.s+' : lot divisé par 2');continue}
@@ -2512,7 +2519,7 @@ async function mxTrack(){for(const t of[...MX.open]){const p=mxPair(t.s);if(!p||
 async function mxRun(list){if(MX.busy)return;MX.busy=1;try{await mxTrack();const out=[];
   for(const p of list){MX.msg='Analyse de '+p.s+'…';mxRender();try{const x=await mxEval(p);MX.res[p.s]=x;out.push(x)}catch(e){MX.res[p.s]={p,err:e.message||'données indisponibles',at:Date.now()};out.push(MX.res[p.s])}}
   /* le meilleur signal passe en premier ; les suivants sont revérifiés contre le trade ouvert */
-  out.filter(x=>x.signal).sort((a,b)=>b.r.cf.n-a.r.cf.n||b.r.pl.rr-a.r.pl.rr).forEach(x=>{if(MX.open.length<+MX.cfg.max&&mxExposure(x.p,x.d).k===1)mxOpenTrade(x)});
+  out.filter(x=>x.signal).sort((a,b)=>b.r.cf.n-a.r.cf.n||b.r.pl.rr-a.r.pl.rr).forEach(x=>{if(axPos().length<+MX.cfg.max&&mxExposure(x.p,x.d).k===1)mxOpenTrade(x)});
   MX.msg='Dernière analyse : '+new Date().toISOString().slice(11,16)+' GMT.'}finally{MX.busy=0;mxRender()}}
 const mxList=()=>[...new Set([S.pair.s,...MX.cfg.watch])].map(mxPair).filter(p=>p&&mxCanLoad(p));
 /* --- Affichage --- */
