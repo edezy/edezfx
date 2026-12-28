@@ -2,13 +2,23 @@
 
 Sauvegarde avant ces changements : branche `sauvegarde-2026-12-25`.
 
+## Corrections (28/12/2026), demande n°3 : à fusionner par vous
+Erreurs trouvées en faisant tourner le site sur de vraies bougies, puis corrigées :
+- Backtest : frais faux (1 « pip » = 1 $ sur les cryptos : XRP affichait −72 R par trade, BTC n'avait presque aucun frais). Par défaut : frais réels de l'actif, comme le robot ; « Frais moyens » affiché. Vos frais en pips restent au choix (mêmes chiffres qu'avant).
+- Replay : solde « NaN » sur une paire croisée sans taux ; stop de 15 $ sur les cryptos. Corrigé.
+- Taille de lot DE30 : euros non convertis (risque dépassé de 4 %). Corrigé ; 25 actifs sur 25 justes.
+- Plans d'avant la demande n°2 : statut calculé comme avant. Rafraîchissement des plans toutes les 15 min (quota Twelve Data).
+- Onglet Décision : avertissement sur les actifs sans preuve.
+Vérifié aussi : les signaux des 8 stratégies du Backtest ne changent jamais après coup ; tous les onglets s'ouvrent sans erreur.
+Pas testé : vraies clés, votre téléphone.
+
 ## Test forex (27/12/2026) : aucune entrée gagnante trouvée
 Demande : la meilleure entrée forex (Ichimoku, Market Profile, Volume Profile…). Aucun signal forex n'a été activé sur le site.
 - 14 règles + 1 témoin au hasard, 11 paires, règles et seuils écrits avant le calcul.
 - Frais : spread 1,5 pip (majeures) ou 2,5 (croisées) + 0,3 de glissement (+1,5 de 21 h à 23 h GMT), 0,5 pip par nuit. Profil de volume en ticks.
 - 2013-2017 puis 2018-mars 2022 : toutes les règles perdent après frais (avant frais : environ 0). La moins mauvaise, cassure du nuage H4 dans le sens D1 : −0,05 R puis −0,10 R par trade.
 - 165 couples règle + paire : 8 gagnants sur les deux périodes. Passés une seule fois sur 2025 : −0,14 R sur 195 trades. C'était de la chance.
-- Meilleur couple (GBP/USD, croisement Tenkan/Kijun H1 dans le sens D1) : +0,14 R, +0,08 R, puis +0,10 R en 2025 sur 41 trades. Trop peu pour conclure ; démo seulement.
+- Meilleur couple (GBP/USD, croisement Tenkan/Kijun H1 dans le sens D1) : +0,14 R (2013-17), +0,08 R (2018-22), puis sur des années jamais testées : 2022-2024 = 0,00 R (155 trades), 2026 = −0,65 R (32 trades, août manque). 2025 en entier = −0,12 R (le +0,10 venait d'avril-décembre seulement). **Abandonné : aucune entrée forex prouvée.** Source des années neuves : github.com/SoberCTrader/GBPUSD (proche des deux autres : 0,2 à 0,4 pip d'écart médian).
 - Contrôle du moteur : entrées au hasard ≈ 0 avant frais (−0,01 R) ; une règle qui triche gagne (+0,71 R).
 - Pas pris en compte : annonces, carnet d'ordres.
 - Données : github.com/ejtraderLabs/historical-data et github.com/iamsaisamhithreddy/Historical-Dataset-2025.
