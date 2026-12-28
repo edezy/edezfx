@@ -1547,12 +1547,14 @@ async function aiFund(){
  if(Array.isArray(j.raisons)){const s=j.raisons.reduce((a,x)=>a+(+x.poids||0),0);if(s>0)j.raisons.forEach(x=>x.poids=Math.round((+x.poids||0)*100/s))}
  S.ai.fund[p.s]=j;aiSaveAll();return j}
 const AI_SYS_C='Tu es un trader professionnel et analyste quantitatif. Tu aides à FILTRER des entrées : tu ne promets jamais un gain. Tu réponds UNIQUEMENT par un objet JSON valide, en français, sans texte autour. Utilise uniquement les données fournies (indicateurs, niveaux, statistiques de fiabilité passée, annonces). N\'invente aucun chiffre. Si les données sont insuffisantes, contradictoires, si une annonce majeure est imminente ou si la fiabilité passée est faible, la décision doit être "attendre". Les niveaux proposés doivent être cohérents : pour un achat sl < entree < tp1 < tp2, pour une vente l\'inverse.';
+/* Volatilité et frais envoyés à l'IA : en prix et en % pour les cryptos (pas de pips), en pips ailleurs. Frais : ceux du robot. */
+function aiCouts(r,pip){const c=axCost(S.pair).cost(r.c);return S.pair.bin?{atr14_prix:+r.atr.toPrecision(4),frais_aller_retour_pourcent:+(c/r.c*100).toFixed(3)}:{pip,atr14_pips:+(r.atr/pip).toFixed(1),spread_pips:+(c/pip).toFixed(1)}}
 function aiSnap(r){const C=S.candles,N=C.length,d=r.d,pip=pipSize(S.pair),now=Date.now(),R=r.R,rd=v=>v==null?null:+(+v).toFixed(d);
- const cfg=S.rp&&S.rp.cfg?S.rp.cfg:{},zs=R.zones.filter(z=>z.end==null).slice(-6).map(z=>({type:z.s>0?'support':'resistance',bas:rd(z.lo),haut:rd(z.hi)})),sw=R.sw.slice(-6).map(s=>({type:s.t==='H'?'haut':'bas',prix:rd(s.p)}));
+ const zs=R.zones.filter(z=>z.end==null).slice(-6).map(z=>({type:z.s>0?'support':'resistance',bas:rd(z.lo),haut:rd(z.hi)})),sw=R.sw.slice(-6).map(s=>({type:s.t==='H'?'haut':'bas',prix:rd(s.p)}));
  let poc=null;try{const v=volumeProfile(C.slice(-200),Math.min(...C.slice(-200).map(x=>x.l)),Math.max(...C.slice(-200).map(x=>x.h)));poc=v&&v.poc!=null?rd(v.poc):null}catch(e){}
  const t=Math.floor(now/1000),ses=SESS.filter(s=>sessOpen(s[0],s[1],s[2],t)).map(s=>s[0]);
  const f=S.ai.fund[S.pair.s];
- return{paire:S.pair.s,unite_temps:S.tf,heure_gmt:new Date(now).toISOString().slice(0,16).replace('T',' '),source_donnees:S.mode,prix:rd(r.c),pip:pip,atr14_pips:+(r.atr/pip).toFixed(1),spread:cfg.spread??null,
+ return{paire:S.pair.s,unite_temps:S.tf,heure_gmt:new Date(now).toISOString().slice(0,16).replace('T',' '),source_donnees:S.mode,prix:rd(r.c),...aiCouts(r,pip),
   ema20:rd(r.e20),ema50:rd(r.e50),ema200:rd(r.e200),rsi14:+r.rs.toFixed(1),score_technique:+r.tech.toFixed(2),score_macro:r.mac==null?null:+r.mac.toFixed(2),score_annonces:r.newsOn?+r.news.toFixed(2):null,
   direction_moteur_local:r.dir>0?'achat':r.dir<0?'vente':'aucune',niveaux_moteur_local:r.plan?{entree:rd(r.plan.entry),sl:rd(r.plan.sl),tp1:rd(r.plan.tp1),tp2:rd(r.plan.tp2)}:null,
   fiabilite_passee:r.hist?{bougies:r.hist.bars,trades:r.hist.n,taux_gagnants:+(r.hist.wr*100).toFixed(0)}:null,
