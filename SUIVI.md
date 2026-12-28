@@ -7,7 +7,11 @@ Réunie avec la demande n°3 sans rien retirer (un seul conflit : rafraîchissem
 Vérifié : pas d'erreur, l'analyse s'exécute sur de vraies bougies BTC.
 Attention : les résultats de test inscrits dans le site pour ces règles sont perdants sur les 5 actifs (−0,11 à −0,53 R par trade). Non recalculés par Claude. Démo seulement.
 
-## Corrections (28/12/2026), demande n°3 : à fusionner par vous
+## Onglet IA (28/12/2026), demande n°5 : à fusionner par vous
+L'IA recevait sur les cryptos un spread de 1 $ et, sur les petites (XRP…), une volatilité de « 0 pip ». Elle reçoit maintenant l'ATR en prix et les frais en % ; sur le forex et l'or, le spread du robot en pips.
+Vérifié avec de vraies bougies (BTC, XRP, EUR/USD, or). Pas testé avec une clé Gemini.
+
+## Corrections (28/12/2026), demande n°3, fusionnée
 Erreurs trouvées en faisant tourner le site sur de vraies bougies, puis corrigées :
 - Backtest : frais faux (1 « pip » = 1 $ sur les cryptos : XRP affichait −72 R par trade, BTC n'avait presque aucun frais). Par défaut : frais réels de l'actif, comme le robot ; « Frais moyens » affiché. Vos frais en pips restent au choix (mêmes chiffres qu'avant).
 - Replay : solde « NaN » sur une paire croisée sans taux ; stop de 15 $ sur les cryptos. Corrigé.
