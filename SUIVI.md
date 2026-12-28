@@ -2,6 +2,11 @@
 
 Sauvegarde avant ces changements : branche `sauvegarde-2026-12-25`.
 
+## Votre envoi (28/12/2026), demande n°4, fusionné : « Analyse complète » (onglet Décision)
+Réunie avec la demande n°3 sans rien retirer (un seul conflit : rafraîchissement des plans ; les deux changements sont gardés).
+Vérifié : pas d'erreur, l'analyse s'exécute sur de vraies bougies BTC.
+Attention : les résultats de test inscrits dans le site pour ces règles sont perdants sur les 5 actifs (−0,11 à −0,53 R par trade). Non recalculés par Claude. Démo seulement.
+
 ## Corrections (28/12/2026), demande n°3 : à fusionner par vous
 Erreurs trouvées en faisant tourner le site sur de vraies bougies, puis corrigées :
 - Backtest : frais faux (1 « pip » = 1 $ sur les cryptos : XRP affichait −72 R par trade, BTC n'avait presque aucun frais). Par défaut : frais réels de l'actif, comme le robot ; « Frais moyens » affiché. Vos frais en pips restent au choix (mêmes chiffres qu'avant).
@@ -9,7 +14,7 @@ Erreurs trouvées en faisant tourner le site sur de vraies bougies, puis corrig�
 - Taille de lot DE30 : euros non convertis (risque dépassé de 4 %). Corrigé ; 25 actifs sur 25 justes.
 - Plans d'avant la demande n°2 : statut calculé comme avant. Rafraîchissement des plans toutes les 15 min (quota Twelve Data).
 - Onglet Décision : avertissement sur les actifs sans preuve.
-Vérifié aussi : les signaux des 8 stratégies du Backtest ne changent jamais après coup ; tous les onglets s'ouvrent sans erreur.
+Vérifié aussi (après réunion avec la demande n°4) : les signaux des 8 stratégies du Backtest ne changent jamais après coup ; tous les onglets s'ouvrent sans erreur.
 Pas testé : vraies clés, votre téléphone.
 
 ## Test forex (27/12/2026) : aucune entrée gagnante trouvée
