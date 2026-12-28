@@ -2,8 +2,39 @@
 
 Sauvegarde avant ces changements : branche `sauvegarde-2026-12-25`.
 
-## Prêt, en attente de votre accord pour fusionner (27/12/2026), demande n°1, branche `robot-adapte`
-Sauvegarde de la version en ligne : branche `sauvegarde-2026-12-26`. Rien n'est fusionné.
+## Votre envoi (28/12/2026), demande n°4, fusionné : « Analyse complète » (onglet Décision)
+Réunie avec la demande n°3 sans rien retirer (un seul conflit : rafraîchissement des plans ; les deux changements sont gardés).
+Vérifié : pas d'erreur, l'analyse s'exécute sur de vraies bougies BTC.
+Attention : les résultats de test inscrits dans le site pour ces règles sont perdants sur les 5 actifs (−0,11 à −0,53 R par trade). Non recalculés par Claude. Démo seulement.
+
+## Corrections (28/12/2026), demande n°3 : à fusionner par vous
+Erreurs trouvées en faisant tourner le site sur de vraies bougies, puis corrigées :
+- Backtest : frais faux (1 « pip » = 1 $ sur les cryptos : XRP affichait −72 R par trade, BTC n'avait presque aucun frais). Par défaut : frais réels de l'actif, comme le robot ; « Frais moyens » affiché. Vos frais en pips restent au choix (mêmes chiffres qu'avant).
+- Replay : solde « NaN » sur une paire croisée sans taux ; stop de 15 $ sur les cryptos. Corrigé.
+- Taille de lot DE30 : euros non convertis (risque dépassé de 4 %). Corrigé ; 25 actifs sur 25 justes.
+- Plans d'avant la demande n°2 : statut calculé comme avant. Rafraîchissement des plans toutes les 15 min (quota Twelve Data).
+- Onglet Décision : avertissement sur les actifs sans preuve.
+Vérifié aussi (après réunion avec la demande n°4) : les signaux des 8 stratégies du Backtest ne changent jamais après coup ; tous les onglets s'ouvrent sans erreur.
+Pas testé : vraies clés, votre téléphone.
+
+## Test forex (27/12/2026) : aucune entrée gagnante trouvée
+Demande : la meilleure entrée forex (Ichimoku, Market Profile, Volume Profile…). Aucun signal forex n'a été activé sur le site.
+- 14 règles + 1 témoin au hasard, 11 paires, règles et seuils écrits avant le calcul.
+- Frais : spread 1,5 pip (majeures) ou 2,5 (croisées) + 0,3 de glissement (+1,5 de 21 h à 23 h GMT), 0,5 pip par nuit. Profil de volume en ticks.
+- 2013-2017 puis 2018-mars 2022 : toutes les règles perdent après frais (avant frais : environ 0). La moins mauvaise, cassure du nuage H4 dans le sens D1 : −0,05 R puis −0,10 R par trade.
+- 165 couples règle + paire : 8 gagnants sur les deux périodes. Passés une seule fois sur 2025 : −0,14 R sur 195 trades. C'était de la chance.
+- Meilleur couple (GBP/USD, croisement Tenkan/Kijun H1 dans le sens D1) : +0,14 R (2013-17), +0,08 R (2018-22), puis sur des années jamais testées : 2022-2024 = 0,00 R (155 trades), 2026 = −0,65 R (32 trades, août manque). 2025 en entier = −0,12 R (le +0,10 venait d'avril-décembre seulement). **Abandonné : aucune entrée forex prouvée.** Source des années neuves : github.com/SoberCTrader/GBPUSD (proche des deux autres : 0,2 à 0,4 pip d'écart médian).
+- Contrôle du moteur : entrées au hasard ≈ 0 avant frais (−0,01 R) ; une règle qui triche gagne (+0,71 R).
+- Pas pris en compte : annonces, carnet d'ordres.
+- Données : github.com/ejtraderLabs/historical-data et github.com/iamsaisamhithreddy/Historical-Dataset-2025.
+- Suite possible : tester votre propre méthode (entrée, stop, sortie), ou vos données MT5.
+
+## Votre envoi (27/12/2026), demande n°2, fusionné
+Chaque plan garde son unité de temps (statut et stop) ; repères sur le stop, le gain visé et le risque dans l'onglet Position.
+Vérifié par Claude : pas d'erreur de syntaxe, le site s'ouvre sans erreur en mode Simulation. Pas testé avec de vrais prix.
+
+## Fait (27/12/2026), demande n°1, fusionnée
+Sauvegarde d'avant la fusion : branche `sauvegarde-2026-12-26`.
 
 Fait :
 - Moteur « tendance H4 » dans index.html (mêmes trades que les essais : 0 différence sur 14 séries).
@@ -18,9 +49,9 @@ Fait :
 
 - Étape 5 : calculs d'argent (lot, stop, limites de perte) relus par Claude, sans relecteur séparé (à votre demande). Une vraie faille corrigée : avec 2 trades ou plus autorisés, le robot D1/H4/H1/M15 ne réduisait pas le lot face à un trade du nouveau robot. Déclencheur d'essai du calendrier retiré.
 
-Non testé : prix réels en direct avec vos clés (le réseau d'ici les bloque), votre téléphone, les alertes sonores et vibrations, un ordre réel chez un courtier, le site en ligne après fusion. Aucun gain n'est garanti : essayer en fictif d'abord.
+Non testé : prix réels en direct avec vos clés (le réseau d'ici les bloque), votre téléphone, les alertes sonores et vibrations, un ordre réel chez un courtier, le site en ligne après fusion (seul le déploiement a réussi). Aucun gain n'est garanti : essayer en fictif d'abord.
 
-Après votre fusion : ouvrir le site, appuyer sur « Analyser maintenant » et vérifier que les prix correspondent à ceux de votre courtier.
+À vérifier par vous : ouvrir le site, appuyer sur « Analyser maintenant » et vérifier que les prix correspondent à ceux de votre courtier.
 
 ## Fait (25/12/2026)
 - Prix : plus aucun prix au hasard hors mode Simulation. Liste, alertes et lot utilisent des prix réels datés.
