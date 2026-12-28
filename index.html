@@ -617,13 +617,13 @@ function draw(){
   const yt0=pl.tp!=null?Y(pl.tp):ye,ytop=Math.min(ye,ys,yt0),ybot=Math.max(ye,ys,yt0),bw2=x1-x0;
   ctx.fillStyle=col.cd;ctx.fillRect(x0,Math.min(ye,ys),bw2,Math.abs(ys-ye));
   const ln=(y,c,dash)=>{ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1};
-  ln(ye,col.fg,[]);ln(ys,col.dn,[5,3]);ctx.fillStyle=col.fg;ctx.fillText((pl.side==='long'?'ACHAT ':'VENTE ')+fmt(pl.entry,d),x0+6,ye-4);
+  ln(ye,col.fg,[]);ln(ys,col.dn,[5,3]);ctx.fillStyle=col.fg;ctx.fillText((pl.side==='long'?'ACHAT ':'VENTE ')+fmt(pl.entry,d)+(pl.w&&pl.w.st==='wait'?' · ⏳ attend les conditions':pl.w&&pl.w.st==='off'?' · ✖ annulé':''),x0+6,ye-4);
   const atD=planAt(pl);ctx.fillStyle=col.dn;ctx.fillText('SL '+fmt(pl.sl,d)+' · '+ecart(ds,pz,1)+''+(atD&&ds<atD*.9?' ⚠ TROP SERRÉ':''),x0+6,ys+(pl.sl<pl.entry?13:-4));
   if(pl.tp!=null){const yt=Y(pl.tp),dt=Math.abs(pl.tp-pl.entry);ctx.fillStyle=col.cu;ctx.fillRect(x0,Math.min(ye,yt),bw2,Math.abs(yt-ye));ln(yt,col.up,[5,3]);ctx.fillStyle=col.up;ctx.fillText('TP '+fmt(pl.tp,d)+' · '+ecart(dt,pz,1)+' · RR 1:'+fmt(ds?dt/ds:0,2),x0+6,yt+(pl.tp>pl.entry?13:-4))}
   /* poignées gauche / droite */
   if(pl===S.plan[S.pair.s]&&S.plsel){const ym=(ytop+ybot)/2;[x0,Math.min(x1,pW-8)].forEach(hx=>{ctx.fillStyle=col.bg;ctx.strokeStyle=col.fg;ctx.lineWidth=1.5;ctx.beginPath();ctx.rect(hx-4,ym-9,8,18);ctx.fill();ctx.stroke();ctx.lineWidth=1})}
   /* résultat : ligne qui suit le prix après l'entrée */
-  if(S.pls[S.pair.s]&&S.pls[S.pair.s].includes(pl)&&pl.tp!=null){const o=planOut(pl);if(o.state!=='wait'){const xe=X(o.ie),xf=X(o.fe),yf=o.state==='win'?Y(pl.tp):o.state==='loss'?Y(pl.sl):Y(C[o.fe].c),c2=o.state==='win'?col.up:o.state==='loss'?col.dn:col.acc;
+  if(S.pls[S.pair.s]&&S.pls[S.pair.s].includes(pl)&&pl.tp!=null){const o=planOut(pl);if(o.state!=='wait'&&o.state!=='cancel'){const xe=X(o.ie),xf=X(o.fe),yf=o.state==='win'?Y(pl.tp):o.state==='loss'?Y(pl.sl):Y(C[o.fe].c),c2=o.state==='win'?col.up:o.state==='loss'?col.dn:col.acc;
     ctx.strokeStyle=c2;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(xe,ye);ctx.lineTo(xf,yf);ctx.stroke();ctx.lineWidth=1;
     ctx.fillStyle=c2;ctx.beginPath();ctx.arc(xe,ye,4,0,6.3);ctx.fill();ctx.beginPath();ctx.arc(xf,yf,4,0,6.3);ctx.fill();
     ctx.fillText(o.state==='win'?'✔ TP atteint':o.state==='loss'?'✖ SL touché':'● En cours',Math.min(xf+6,pW-80),yf+(yf<ye?-6:14))}}});
@@ -798,15 +798,18 @@ async function svRefresh(){if(svBusy||document.hidden||S.mode!=='live'||!S.candl
  if(maj&&S.pair===p){renderPlan();requestDraw()}}
 setInterval(()=>{svRefresh().catch(()=>{})},3000);
 function planOut(pl){const r={state:'wait',ie:-1,fe:-1};if(!S.candles.length||pl.tp==null)return r;
+ if(pl.w&&pl.w.st!=='on'){r.state=pl.w.st==='off'?'cancel':'wait';return r}
  const src=planData(pl);if(!src){if(pl.res)r.state=pl.res.s;r.unk=!pl.res;return r}
  const o=planSur(pl,src.C,src.s);if(src.C===S.candles||o.ie<0)return o;
  /* replace les repères sur les bougies affichées */
  const D=S.candles,idx=t=>{let lo=0,hi=D.length-1,x=0;while(lo<=hi){const m=(lo+hi)>>1;if(D[m].t<=t){x=m;lo=m+1}else hi=m-1}return x};
  o.ie=idx(src.C[o.ie].t);o.fe=idx(src.C[o.fe].t);return o}
-function planSur(pl,C,s){const N=C.length,r={state:'wait',ie:-1,fe:-1};const long=pl.side==='long';
- let i=0;while(i<N&&C[i].t+s<=pl.t)i++;
+function planSur(pl,C,s){const N=C.length,r={state:'wait',ie:-1,fe:-1};const long=pl.side==='long',from=pl.from||pl.t,x0=pl.x0;
+ let i=0;while(i<N&&C[i].t+s<=from)i++;
  for(;i<N;i++){if(pl.t2!=null&&C[i].t>pl.t2)break;if(C[i].l<=pl.entry&&C[i].h>=pl.entry){r.ie=i;break}}
  if(r.ie<0)return r;r.state='run';r.fe=N-1;
+ /* stop touché dans la bougie d'entrée elle-même : compté, si ce prix est venu après la création du plan */
+ {const c=C[r.ie];if((long?c.l<=pl.sl:c.h>=pl.sl)&&(c.t>from||(x0&&c.t===x0.t&&(long?c.l<x0.l:c.h>x0.h)))){r.state='loss';r.fe=r.ie;return r}}
  for(let j=r.ie+1;j<N;j++){if(pl.t2!=null&&C[j].t>pl.t2){r.fe=j-1;break}const c=C[j],sl=long?c.l<=pl.sl:c.h>=pl.sl,tp=long?c.h>=pl.tp:c.l<=pl.tp;
   if(sl){r.state='loss';r.fe=j;break}if(tp){r.state='win';r.fe=j;break}r.fe=j}
  return r}
@@ -821,7 +824,7 @@ function renderPlan(){const pl=S.plan[S.pair.s],box=$('pl_box');$('pl_none').hid
  [['pl_e','entry'],['pl_s','sl'],['pl_t','tp']].forEach(([id,k])=>{const el=$(id);if(ae!==el)el.value=fmt(pl[k],d)});
  $('pl_rows').innerHTML=row('Stop loss','Distance',ecart(c.ds,c.pip,1)+'','dn')+(c.nt?row('Take profit','Aucun objectif : le stop suit le prix','suiveur'):row('Take profit','Distance',ecart(c.dt,c.pip,1)+'','up'))+row('Risque','Perte si le stop est touché','−'+c.risk.toFixed(2)+' $','dn')+(c.nt?'':row('Gain visé','Si le take profit est touché','+'+(c.risk*c.rr).toFixed(2)+' $','up'))+row('Taille de position',pl.bot?'selon Capital et Risque ci-dessus':'Pour respecter le risque',c.size);
  if(pl.bot){const same=pl.entry===pl.bot.e&&pl.sl===pl.bot.sl;$('pl_rows').innerHTML+=pl.bot.q&&same?row('Taille du robot','celle à prendre (capital du Journal) ; risque '+pl.bot.r.toFixed(2)+' $',pl.bot.q,'up'):row('Taille du robot',pl.bot.q?'plan modifié : sa taille ne vaut plus':'signal refusé ou fictif : ne pas prendre','aucune','dn')}
- {const o=planOut(pl),el=$('pl_res');if(el){el.textContent=c.nt?'Statut : plan à stop suiveur, sans objectif (le robot le suit dans l\'onglet Robot)':o.unk?'Statut : à vérifier — affichez le graphique '+tfNom(planTf(pl))+' (prix pas encore chargés)':o.state==='wait'?'Statut : en attente (le prix n\'a pas encore touché l\'entrée)':o.state==='run'?'Statut : en cours (entrée touchée)':o.state==='win'?'Statut : GAGNÉ — TP atteint (+'+ecart(c.dt,c.pip,1)+')':'Statut : PERDU — SL touché (−'+ecart(c.ds,c.pip,1)+')'}}
+ {const o=planOut(pl),el=$('pl_res');if(el){el.textContent=c.nt?'Statut : plan à stop suiveur, sans objectif (le robot le suit dans l\'onglet Robot)':pl.w&&pl.w.st==='off'?'Statut : ANNULÉ — '+pl.w.why:pl.w&&pl.w.st==='wait'?'Statut : en attente des conditions, valable jusqu\'au '+jjhh(pl.w.exp)+'. Surveillé quand le site affiche '+S.pair.s+' '+tfNom(pl.w.tf)+'.'+(pl.w.note?' Dernière fois : '+pl.w.note+'.':''):o.unk?'Statut : à vérifier — affichez le graphique '+tfNom(planTf(pl))+' (prix pas encore chargés)':o.state==='wait'?'Statut : en attente (le prix n\'a pas encore touché l\'entrée)':o.state==='run'?'Statut : en cours (entrée touchée)':o.state==='win'?'Statut : GAGNÉ — TP atteint (+'+ecart(c.dt,c.pip,1)+')':'Statut : PERDU — SL touché (−'+ecart(c.ds,c.pip,1)+')'}}
  $('pl_msg').textContent=c.ok?'':'Le stop loss ou le take profit est du mauvais côté de l\'entrée.'}
 [['pl_e','entry'],['pl_s','sl'],['pl_t','tp']].forEach(([id,k])=>$(id).oninput=()=>{const pl=S.plan[S.pair.s],v=parseFloat($(id).value);if(pl&&!isNaN(v)){pl[k]=v;save('plan',S.plan);renderPlan();requestDraw()}});
 ['pl_bal','pl_risk'].forEach(id=>$(id).oninput=()=>{save('risk',{b:+$('pl_bal').value,r:+$('pl_risk').value});renderPlan()});
@@ -1731,17 +1734,18 @@ const alSave=()=>{save('alr',S.al.list);save('alc',S.al.cfg);save('all',S.al.log
 let _ac=null;function beep(){if(!S.al.cfg.sound)return;try{_ac=_ac||new (window.AudioContext||window.webkitAudioContext)();const o=_ac.createOscillator(),g=_ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(_ac.destination);o.start();setTimeout(()=>o.stop(),350)}catch(e){}}
 function toast(msg){let t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:200;max-width:92vw;background:var(--accent);color:var(--accent-fg);padding:10px 14px;border-radius:8px;font-size:13px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.4)';t.onclick=()=>t.hidden=true;document.body.appendChild(t)}
  t.textContent=msg;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,15000)}
-function fire(msg){const m=new Date().toISOString().slice(11,16)+' GMT · '+msg;S.al.log.push(m);alSave();toast(msg);beep();
- try{if(S.al.cfg.vib&&navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}
- try{if(S.al.cfg.notif&&window.Notification&&Notification.permission==='granted')new Notification('eDeZfx',{body:msg})}catch(e){}
- renderAlerts()}
+function fire(msg,muet){const m=new Date().toISOString().slice(11,16)+' GMT · '+msg;S.al.log.push(m);alSave();
+ if(!muet){toast(msg);beep();
+  try{if(S.al.cfg.vib&&navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}
+  try{if(S.al.cfg.notif&&window.Notification&&Notification.permission==='granted')new Notification('eDeZfx',{body:msg})}catch(e){}}
+ renderAlerts();return m}
 function renderAlerts(){const l=$('al_list');if(!l)return;
  l.replaceChildren(...(S.al.list.length?S.al.list.map(a=>{const d=document.createElement('div');d.className='row';const s=document.createElement('span'),b=document.createElement('b');b.textContent=a.pair+' '+(a.dir>0?'≥ ':'≤ ')+a.lvl;s.append(b,a.done?'déclenchée':'en attente');const x=document.createElement('button');x.className='x';x.textContent='×';x.onclick=()=>{S.al.list=S.al.list.filter(y=>y!==a);alSave();renderAlerts()};d.append(s,x);return d}):[Object.assign(document.createElement('p'),{className:'note',textContent:'Aucune alerte de prix.'})]));
  $('al_log').replaceChildren(...S.al.log.slice(-12).reverse().map(m=>Object.assign(document.createElement('div'),{className:'note',textContent:m})));
  for(const k of ['sound','notif','sig','ann','vib'])$('al_'+k).checked=!!S.al.cfg[k]}
 function alTick(){if(S.mode==='sim'||S.mode==='replay'||S.mode==='csv'||(S.mode==='live'&&S.ready!==S.pair.s+'|'+S.tf))return;
  S.al.list.forEach(a=>{if(a.done)return;const pp=PAIRS.find(y=>y.s===a.pair),p=pp?realPx(a.pair,pxAge(pp)):null;if(!(p>0))return;if((a.dir>0&&p>=a.lvl)||(a.dir<0&&p<=a.lvl)){a.done=1;fire(a.pair+' a atteint '+a.lvl+' (prix '+p+')')}});
- if(S.al.cfg.sig&&S.candles.length>300){try{const R=rsGet(),N=S.candles.length,i=N-2,s=R.sig[i];if(s){const k='s|'+S.pair.s+'|'+S.tf+'|'+S.candles[i].t;if(!S.al.fired[k]){const age=Math.floor(Date.now()/1000)-S.candles[i].t;S.al.fired[k]=1;if(age<TFS[S.tf]*3)fire('Signal Ichimoku RS confirmé : '+(s>0?'ACHAT':'VENTE')+' sur '+S.pair.s+' '+S.tf)}}}catch(e){}}
+ if(S.al.cfg.sig&&S.candles.length>300){try{const R=rsGet(),N=S.candles.length,i=N-2,s=R.sig[i];if(s){const k='s|'+S.pair.s+'|'+S.tf+'|'+S.candles[i].t;if(!S.al.fired[k]){const age=Math.floor(Date.now()/1000)-S.candles[i].t;S.al.fired[k]=1;if(age<TFS[S.tf]*3&&R.reg[i]!==R.reg[i-1]){try{window.alSignal(s)}catch(e){fire('Signal Ichimoku RS confirmé : '+(s>0?'ACHAT':'VENTE')+' sur '+S.pair.s+' '+S.tf)}}}}}catch(e){}}
  if(S.al.cfg.ann){const now=Date.now();EV.forEach(ev=>{if(ev.i<2)return;const m=(ev.ts-now)/6e4;[[15,'15 min'],[5,'5 min']].forEach(([lim,txt])=>{const k='a|'+ev.ts+'|'+ev.c+'|'+ev.t+'|'+lim;if(m<=lim&&m>lim-3&&!S.al.fired[k]){S.al.fired[k]=1;fire('Annonce dans '+txt+' : '+ev.c+' · '+ev.t+'. Évitez d\'ouvrir une position juste avant.')}})});
   const keys=Object.keys(S.al.fired);if(keys.length>400){keys.slice(0,200).forEach(k=>delete S.al.fired[k])}}}
 (function(){ const sec=document.createElement('section');sec.className='pane';sec.id='pa';
@@ -1822,6 +1826,26 @@ function structOf(C){const s=swings(C),h=s.H.slice(-2),l=s.L.slice(-2);if(h.leng
  let dir=hh&&hl?1:(!hh&&!hl?-1:0),bos=px>h[1].p?1:px<l[1].p?-1:0;return{dir,hh,hl,bos,lastH:h[1].p,lastL:l[1].p,s}}
 function nyOff(){try{const d=new Date(),ny=new Date(d.toLocaleString('en-US',{timeZone:'America/New_York'})),ut=new Date(d.toLocaleString('en-US',{timeZone:'UTC'}));return Math.round((ny-ut)/1000)}catch(e){return -18000}}
 function dayPivot(C){const day=86400,off=S.pair&&S.pair.bin?0:nyOff()-17*3600,T=C[C.length-1].t,key=t=>Math.floor((t+off)/day),k0=key(T),prev=C.filter(c=>key(c.t)===k0-1);if(prev.length<4)return null;const H=Math.max(...prev.map(c=>c.h)),L=Math.min(...prev.map(c=>c.l)),Cl=prev[prev.length-1].c,P=(H+L+Cl)/3;return{P,R1:2*P-L,S1:2*P-H,H,L}}
+/* ===== Mesures communes : liste « Dois-je entrer ? », proposition, entrée en attente, alertes ===== */
+const jjhh=t=>{const s=new Date(t*1000).toISOString();return s.slice(8,10)+'/'+s.slice(5,7)+' '+s.slice(11,16)+' GMT'};
+const bloquantes=it=>it.filter(x=>x.ok===false&&(x.c||/^(Données|Limites)/.test(x.t)));
+/* obstacle devant l'entrée : sommet (achat) ou creux (vente) à moins d'1 ATR, le plus proche */
+function obstacleDevant(C,dir,ent,at){const sw=swings(C.slice(-300)),v=(dir==='long'?sw.H.map(x=>x.p).filter(v=>v>ent&&v-ent<at):sw.L.map(x=>x.p).filter(v=>v<ent&&ent-v<at)).sort((a,b)=>Math.abs(a-ent)-Math.abs(b-ent));return v.length?v[0]:null}
+/* stop derrière le dernier creux/sommet (au moins 1,5 ATR) ; objectif avant le premier obstacle qui donne RR >= 1,5, sinon 2 fois le risque */
+function planLevels(C,dir,entry,at){const long=dir==='long',buf=at*.25,sw=swings(C.slice(-300)),minD=1.5*at;
+ const behind=(long?sw.L.map(x=>x.p).filter(v=>v<entry):sw.H.map(x=>x.p).filter(v=>v>entry)).sort((a,b)=>Math.abs(a-entry)-Math.abs(b-entry));
+ let sl,sd=null;const L1=behind[0];if(L1!=null){sl=long?Math.min(L1-buf,entry-minD):Math.max(L1+buf,entry+minD);sd=L1}else sl=long?entry-minD:entry+minD;
+ const dist=Math.abs(entry-sl),obs=(long?sw.H.map(x=>x.p).filter(v=>v>entry):sw.L.map(x=>x.p).filter(v=>v<entry)).sort((a,b)=>Math.abs(a-entry)-Math.abs(b-entry));
+ let tp=null,tpo=null;for(const o of obs){const t=long?o-.1*at:o+.1*at;if(Math.abs(t-entry)/dist>=1.5){tp=t;tpo=o;break}}
+ if(tp==null)tp=long?entry+2*dist:entry-2*dist;
+ return{sl,sd,dist,tp,tpo,obs}}
+/* niveaux de repli possibles */
+function levelCands(C,dir,sw){const long=dir==='long',N=C.length,cl=C.map(x=>x.c),e20=ema(cl,20)[N-1];let kij=null;try{kij=rsGet().k[N-1]}catch(e){}
+ const pv=dayPivot(C),cand=[],lv=(v,n)=>{if(v!=null&&isFinite(v))cand.push({v,n})};
+ lv(e20,'moyenne mobile 20');lv(kij,'Kijun (Ichimoku)');if(pv){lv(pv.P,'pivot du jour');lv(long?pv.S1:pv.R1,long?'support S1':'résistance R1')}
+ try{fvgCalc(C).filter(f=>f.dir===(long?1:-1)&&!f.touched).forEach(f=>lv(f.mid,'milieu d\'un FVG'))}catch(e){}
+ (long?sw.L:sw.H).slice(-6).forEach(x=>lv(x.p,long?'ancien creux':'ancien sommet'));
+ return cand}
 function dkItems(dir,plO){const C=S.candles,N=C.length,px=C[N-1].c,d=pd(),it=[],pip=pipSize(S.pair),D=closedC(),at=sec()<3600?atrOf(aggC(D,3600))||atrOf(D):atrOf(D),want=dir==='long'?1:-1;
  const add=(ok,t,sub,c)=>it.push({ok,t,sub,c});
   {const m=typeof MX!=='undefined'&&MX.res[S.pair.s];if(m&&!m.err&&Date.now()-m.at<16*6e4){const ok=m.signal&&m.d===want;add(ok,'Moteur robot D1/H4/H1/M15',ok?'même signal':m.signal?'signal dans l\'autre sens':'NE RIEN FAIRE : '+m.why[0],true)}else if(S.rb.rule==='mtf')add(null,'Moteur robot D1/H4/H1/M15','pas encore analysé : onglet Robot')}
@@ -1830,7 +1854,7 @@ function dkItems(dir,plO){const C=S.candles,N=C.length,px=C[N-1].c,d=pd(),it=[],
    else{const v=axLive(a),go=axGo(a,v);add(go&&a.sig.d===want,T,go?(a.sig.d===want?'même signal':'signal dans l\'autre sens'):'NE RIEN FAIRE : '+(v.why[0]||(a.pos?'signal plus tôt, ne pas courir après':'pas de signal')),S.rb.rule==='auto')}}
   else if(S.rb.rule==='auto')add(null,T,'pas encore analysé : onglet Robot')}
  const mt=mtfList();const hs=mt.filter(x=>x.higher&&x.tr&&x.tr.dir!==0);const agree=hs.filter(x=>x.tr.dir===want).length;
- if(hs.length)add(agree>=Math.ceil(hs.length/2)+(hs.length>2?0:0)&&agree>0,'Unités de temps supérieures dans le même sens',agree+' sur '+hs.length+' vont dans votre sens');else add(null,'Unités de temps supérieures','pas assez d\'historique pour juger');
+ if(hs.length)add(agree*2>hs.length,'Unités de temps supérieures dans le même sens',agree+' sur '+hs.length+' vont dans votre sens');else add(null,'Unités de temps supérieures','pas assez d\'historique pour juger');
  const st=structOf(D);if(st)add(st.dir===want||st.bos===want,'Structure du marché',st.dir===want?'sommets/creux dans votre sens':st.bos===want?'cassure dans votre sens':'structure contre vous');else add(null,'Structure du marché','pas assez de données');
  try{const ich=rsGet(),A=ich.A[N-2],B=ich.B[N-2],cl=C[N-2].c;if(A!=null&&B!=null){const top=Math.max(A,B),bot=Math.min(A,B);const ok=want===1?cl>top:cl<bot;add(ok,'Prix par rapport au nuage Ichimoku',ok?'du bon côté du nuage (bougie terminée)':cl>=bot&&cl<=top?'dans le nuage (indécision)':'du mauvais côté du nuage')}}catch(e){}
  const pl=plO||S.plan[S.pair.s];const aP=pl?(pl===plO?atrOf(C):planAt(pl)):null;
@@ -1838,10 +1862,10 @@ function dkItems(dir,plO){const C=S.candles,N=C.length,px=C[N-1].c,d=pd(),it=[],
   if(aP)add(c.ds>=aP*.9,'Stop au moins égal à l\'ATR',ecart(c.ds,pip,1)+' pour un ATR de '+ecart(aP,pip,1)+''+(c.ds<aP*.9?' : stop trop proche, il sera touché par le simple bruit du marché':''),true)}
  else if(pl)add(aP?Math.abs(pl.entry-pl.sl)>=aP*.9:null,'Plan de position sans objectif (stop suiveur)',aP?'stop à '+ecart(Math.abs(pl.entry-pl.sl),pip,1)+' pour un ATR de '+ecart(aP,pip,1):'ATR indisponible');
  else add(null,'Plan de position','dessinez un plan (▲ Achat / ▼ Vente) pour vérifier le RR et le stop');
- {const ent=pl&&pl.entry!=null?pl.entry:px;if(at){const sw=swings(D.slice(-300)),opp=dir==='long'?sw.H.map(x=>x.p).filter(v=>v>ent&&v-ent<at*1.0):sw.L.map(x=>x.p).filter(v=>v<ent&&ent-v<at*1.0);
-  add(!opp.length,dir==='long'?'Pas d\'achat collé sous une résistance':'Pas de vente collée sur un support',opp.length?'un obstacle à '+fmt(opp[0],d)+' est à moins d\'1 ATR : le prix risque d\'être repoussé':'aucun sommet/creux proche devant vous',true);
-  const rec=C.slice(-20),ext=dir==='long'?ent-Math.min(...rec.map(c=>c.l)):Math.max(...rec.map(c=>c.h))-ent;
-  add(ext<=2.5*at,'Pas d\'entrée tardive',ext>2.5*at?'le prix a déjà bougé de '+ecart(ext,pip,0)+' ('+fmt(ext/at,1)+' ATR) : attendez un repli':'mouvement récent : '+fmt(ext/at,1)+' ATR',true)}}
+ {const ent=pl&&pl.entry!=null?pl.entry:px;if(at){const opp=obstacleDevant(C,dir,ent,atrOf(C)||at);
+  add(opp==null,dir==='long'?'Pas d\'achat collé sous une résistance':'Pas de vente collée sur un support',opp!=null?'un obstacle à '+fmt(opp,d)+' est à moins d\'1 ATR : le prix risque d\'être repoussé':'aucun sommet/creux proche devant vous',true);
+  const rec=C.slice(-20),ext=dir==='long'?ent-Math.min(...rec.map(c=>c.l)):Math.max(...rec.map(c=>c.h))-ent,atn=sec()<3600?' ATR 1h':' ATR';
+  add(ext<=2.5*at,'Pas d\'entrée tardive',ext>2.5*at?'le prix a déjà bougé de '+ecart(ext,pip,0)+' ('+fmt(ext/at,1)+atn+') : attendez un repli':'mouvement récent : '+fmt(ext/at,1)+atn,true)}}
  const now=Date.now(),cu=pairCurs(),news=EV.filter(e=>e.i>=2&&Math.abs(e.ts-now)<30*6e4&&(e.c===cu.b||e.c===cu.q||e.c==='ALL'||!e.c));
  let calAge=1/0;try{const t=+localStorage.getItem('calt')||0;if(t)calAge=now-t}catch(e){}
  const calOk=calAge<30*36e5||EV.some(e=>!e.auto&&e.ts>now-12*36e5);
@@ -1895,7 +1919,7 @@ const rp=renderPlan;
 window.renderPlan=function(){rp();renderPlList()};
 function renderPlList(){const el=$('pl_list');if(!el)return;const a=S.pls[S.pair.s]||[];el.replaceChildren();if(!a.length)return;
  const h=document.createElement('div');h.className='ph';h.textContent='Vos plans sur '+S.pair.s+' ('+a.length+')';el.appendChild(h);
- a.forEach((pl,i)=>{const o=planOut(pl),st=o.unk?'à vérifier':o.state==='wait'?'en attente':o.state==='run'?'en cours':o.state==='win'?'GAGNÉ':'PERDU';
+ a.forEach((pl,i)=>{const o=planOut(pl),st=pl.w&&pl.w.st==='off'?'annulé':pl.w&&pl.w.st==='wait'?'attend les conditions':o.unk?'à vérifier':o.state==='wait'?'en attente':o.state==='run'?'en cours':o.state==='win'?'GAGNÉ':'PERDU';
   const r=document.createElement('div');r.className='row';r.style.cssText='align-items:center;gap:6px;'+(pl===S.plan[S.pair.s]?'outline:1px solid var(--accent);':'');
   const s=document.createElement('span');s.innerHTML='<b>'+(pl.side==='long'?'Achat':'Vente')+' '+fmt(pl.entry,pd())+'</b><small>'+st+' · '+tfNom(planTf(pl))+' · '+new Date(pl.t*1000).toISOString().slice(5,16).replace('T',' ')+' GMT</small>';
   const v=document.createElement('button');v.className='btn ghost';v.type='button';v.textContent='Voir';v.onclick=()=>{S.plan[S.pair.s]=pl;S.plsel=1;savePl();renderPlan();viewPlan(pl)};
@@ -1908,19 +1932,24 @@ renderPlan();
 /* Suivi automatique des résultats de vos plans */
 (function(){
 const ap=addPlan;
-window.addPlan=function(o){if(o.sl0==null)o.sl0=o.sl;if(!o.tf){o.tf=sec();const a=atrOf(S.candles);if(a)o.at=a}try{const it=dkItems(o.side);o.chk={ok:it.filter(x=>x.ok===true).length,tot:it.filter(x=>x.ok!==null).length}}catch(e){}ap(o)};
+window.addPlan=function(o){if(o.sl0==null)o.sl0=o.sl;if(!o.tf){o.tf=sec();const a=atrOf(S.candles);if(a)o.at=a}try{const it=dkItems(o.side,o);o.chk={ok:it.filter(x=>x.ok===true).length,tot:it.filter(x=>x.ok!==null).length,blk:bloquantes(it).length}}catch(e){}
+ /* plan dessiné sur la bougie en cours : les prix d'avant sa création ne comptent pas */
+ {const c=S.candles[S.candles.length-1];if(!o.w&&S.mode==='live'&&c&&Math.abs(o.t-c.t)<sec()){o.from=Date.now()/1000;o.x0={t:c.t,h:c.h,l:c.l}}}ap(o)};
 function track(){if(S.mode==='sim'||!S.candles.length)return;let ch=0;(S.pls[S.pair.s]||[]).forEach(pl=>{if(pl.res||pl.tp==null)return;const o=planOut(pl);if(o.state==='win'||o.state==='loss'){const ds=Math.abs(pl.entry-pl.sl),dt=Math.abs(pl.tp-pl.entry);pl.res={s:o.state,r:o.state==='win'?(ds?dt/ds:0):-1,ts:Date.now()};ch=1}});if(ch){savePl();renderPJ()}}
 setInterval(()=>{try{track()}catch(e){}},3000);
 const host=document.getElementById('pj');let box=null;if(host){box=document.createElement('div');box.id='pj_plans';host.insertBefore(box,host.firstChild)}
 function stat(a){const n=a.length,w=a.filter(x=>x.res.s==='win').length,R=a.reduce((s,x)=>s+x.res.r,0);return{n,w,R,wr:n?w/n:0,ex:n?R/n:0}}
 
 function renderPJ(){if(!box)return;const all=[];Object.keys(S.pls).forEach(k=>S.pls[k].forEach(pl=>{if(pl.res)all.push({...pl,pair:k})}));
- const pend=Object.keys(S.pls).reduce((n,k)=>n+S.pls[k].filter(p=>!p.res).length,0);
+ const pend=Object.keys(S.pls).reduce((n,k)=>n+S.pls[k].filter(p=>!p.res&&!(p.w&&p.w.st==='off')).length,0);
  let h='<div class="ph" style="border:0;padding-left:0">Résultats de vos plans (automatique)</div>';
  if(!all.length){box.innerHTML=h+'<p class="note">Aucun plan terminé pour l\'instant. Quand le prix touche le TP ou le SL d\'un plan dessiné sur le graphique, le résultat est enregistré ici tout seul (site ouvert sur la paire).</p>';return}
  const s=stat(all),hi=all.filter(x=>x.chk&&x.chk.tot&&x.chk.ok/x.chk.tot>=.8),lo=all.filter(x=>x.chk&&x.chk.tot&&x.chk.ok/x.chk.tot<.8);
+ const bq=all.filter(x=>x.kind!=='cond'&&x.chk&&x.chk.blk>0),lb=all.filter(x=>x.kind!=='cond'&&x.chk&&x.chk.blk===0),att=all.filter(x=>x.kind==='cond');
+ const coutR=x=>{try{const p=PAIRS.find(y=>y.s===x.pair),ds=Math.abs(x.entry-x.sl);return p&&ds?axCost(p).cost(x.entry)/ds:0}catch(e){return 0}},net=all.reduce((a,x)=>a+x.res.r-coutR(x),0);
  const L=(t,s)=>'<div class="row"><span><b>'+t+'</b><small>'+s.n+' plans · '+s.w+' gagnés · '+(s.n-s.w)+' perdus · '+Math.round(s.wr*100)+' % gagnants</small></span><em class="'+(s.R>=0?'up':'dn')+'">'+(s.R>=0?'+':'')+s.R.toFixed(2)+' R</em></div>';
- h+='<div class="rows">'+L('Tous les plans',s)+(hi.length?L('Liste « Dois-je entrer ? » ≥ 80 %',stat(hi)):'')+(lo.length?L('Liste < 80 %',stat(lo)):'')+'</div>';
+ h+='<div class="rows">'+L('Tous les plans',s)+(hi.length?L('Liste « Dois-je entrer ? » ≥ 80 %',stat(hi)):'')+(lo.length?L('Liste < 80 %',stat(lo)):'')+(bq.length?L('Dessinés avec des conditions bloquantes',stat(bq)):'')+(lb.length?L('Dessinés sans condition bloquante',stat(lb)):'')+(att.length?L('Entrées en attente déclenchées',stat(att)):'')+'</div>';
+ h+='<p class="note"><b>Après spread et commission de chaque actif : '+(net>=0?'+':'')+net.toFixed(2)+' R</b> pour tous les plans.</p>';
  h+='<p class="note">1 R = le risque pris sur un plan (distance entrée → stop). '+(s.n<30?'Avec seulement '+s.n+' plan'+(s.n>1?'s':'')+', ces chiffres ne prouvent rien : il faut au moins 30 plans pour commencer à juger. ':'')+'Si le TP et le SL sont touchés dans la même bougie, le plan est compté perdu. Un plan dessiné après coup sur des bougies passées fausse les statistiques : dessinez avant l\'entrée. '+pend+' plan(s) encore ouvert(s) ou en attente.</p>';
  box.innerHTML=h}
 window.renderPJ=renderPJ;renderPJ();
@@ -1929,48 +1958,53 @@ const tb=document.querySelector('.tabs button[data-p="pj"]');if(tb)tb.addEventLi
 
 /* Proposition d'entrée / stop / objectif par le site */
 function propose(dir){const C=S.candles,N=C.length;if(N<60)return null;const at=atrOf(C),px=C[N-1].c,long=dir==='long',pip=pipSize(S.pair);if(!at)return null;
- const sw=swings(C.slice(-300)),buf=at*.25,cl=C.map(x=>x.c),e20=ema(cl,20)[N-1];let kij=null;try{kij=rsGet().k[N-1]}catch(e){}
- const pv=dayPivot(C),cand=[],lv=(v,n)=>{if(v!=null&&isFinite(v))cand.push({v,n})};
- lv(e20,'moyenne mobile 20');lv(kij,'Kijun (Ichimoku)');if(pv){lv(pv.P,'pivot du jour');lv(long?pv.S1:pv.R1,long?'support S1':'résistance R1')}
- try{fvgCalc(C).filter(f=>f.dir===(long?1:-1)&&!f.touched).forEach(f=>lv(f.mid,'milieu d\'un FVG'))}catch(e){}
- (long?sw.L:sw.H).slice(-6).forEach(x=>lv(x.p,long?'ancien creux':'ancien sommet'));
+ const sw=swings(C.slice(-300)),cand=levelCands(C,dir,sw);
  const rec=C.slice(-20),ext=long?px-Math.min(...rec.map(c=>c.l)):Math.max(...rec.map(c=>c.h))-px;
- const opp0=(long?sw.H.map(x=>x.p).filter(v=>v>px):sw.L.map(x=>x.p).filter(v=>v<px)).sort((a,b)=>Math.abs(a-px)-Math.abs(b-px));
- const blocked=opp0.length&&Math.abs(opp0[0]-px)<at;
+ const blocked=obstacleDevant(C,dir,px,at)!=null;
  const near=cand.filter(c=>long?(c.v<px-.3*at&&c.v>px-2.2*at):(c.v>px+.3*at&&c.v<px+2.2*at)).sort((a,b)=>Math.abs(a.v-px)-Math.abs(b.v-px));
  const why=[];let entry=px,limit=false,wait=false;
- if(ext>2*at||blocked){if(near.length){entry=near[0].v;limit=true;why.push((ext>2*at?'Le prix a déjà bougé de '+fmt(ext/at,1)+' ATR : ':'Obstacle trop proche devant : ')+'on n\'entre pas maintenant, on attend un repli vers '+near[0].n+' ('+fmt(entry,pd())+').')}else{wait=true;why.push('Le prix est étiré ou collé à un obstacle et aucun niveau de repli proche : attendre.')}}
+ /* un repli n'est proposé que s'il n'est pas lui-même collé à un obstacle */
+ if(ext>2*at||blocked){const libre=near.filter(c=>obstacleDevant(C,dir,c.v,at)==null);
+  if(libre.length){entry=libre[0].v;limit=true;why.push((ext>2*at?'Le prix a déjà bougé de '+fmt(ext/at,1)+' ATR : ':'Obstacle trop proche devant : ')+'on n\'entre pas maintenant, on attend un repli vers '+libre[0].n+' ('+fmt(entry,pd())+').')}
+  else{wait=true;why.push('Le prix est étiré ou collé à un obstacle et aucun niveau de repli proche : attendre.')}}
  else why.push('Prix proche d\'un point d\'appui, pas d\'obstacle à moins d\'1 ATR : entrée au prix actuel possible.');
- const behind=(long?sw.L.map(x=>x.p).filter(v=>v<entry):sw.H.map(x=>x.p).filter(v=>v>entry)).sort((a,b)=>Math.abs(a-entry)-Math.abs(b-entry));
- const minD=1.5*at;let sl,sd;const L1=behind[0];
- if(L1!=null){sl=long?Math.min(L1-buf,entry-minD):Math.max(L1+buf,entry+minD);sd=L1}else sl=long?entry-minD:entry+minD;
- const dist=Math.abs(entry-sl);why.push('Stop placé de l\'autre côté du dernier '+(long?'creux':'sommet')+(sd!=null?' ('+fmt(sd,pd())+')':'')+' avec une marge, et jamais à moins de 1,5 ATR : '+ecart(dist,pip,1)+' ('+fmt(dist/at,1)+' ATR).');
+ const lv=planLevels(C,dir,entry,at),{sl,tp,dist}=lv;
+ why.push('Stop placé de l\'autre côté du dernier '+(long?'creux':'sommet')+(lv.sd!=null?' ('+fmt(lv.sd,pd())+')':'')+' avec une marge, et jamais à moins de 1,5 ATR : '+ecart(dist,pip,1)+' ('+fmt(dist/at,1)+' ATR).');
  let wide=dist>3.5*at;if(wide)why.push('Stop très éloigné : réduisez fortement la taille de position ou ne prenez pas ce trade.');
- const obs=(long?sw.H.map(x=>x.p).filter(v=>v>entry):sw.L.map(x=>x.p).filter(v=>v<entry)).sort((a,b)=>Math.abs(a-entry)-Math.abs(b-entry));
- let tp=null;for(const o of obs){const t=long?o-.1*at:o+.1*at,rr=Math.abs(t-entry)/dist;if(rr>=1.5){tp=t;why.push('Objectif juste avant le '+(long?'sommet':'creux')+' à '+fmt(o,pd())+' (RR 1:'+rr.toFixed(2)+').');break}}
- if(tp==null){tp=long?entry+2*dist:entry-2*dist;const bl=obs.filter(o=>long?o<tp:o>tp);why.push(bl.length?'Un obstacle ('+fmt(bl[0],pd())+') se trouve avant l\'objectif 2R : le prix peut s\'y arrêter.':'Aucun obstacle visible devant : objectif à 2 fois le risque.')}
- const pl={side:dir,t:C[N-1].t,entry,sl,tp},c=planCalc(pl),it=dkItems(dir,pl),ok=it.filter(x=>x.ok===true).length,tot=it.filter(x=>x.ok!==null).length,blk=it.filter(x=>x.ok===false&&(x.c||/^(Données|Limites)/.test(x.t)));
+ if(lv.tpo!=null){why.push('Objectif juste avant le '+(long?'sommet':'creux')+' à '+fmt(lv.tpo,pd())+' (RR 1:'+(Math.abs(tp-entry)/dist).toFixed(2)+').');
+  const av=lv.obs.find(o=>o!==lv.tpo&&(long?o<tp:o>tp));if(av!=null)why.push('Attention : un obstacle plus proche ('+fmt(av,pd())+') est sur le chemin de l\'objectif.')}
+ else{const bl=lv.obs.filter(o=>long?o<tp:o>tp);why.push(bl.length?'Un obstacle ('+fmt(bl[0],pd())+') se trouve avant l\'objectif 2R : le prix peut s\'y arrêter.':'Aucun obstacle visible devant : objectif à 2 fois le risque.')}
+ const pl={side:dir,t:C[N-1].t,entry,sl,tp},c=planCalc(pl),it=dkItems(dir,pl),ok=it.filter(x=>x.ok===true).length,tot=it.filter(x=>x.ok!==null).length,blk=bloquantes(it);
  return{pl,c,why,limit,wait,wide,ok,tot,blk,it}}
 /* Dit clairement quand la proposition porte sur un actif sans preuve. */
 function pkNote(){try{if(axProf(S.pair).f>0)return ''}catch(e){return ''}
  const fx=!(S.pair.bin||S.pair.cat||/^XA/.test(S.pair.s));return '<p class="note dn" id="pk_nv">⚠ '+(fx?'Forex : aucune méthode testée n\'a gagné après frais':'Actif non validé par les essais')+'. Cette proposition n\'est pas un signal prouvé : à essayer en fictif.</p>'}
+/* La taille suit le capital de l'onglet Position : signaler s'il diffère du Journal, ou si le plus petit lot risque trop. */
+function capAvert(pl,c){let h='';const bal=+$('pl_bal').value||0;
+ if(!S.pair.bin&&c.size==='0.00 lot'){const x=pertePar1Lot(S.pair,c.ds,pl.entry);if(x)h+='<p class="note dn">Capital trop petit : même 0,01 lot risquerait '+(x/100).toFixed(2)+' $'+(bal?' ('+Math.round(x/bal)+' % de '+bal+' $)':'')+'. Ne pas prendre ce trade.</p>'}
+ let j=null;try{if(localStorage.getItem('jrc'))j=jRisk().eq}catch(e){}
+ if(j>0&&Math.abs(j-bal)>.01*j){const v=+j.toFixed(2);h+='<p class="note dn">⚠ Taille calculée pour '+bal+' $ (onglet Position), mais votre Journal indique '+v+' $. <button class="btn ghost" type="button" id="pk_cap" data-v="'+v+'">Calculer avec '+v+' $</button></p>'}
+ return h}
 const rdOrig=renderDecision;
 window.renderDecision=function(){rdOrig();const el=$('pk_body');if(!el||!$('pk').classList.contains('on')||!S.candles.length)return;
  const dir=(el.querySelector('#pk_dir .on')||{dataset:{}}).dataset.d||'long';let r=null;try{r=propose(dir)}catch(e){}
  const box=document.createElement('div');box.id='pk_prop';
  if(!r){box.innerHTML='<p class="note">Pas assez de données pour proposer un plan.</p>'}else{const d=pd(),pip=pipSize(S.pair),p=r.pl,c=r.c;
-  const bad=r.wait||r.wide||c.rr<1.5||r.blk.filter(x=>!/Heure|Données|Limites/.test(x.t)).length>0;
-  const v=r.wait?['Attendre : pas de bonne entrée maintenant','dn']:bad?['Plan imparfait : voir les points ci-dessous','']:['Plan cohérent selon l\'analyse','up'];
+  const bad=r.wait||r.wide||c.rr<1.5,stop=r.wait||r.blk.length>0;
+  const v=r.wait?['Attendre : pas de bonne entrée maintenant','dn']:r.blk.length?['Conditions non remplies : ne pas entrer maintenant','dn']:bad?['Plan imparfait : voir les points ci-dessous','']:['Plan cohérent selon l\'analyse','up'];
   box.innerHTML='<div class="ph" style="margin-top:14px;border:0;padding-left:0">Proposition du site ('+(dir==='long'?'achat':'vente')+')</div><div class="verdict"><b class="'+v[1]+'">'+v[0]+'</b></div>'+pkNote()+'<div class="rows">'
    +row('Entrée'+(r.wait?' (non conseillée maintenant)':r.limit?' (ordre limite)':' (au prix actuel)'),r.limit?'attendre que le prix revienne':'prix actuel',fmt(p.entry,d))
    +row('Stop loss',ecart(Math.abs(p.entry-p.sl),pip,1)+'',fmt(p.sl,d),'dn')
    +row('Objectif (TP)','RR 1:'+c.rr.toFixed(2),fmt(p.tp,d),'up')
-   +row('Taille conseillée','selon votre capital et % de risque (onglet Position)',c.size||'—')
-   +row('Conditions de la liste',r.ok+' sur '+r.tot+' remplies',r.blk.length?r.blk.length+' bloquante(s)':'aucune bloquante',r.blk.length?'dn':'up')+'</div>'
+   +row('Taille conseillée','<small>risque '+c.risk.toFixed(2)+' $ ('+(+$('pl_risk').value||0)+' % de '+(+$('pl_bal').value||0)+' $, onglet Position)</small>',c.size==='0.00 lot'?'aucune':c.size||'—')
+   +row('Conditions de la liste',r.ok+' sur '+r.tot+' remplies',r.blk.length?r.blk.length+' bloquante(s)':'aucune bloquante',r.blk.length?'dn':'up')+'</div>'+capAvert(p,c)
    +'<ul class="note" style="padding-left:18px;margin:8px 0">'+r.why.map(x=>'<li>'+x+'</li>').join('')+(r.blk.length?'<li><b>Bloquant : </b>'+r.blk.map(x=>x.t).join(' ; ')+'</li>':'')+'</ul>'
-   +'<button class="btn'+(r.wait?' ghost':'')+'" id="pk_draw" type="button">'+(r.wait?'Dessiner quand même (déconseillé)':'Dessiner ce plan sur le graphique')+'</button>'
+   +'<button class="btn'+(stop?' ghost':'')+'" id="pk_draw" type="button">'+(stop?'Dessiner quand même (déconseillé)':'Dessiner ce plan sur le graphique')+'</button>'
    +'<p class="note">Un stop plus large évite le bruit mais fait perdre plus quand il est touché : c\'est la taille de position qui s\'ajuste, pas le stop. Aucune méthode n\'évite tous les stops.</p>';
-  el.appendChild(box);const b=$('pk_draw');if(b)b.onclick=()=>{addPlan({...p});tabTo('p3');requestDraw()};return}
+  el.appendChild(box);const b=$('pk_draw');if(b)b.onclick=()=>{addPlan({...p});tabTo('p3');requestDraw()};
+  const bc=$('pk_cap');if(bc)bc.onclick=()=>{$('pl_bal').value=bc.dataset.v;$('pl_bal').oninput();renderDecision()};
+  if(stop&&window.carteAttente)try{el.appendChild(window.carteAttente(dir))}catch(e){console.error(e)}
+  return}
  el.appendChild(box)};
 /* alerte sur le plan lui-même (onglet Position + graphique) */
 const rp2=renderPlan;
@@ -1989,6 +2023,7 @@ window.renderPlan=function(){rp3();try{let el=$('pl_cons');if(!el){el=document.c
  if(S.pair.bin){if(S.pair.s.startsWith('BTC')&&c.risk/c.ds<.01)petit(.01,.01*c.ds,'Si votre courtier impose au moins 0,01 BTC')}
  else if(c.size==='0.00 lot'){const x=pertePar1Lot(S.pair,c.ds,pl.entry);if(x)petit(.01,.01*x,'Même avec le plus petit lot (0,01)')}
  if(pl.sl0!=null&&c.ds>Math.abs(pl.entry-pl.sl0)*1.05&&planOut(pl).state==='run')L.push('⚠ Stop éloigné depuis la création du plan : ne l\'éloignez pas après l\'entrée.');
+ {let j=null;try{if(localStorage.getItem('jrc'))j=jRisk().eq}catch(e){}if(j>0&&Math.abs(j-bal)>.01*j)L.push('⚠ Taille calculée pour '+n(bal)+' $ : votre Journal indique '+n(j)+' $. Changez le capital ci-dessus si c\'est le bon.')}
  if(!L.length&&at&&c.ds>=at*1.49)L.push('✔ Stop, gain visé et risque respectent les repères.');
  el.textContent=L.join('\n')}catch(e){}};
 
@@ -2221,7 +2256,7 @@ function rbScanRender(res,tf){const rank=x=>x.signal?0:x.r&&x.r.usable?1:x.r?2:3
 setInterval(()=>{try{rbRender()}catch(e){}},3000);
 setInterval(()=>{try{if(!S.rb.al||S.mode!=='live')return;const r=rbNow();if(!r||!r.signal)return;const g=r.signal,k=[S.pair.s,S.tf,S.rb.rule,S.candles[g.a].t,g.dir].join('|');if(S.rb.fired[k])return;
   const keys=Object.keys(S.rb.fired);if(keys.length>100)keys.slice(0,50).forEach(x=>delete S.rb.fired[x]);S.rb.fired[k]=1;rbSave();
-  fire('Robot : signal '+(g.dir>0?'ACHAT':'VENTE')+' sur '+S.pair.s+' '+S.tf+' (stop '+fmt(g.sl,S.pair.d)+'). Vérifiez l\'onglet Robot.')}catch(e){}},5000);
+  try{window.alRobot(g)}catch(e){fire('Robot : signal '+(g.dir>0?'ACHAT':'VENTE')+' sur '+S.pair.s+' '+S.tf+' (stop '+fmt(g.sl,S.pair.d)+'). Vérifiez l\'onglet Robot.')}}catch(e){}},5000);
 
 /* ===== Contexte : force des devises (banques centrales), grands fonds (CFTC), actualités géopolitiques (GDELT) ===== */
 const CX_NAMES={USD:'dollar américain',EUR:'euro',GBP:'livre sterling',JPY:'yen',CHF:'franc suisse',CAD:'dollar canadien',AUD:'dollar australien',NZD:'dollar néo-zélandais',XAU:'or',XAG:'argent métal',BTC:'bitcoin',WTI:'pétrole (WTI)',US30:'Dow Jones',NAS100:'Nasdaq 100',SPX500:'S&P 500'};
@@ -2569,7 +2604,8 @@ async function mxEval(p){const data=await mxDeep(p),C=data.m15;if(C.length<200||
 /* Trade suivi : entrée, stop, objectif et lot figés à la création. */
 function mxOpenTrade(x){if(MX.open.some(t=>t.k===x.p.s+'|'+x.t)||MX.hist.some(t=>t.k===x.p.s+'|'+x.t))return;
  const pl=x.r.pl;MX.open.push({k:x.p.s+'|'+x.t,s:x.p.s,d:x.d,e:pl.e,sl:pl.sl,tp:pl.tp,rr:pl.rr,risk:pl.risk,spr:x.r.spr,lots:x.lots,score:x.r.cf.n,at:Date.now()/1000|0,seen:x.t+900,be:(MX.cfg.anti||{}).be?1:0,why:x.r.cf.list.filter(c=>c.ok).map(c=>c.tf+' '+c.label)});mxSave();
- fire('Robot : '+(x.d>0?'ACHAT':'VENTE')+' '+x.p.s+' · entrée '+fmt(pl.e,x.p.d)+' · stop '+fmt(pl.sl,x.p.d)+' · objectif '+fmt(pl.tp,x.p.d)+' · '+x.lots+(x.p.bin?' unités':' lot'))}
+ const m=fire('Robot : '+(x.d>0?'ACHAT':'VENTE')+' '+x.p.s+' · entrée '+fmt(pl.e,x.p.d)+' · stop '+fmt(pl.sl,x.p.d)+' · objectif '+fmt(pl.tp,x.p.d)+' · '+x.lots+(x.p.bin?' unités':' lot'));
+  if(window.alRecord)window.alRecord({src:'mx',key:x.p.s+'|'+x.t,pair:x.p.s,tf:'15m',d:x.d,e:pl.e,sl:pl.sl,tp:pl.tp,msg:m})}
 async function mxTrack(){for(const t of[...MX.open]){const p=mxPair(t.s);if(!p||!mxCanLoad(p))continue;try{const data=await mxLoad(p),o=mxOpts(p,t.e);
   for(const b of data.m15){if(b.t<t.seen)continue;const x=RBX.exitOn(t,b,false);t.seen=b.t+900;
    if(x!=null){const r=(t.d*(x-t.e)-o.comm(t.e))/t.risk;MX.hist.push({...t,x,r,tx:b.t});MX.open=MX.open.filter(y=>y!==t);fire('Robot : trade '+t.s+' terminé, '+(r>0?'objectif atteint':x===t.e?'sorti au point mort':'stop touché')+' ('+r.toFixed(2)+' R)');break}if(t.be)RBX.breakEven(t,b)}mxSave()}catch(e){}}}
@@ -2762,7 +2798,8 @@ function axLive(x){const o={why:[],warn:[],size:null,px:null,stop:null,fee:null,
  return o}
 const axGo=(x,v)=>!x.err&&!!x.sig&&x.P.st!=='paper'&&!(v||axLive(x)).why.length;
 function axNotify(x){if(!AX.cfg.al||x.err||!x.sig)return;const v=axLive(x);if(!axGo(x,v))return;const e=AX.seen.find(e=>e.k===x.p.s+'|'+x.sig.t);if(!e||e.al)return;e.al=1;axSave();
- fire('Robot adapté : '+(x.sig.d>0?'ACHAT ':'VENTE ')+x.p.s+' · entrée ~'+fmt(v.px,x.p.d)+' · stop '+fmt(v.stop,x.p.d)+' · valable jusqu\'au '+axDM(x.until))}
+ const m=fire('Robot adapté : '+(x.sig.d>0?'ACHAT ':'VENTE ')+x.p.s+' · entrée ~'+fmt(v.px,x.p.d)+' · stop '+fmt(v.stop,x.p.d)+' · valable jusqu\'au '+axDM(x.until));
+  if(window.alRecord)window.alRecord({src:'ax',key:x.p.s+'|'+x.sig.t,pair:x.p.s,tf:'4h',d:x.sig.d,e:v.px,sl:v.stop,tp:null,msg:m})}
 const axList=()=>[...new Set([S.pair.s,...AX.cfg.watch])].map(mxPair).filter(p=>p&&mxCanLoad(p));
 async function axRun(list){if(AX.busy)return;AX.busy=1;try{for(const p of list){AX.msg='Analyse de '+p.s+'…';axRender();
    try{const x=await axEval(p);AX.res[p.s]=x;if(!x.err)axNotify(x)}catch(e){AX.res[p.s]={p,P:axProf(p),err:e.message||'données indisponibles',at:Date.now()}}}
@@ -3055,6 +3092,142 @@ const anVieux=()=>{const s=S.pair.bin?300:900,f=ms=>Math.floor((ms/1000-5)/s);re
   if(vu!==S.pair.s){vu=S.pair.s;anRender();if(S.an.pair!==S.pair.s)anRun();return}
   if(S.pair.bin&&anVieux())return void anRun();
   const m=Math.floor(Date.now()/6e4);if(m!==min){min=m;anRender()}},2000)})();
+
+/* ===== Entrée en attente des conditions, et résultats des alertes ===== */
+(function(){
+const nowS=()=>Date.now()/1000;
+const liveOK=()=>S.mode==='live'&&S.ready===S.pair.s+'|'+S.tf&&S.candles.length>80;
+const urgence=()=>{try{return axStops()}catch(e){return[]}};
+const prouve=p=>{try{return axProf(p).f>0}catch(e){return false}};
+const rTxt=v=>(v>=0?'+':'')+v.toFixed(2).replace('.',',')+' R';
+/* résultat en R, spread, commission et nuits de l'actif déduits */
+const netR=(p,r,x,tx)=>{const k=axCost(p),ds=Math.abs(r.e-r.sl),n=Math.max(0,Math.floor(tx/86400)-Math.floor(r.at/86400));return ds?(r.d*(x-r.e)-k.cost(r.e)-n*k.swap(r.e,r.d))/ds:0};
+function juge(dir,pl){let it=[];try{it=dkItems(dir,pl)}catch(e){}return{blk:bloquantes(it).map(x=>x.t).concat(urgence()),ok:it.filter(x=>x.ok===true).length,tot:it.filter(x=>x.ok!==null).length}}
+
+/* ---------- 1. Entrée en attente : niveau où les conditions de prix sont remplies (repli, sinon cassure) ---------- */
+function condPlan(dir){const C=S.candles,N=C.length,at=atrOf(C);if(N<60||!at)return null;
+ const long=dir==='long',d=long?1:-1,px=C[N-1].c,D=closedC(),atT=sec()<3600?atrOf(aggC(D,3600))||atrOf(D):atrOf(D);
+ const rec=C.slice(-20),ref=long?Math.min(...rec.map(c=>c.l)):Math.max(...rec.map(c=>c.h)),sw=swings(C.slice(-300)),mur=(long?sw.L:sw.H).slice(-1)[0],obs=(long?sw.H:sw.L).map(x=>x.p);
+ const essai=(v,type,n)=>{if(obstacleDevant(C,dir,v,at)!=null||d*(v-ref)>2.5*atT)return null;const lv=planLevels(C,dir,v,at),rr=Math.abs(lv.tp-v)/lv.dist;if(lv.dist<.9*at||lv.dist>3.5*at||rr<1.49)return null;return{type,n,entry:v,sl:lv.sl,tp:lv.tp,rr}};
+ const repli=[...levelCands(C,dir,sw),{v:ref+d*2.45*atT,n:'limite d\'entrée tardive'},...obs.map(o=>({v:o-d*1.02*at,n:'1 ATR avant l\'obstacle'}))]
+  .filter(c=>d*(px-c.v)>.2*at&&Math.abs(px-c.v)<=5*at&&(!mur||d*(c.v-mur.p)>0)).sort((a,b)=>Math.abs(a.v-px)-Math.abs(b.v-px));
+ for(const c of repli){const r=essai(c.v,'repli',c.n);if(r)return r}
+ for(const o of obs.filter(o=>d*(o-px)>0).sort((a,b)=>Math.abs(a-px)-Math.abs(b-px))){const v=o+d*.1*at;if(Math.abs(v-px)<=4*at){const r=essai(v,'cassure','cassure de '+fmt(o,pd()));if(r)return r}}
+ return null}
+/* Valable jusqu'à la fin de la prochaine séance liquide (17h GMT) sur les petites unités, 48 bougies sinon. */
+function condExp(now,tf){if(S.pair.bin)return Math.floor(now+Math.max(86400,48*tf));
+ if(tf<=3600){let t=Math.floor(now/86400)*86400+17*3600;while(t<now+6*3600||[0,6].includes(new Date(t*1000).getUTCDay()))t+=86400;return t}
+ return Math.floor(now+48*tf+2*86400)}
+function dessiner(cp,dir){const C=S.candles,c=C[C.length-1],now=nowS(),tf=sec();
+ addPlan({side:dir,t:c.t,entry:cp.entry,sl:cp.sl,tp:cp.tp,kind:'cond',w:{st:'wait',tf,c:now,exp:condExp(now,tf),type:cp.type,seen:{t:c.t,h:c.h,l:c.l,c:c.c,at:now}}});
+ tabTo('p3');renderPlan();requestDraw()}
+window.carteAttente=function(dir){const d=pd(),pip=pipSize(S.pair),box=document.createElement('div');box.id='pk_wait';
+ const titre='<div class="ph" style="margin-top:14px;border:0;padding-left:0">Entrée en attente des conditions ('+(dir==='long'?'achat':'vente')+')</div>';
+ if(!liveOK()){box.innerHTML=titre+'<p class="note">Disponible seulement avec des prix réels en direct.</p>';return box}
+ const cp=condPlan(dir);
+ if(!cp){box.innerHTML=titre+'<p class="note">Aucun niveau d\'attente valable pour le moment : ni repli ni cassure ne respecte les conditions de prix (obstacle, entrée tardive, stop, gain visé). Attendre.</p>';return box}
+ const C=S.candles,virt={side:dir,t:C[C.length-1].t,entry:cp.entry,sl:cp.sl,tp:cp.tp},c=planCalc(virt),j=juge(dir,virt),px=C[C.length-1].c,at=atrOf(C);
+ const deja=(S.pls[S.pair.s]||[]).some(p=>p.w&&p.w.st==='wait'&&p.side===dir&&p.w.tf===sec()&&Math.abs(p.entry-cp.entry)<.3*at);
+ box.innerHTML=titre+pkNote()+'<div class="rows">'
+  +row('Entrée ('+(cp.type==='repli'?'au repli':'à la cassure')+')','<small>'+cp.n+' · à '+ecart(Math.abs(px-cp.entry),pip,1)+' du prix</small>',fmt(cp.entry,d))
+  +row('Stop loss','<small>'+ecart(Math.abs(cp.entry-cp.sl),pip,1)+'</small>',fmt(cp.sl,d),'dn')
+  +row('Objectif (TP)','<small>RR 1:'+c.rr.toFixed(2)+'</small>',fmt(cp.tp,d),'up')
+  +row('Taille conseillée','<small>risque '+c.risk.toFixed(2)+' $</small>',c.size==='0.00 lot'?'aucune':c.size)+'</div>'
+  +'<p class="note">'+(j.blk.length?'<b>Manque encore : </b>'+j.blk.join(' ; ')+'.':'Les autres conditions sont remplies : il manque seulement le prix.')+'</p>'
+  +'<button class="btn" id="pk_cond" type="button"'+(deja?' disabled':'')+'>'+(deja?'Déjà sur le graphique':'Dessiner l\'entrée en attente')+'</button>'
+  +'<p class="note">L\'entrée n\'est déclenchée (avec alerte) que si le prix touche ce niveau ET qu\'aucune condition ne bloque à ce moment. Gardez le site ouvert sur '+S.pair.s+' '+S.tf+' : il ne peut rien vérifier s\'il est fermé. N\'ouvrez l\'ordre chez le courtier qu\'à l\'alerte.</p>';
+ const b=box.querySelector('#pk_cond');if(b&&!deja)b.onclick=()=>dessiner(cp,dir);
+ return box};
+function annuler(pl,k,why){pl.w.st='off';pl.w.why=why;fire('Entrée en attente '+k+' annulée : '+why+'.',true)}
+/* Examine le chemin du prix depuis la dernière vérification ; retourne 1 si l'état a changé. */
+function surveiller(pl,k,now){const w=pl.w,C=S.candles,N=C.length,c=C[N-1],s=w.seen,long=pl.side==='long';
+ if(c.t<s.t||now-c.t>3*w.tf)return 0;
+ const trou=now-s.at>Math.max(3*w.tf,180);let lo=Math.min(c.c,s.c),hi=Math.max(c.c,s.c),tc=null;
+ for(let i=N-1;i>=0&&C[i].t>=s.t;i--){const b=C[i],neuf=b.t>s.t;
+  if(neuf||b.l<s.l)lo=Math.min(lo,b.l);if(neuf||b.h>s.h)hi=Math.max(hi,b.h);
+  if(!tc&&b.l<=pl.entry&&b.h>=pl.entry)tc=b}
+ const touche=lo<=pl.entry&&hi>=pl.entry,sl=long?lo<=pl.sl:hi>=pl.sl,tp=long?hi>=pl.tp:lo<=pl.tp,old=s;
+ w.seen={t:c.t,h:c.h,l:c.l,c:c.c,at:now};
+ if(!trou&&touche&&tc){const j=juge(pl.side,pl),heure=new Date(now*1000).toISOString().slice(11,16);
+  if(!j.blk.length&&j.tot&&j.ok/j.tot>=.6){w.st='on';w.on=Math.floor(now);w.note='';pl.from=Math.max(tc.t,w.c);
+   pl.x0=tc.t===old.t?{t:tc.t,h:old.h,l:old.l}:{t:tc.t,h:-1e12,l:1e12};pl.chk={ok:j.ok,tot:j.tot,blk:0};
+   const m=fire('Conditions remplies : ENTRÉE '+(long?'ACHAT ':'VENTE ')+k+' '+S.tf+' à '+fmt(pl.entry,pd())+' · stop '+fmt(pl.sl,pd())+' · objectif '+fmt(pl.tp,pd())+' ('+j.ok+'/'+j.tot+' conditions)');
+   alRecord({src:'cond',pair:k,tf:S.tf,d:long?1:-1,e:pl.entry,sl:pl.sl,tp:pl.tp,blk:[],msg:m,at:pl.from,x0:pl.x0});return 1}
+  w.note='touchée à '+heure+' GMT sans les conditions : '+(j.blk.length?j.blk.join(', '):j.ok+' points sur '+j.tot+' seulement');
+  if(w.vu!==c.t){w.vu=c.t;fire('Entrée en attente '+k+' '+w.note+'.',true)}}
+ if(sl){annuler(pl,k,'le stop a été atteint avant l\'entrée');return 1}
+ if(tp){annuler(pl,k,'l\'objectif a été atteint sans l\'entrée');return 1}
+ return touche?1:0}
+let dernier=0;
+function condTick(){if(S.mode!=='live'&&S.mode!=='sim')return;const now=nowS();let ch=0,vu=0;
+ for(const k of Object.keys(S.pls))for(const pl of S.pls[k]){const w=pl.w;if(!w||w.st!=='wait')continue;
+  if(now>w.exp){annuler(pl,k,'durée dépassée sans que les conditions soient réunies');ch=1;continue}
+  if(k!==S.pair.s||sec()!==w.tf||!liveOK())continue;vu=1;try{ch|=surveiller(pl,k,now)}catch(e){console.error(e)}}
+ if(ch||(vu&&now-dernier>30)){dernier=now;savePl()}
+ if(ch){try{renderPlan()}catch(e){}requestDraw()}}
+setInterval(condTick,2000);
+
+/* ---------- 2. Résultats des signaux d'alerte ---------- */
+let AL=[];try{AL=JSON.parse(localStorage.getItem('alsig')||'[]')}catch(e){}if(!Array.isArray(AL))AL=[];
+const alsv=()=>save('alsig',AL);
+window.alRecord=function(o){AL.push({at:nowS(),st:'open',r:null,...o});if(AL.length>300)AL=AL.slice(-300);alsv()};
+/* Signal avec niveaux fixes : conditions vérifiées au moment de l'alerte, son seulement si elles sont remplies (réglable). */
+function emettre(src,d,e,sl,tp,titre,extra){const C=S.candles,c=C[C.length-1],dir=d>0?'long':'short',j=juge(dir,{side:dir,t:c.t,entry:e,sl,tp}),f=v=>fmt(v,pd());
+ const msg=titre+' : '+(d>0?'ACHAT ':'VENTE ')+S.pair.s+' '+S.tf+' · entrée ~'+f(e)+' · stop '+f(sl)+' · objectif '+f(tp)+(prouve(S.pair)?'':' · actif non prouvé gagnant')+(j.blk.length?' · ⚠ conditions NON remplies ('+j.blk.join(', ')+') : ne pas entrer':' · conditions remplies ('+j.ok+'/'+j.tot+')');
+ const m=fire(msg,j.blk.length>0&&!!S.al.cfg.strict);
+ alRecord({src,pair:S.pair.s,tf:S.tf,d,e,sl,tp,blk:j.blk,msg:m,x0:{t:c.t,h:c.h,l:c.l},...extra})}
+window.alSignal=function(s){const C=S.candles,Cs=C.slice(0,-1),at=atrOf(Cs);if(!at)return;const px=C[C.length-1].c,lv=planLevels(Cs,s>0?'long':'short',px,at);emettre('rs',s>0?1:-1,px,lv.sl,lv.tp,'Signal Ichimoku RS')};
+window.alRobot=function(g){emettre('rb',g.dir,g.px,g.sl,g.tp,'Robot : signal',{hold:RB_HOLD})};
+/* Entrée au prix de l'alerte, stop compté avant l'objectif dans la même bougie, ouverture au-delà du stop = sortie à l'ouverture. */
+function evalFixe(r,C,s){let i=0;while(i<C.length&&C[i].t+s<=r.at)i++;if(i>=C.length)return null;if(C[i].t>r.at+2*s&&i===0)return{old:1};
+ const d=r.d,hold=r.hold||100;let n=0;
+ for(let j=i;j<C.length;j++){const b=C[j];let h=b.h,l=b.l,x=null;
+  if(b.t<=r.at){const x0=r.x0&&r.x0.t===b.t?r.x0:null;h=x0&&b.h>x0.h?b.h:Math.max(r.e,b.c);l=x0&&b.l<x0.l?b.l:Math.min(r.e,b.c)}
+  else if(d*(b.o-r.sl)<=0)x=b.o;
+  if(x==null){if(d>0?l<=r.sl:h>=r.sl)x=r.sl;else if(d>0?h>=r.tp:l<=r.tp)x=r.tp}
+  if(x!=null)return{x,tx:b.t,st:d*(x-r.e)>0?'win':'loss'};
+  if(b.t>r.at&&++n>=hold&&j<C.length-1)return{x:b.c,tx:b.t,st:'exp'}}
+ return{x:C[C.length-1].c,tx:C[C.length-1].t,open:1}}
+window.evalFixe=evalFixe;
+const CA={};let alBusy=0;
+async function alEval(){if(alBusy||document.hidden)return;alBusy=1;let ch=0,pris=0;
+ try{for(const r of AL){if(r.st!=='open')continue;const p=PAIRS.find(y=>y.s===r.pair);if(!p)continue;
+   if(r.src==='mx'){const h=MX.hist.find(h=>h.k===r.key);if(h){r.st=h.r>0?'win':'loss';r.r=h.r;ch=1}else if(!MX.open.some(o=>o.k===r.key)&&nowS()-r.at>600){r.st='na';r.r=null;ch=1}continue}
+   if(r.src==='ax'){const e=AX.seen.find(e=>e.k===r.key);if(e&&e.r!=null){r.st=e.r>0?'win':'loss';r.r=e.r;ch=1}else if(nowS()-r.at>30*86400){r.st='na';r.r=null;ch=1}continue}
+   const s=TFS[r.tf];if(!s)continue;let C=null;
+   if(r.pair===S.pair.s&&r.tf===S.tf&&liveOK()&&S.candles[0].t<=r.at)C=S.candles;
+   else{const k=r.pair+'|'+r.tf,e=CA[k];
+    if((!e||Date.now()-e.ts>(p.bin?60000:300000))&&!pris){pris=1;let D=null;try{D=await rbFetch(p,r.tf,Math.min(1000,Math.ceil((nowS()-r.at)/s)+10))}catch(x){}CA[k]={ts:Date.now(),C:D&&D.length?D:(e?e.C:null)}}
+    C=CA[k]&&CA[k].C}
+   if(!C)continue;const o=evalFixe(r,C,s);if(!o)continue;
+   if(o.old){if(nowS()-r.at>900*s){r.st='na';r.r=null;ch=1}continue}
+   r.r=netR(p,r,o.x,o.tx);if(!o.open){r.st=o.st;r.tx=o.tx}ch=1}}
+ finally{alBusy=0}
+ if(ch){alsv();const pa=$('pa');if(pa&&pa.classList.contains('on'))renderAlerts()}}
+setInterval(()=>{alEval().catch(()=>{})},10000);setTimeout(()=>{alEval().catch(()=>{})},5000);
+function badge(r){return r.st==='win'?['✔ GAGNÉ '+rTxt(r.r),'up']:r.st==='loss'?['✖ PERDU '+rTxt(r.r),'dn']:r.st==='exp'?['⌛ fermé après '+(r.hold||100)+' bougies : '+rTxt(r.r),r.r>0?'up':'dn']:r.st==='na'?['résultat invérifiable','']:['⏳ en cours'+(r.r!=null?' ('+rTxt(r.r)+' pour l\'instant)':''),'']}
+function peindre(){const log=$('al_log');if(!log)return;const par=new Map(AL.map(r=>[r.msg,r]));
+ [...log.children].forEach(el=>{const txt=el.textContent,r=par.get(txt),b=document.createElement('div');b.style.fontWeight='600';
+  if(r){const [t,c]=badge(r);b.className=c;b.textContent=t+(r.blk&&r.blk.length?' · conditions non remplies':'')}
+  else if(/Signal Ichimoku RS|Robot : (ACHAT|VENTE|signal)|Robot adapté/.test(txt)){b.textContent='non suivi (alerte d\'avant cette mise à jour)'}
+  else return;el.appendChild(b)});
+ let box=$('al_res');if(!box){box=document.createElement('div');box.id='al_res';log.after(box)}
+ const fini=AL.filter(r=>['win','loss','exp'].includes(r.st)&&r.r!=null);
+ const L=(t,a)=>{const n=a.length,w=a.filter(r=>r.r>0).length,R=a.reduce((s,r)=>s+r.r,0);return row(t,'<small>'+n+' terminés · '+w+' gagnés · '+(n-w)+' perdus</small>',rTxt(R),R>=0?'up':'dn')};
+ let h='<div class="ph" style="padding:6px 0;border:0">Résultats des signaux d\'alerte</div>';
+ if(!AL.length)h+='<p class="note">Aucun signal suivi pour l\'instant.</p>';
+ else{h+='<div class="rows">';
+  if(fini.length){const oui=fini.filter(r=>!(r.blk&&r.blk.length)),non=fini.filter(r=>r.blk&&r.blk.length);h+=L('Tous',fini)+(oui.length?L('Conditions remplies',oui):'')+(non.length?L('Conditions non remplies',non):'');
+   [...new Set(fini.map(r=>r.pair))].forEach(p=>{h+=L(p,fini.filter(r=>r.pair===p))})}
+  h+='</div>'+AL.slice(-15).reverse().map(r=>{const [t,c]=badge(r);return'<div class="note">'+jjhh(r.at)+' · '+(r.d>0?'ACHAT ':'VENTE ')+r.pair+' '+r.tf+' · <b class="'+c+'">'+t+'</b></div>'}).join('');
+  h+='<p class="note">1 R = le risque (entrée → stop). Spread, commission et nuits de l\'actif déduits. Stop et objectif dans la même bougie : compté perdu. '+(fini.length<30?'Moins de 30 résultats : cela ne prouve encore rien. ':'')+'Les alertes de prix et d\'annonces ne sont pas des trades : pas de résultat.</p>'}
+ box.innerHTML=h;const st=$('al_strict');if(st)st.checked=!!S.al.cfg.strict}
+const ra=window.renderAlerts;
+window.renderAlerts=function(){ra();try{peindre()}catch(e){console.error(e)}};
+if(S.al.cfg.strict==null)S.al.cfg.strict=1;
+const nf=$('al_notif');if(nf){const l=document.createElement('div');l.className='rsr';l.innerHTML='<span>Sonner seulement si les conditions sont remplies</span><input id="al_strict" type="checkbox">';nf.closest('.rsr').after(l);const st=$('al_strict');st.checked=!!S.al.cfg.strict;st.onchange=e=>{S.al.cfg.strict=e.target.checked?1:0;alSave()}}
+renderAlerts();
+})();
 
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
