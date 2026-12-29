@@ -2480,7 +2480,7 @@ return{H4,D1,P,prep,dayAt,day,levels,signal,follow,replay}})();
 /* ===== Robot multi-unités de temps (D1 / H4 / H1 / M15) : branchement au site ===== */
 const MX={bars:{},res:{},msg:'',busy:0,bt:null,cfg:{score:9,risk:1,ich:1,max:1,watch:['BTC/USDT','ETH/USDT','EUR/USD'],auto:1},open:[],hist:[]};
 try{Object.assign(MX.cfg,JSON.parse(localStorage.getItem('mxc')||'{}'));MX.open=JSON.parse(localStorage.getItem('mxo')||'[]');MX.hist=JSON.parse(localStorage.getItem('mxh')||'[]')}catch(e){}
-const mxSave=()=>{save('mxc',MX.cfg);save('mxo',MX.open);save('mxh',MX.hist.slice(-300))};
+const mxSave=()=>{save('mxc',MX.cfg);save('mxo',MX.open);save('mxh',MX.hist.slice(-3000))};
 const MXT={m15:['15m',900,3],h1:['1h',3600,1],h4:['4h',14400,1],d1:['1D',86400,1]};
 const mxPair=s=>PAIRS.find(p=>p.s===s);
 const mxCanLoad=p=>!!p.bin||!!S.oa.tok||(!!S.key&&!p.oa);
@@ -2615,6 +2615,7 @@ async function mxTrack(){for(const t of[...MX.open]){const p=mxPair(t.s);if(!p||
 async function mxRun(list){if(MX.busy)return;MX.busy=1;try{await mxTrack();const out=[];
   for(const p of list){MX.msg='Analyse de '+p.s+'…';mxRender();try{const x=await mxEval(p);MX.res[p.s]=x;out.push(x)}catch(e){MX.res[p.s]={p,err:e.message||'données indisponibles',at:Date.now()};out.push(MX.res[p.s])}}
   /* le meilleur signal passe en premier ; les suivants sont revérifiés contre le trade ouvert */
+  out.filter(x=>x.signal).forEach(x=>{try{sigMx(x)}catch(e){}});
   out.filter(x=>x.signal).sort((a,b)=>b.r.cf.n-a.r.cf.n||b.r.pl.rr-a.r.pl.rr).forEach(x=>{if(axPos().length<+MX.cfg.max&&mxExposure(x.p,x.d).k===1)mxOpenTrade(x)});
   MX.msg='Dernière analyse : '+new Date().toISOString().slice(11,16)+' GMT.'}finally{MX.busy=0;mxRender()}}
 const mxList=()=>[...new Set([S.pair.s,...MX.cfg.watch])].map(mxPair).filter(p=>p&&mxCanLoad(p));
@@ -2701,7 +2702,7 @@ var AX={bars:{},res:{},msg:'',busy:0,cfg:{risk:.5,max:'un',dd:15,auto:1,al:1,wat
 try{const g=(k,v)=>JSON.parse(localStorage.getItem(k)||v);Object.assign(AX.cfg,g('axc','{}'));AX.open=g('axo','[]');AX.hist=g('axh','[]');AX.seen=g('axn','[]');AX.stop=+g('axs','0')||0;AX.check=+g('axk','0')||0}catch(e){}
 if(![.25,.5,1].includes(+AX.cfg.risk))AX.cfg.risk=.5;if(!['un','mix','deux'].includes(AX.cfg.max))AX.cfg.max='un';if(![10,15,20].includes(+AX.cfg.dd))AX.cfg.dd=15;
 if(!Array.isArray(AX.cfg.watch))AX.cfg.watch=[];['open','hist','seen'].forEach(k=>{if(!Array.isArray(AX[k]))AX[k]=[]});
-const axSave=()=>{save('axc',AX.cfg);save('axo',AX.open);save('axh',AX.hist.slice(-300));save('axn',AX.seen.slice(-200));save('axs',AX.stop);save('axk',AX.check)};
+const axSave=()=>{save('axc',AX.cfg);save('axo',AX.open);save('axh',AX.hist.slice(-300));save('axn',AX.seen.slice(-3000));save('axs',AX.stop);save('axk',AX.check)};
 /* Essais hors site avec le même calcul : [gain moyen par trade en R, nombre de trades], période ancienne puis récente. */
 const AXP={'BTC/USDT':{st:'ok',f:1,a:[.43,232],b:[.32,108]},'ETH/USDT':{st:'ok',f:1,a:[.38,247],b:[.21,122]},'BNB/USDT':{st:'ok',f:1,a:[.43,218],b:[.23,120]},
  'SOL/USDT':{st:'half',f:.5,a:[.39,122],b:[.04,115]},'XRP/USDT':{st:'paper',f:0,a:[.08,184],b:[-.05,122]},'XAU/USD':{st:'ok',f:1,a:[.16,244],b:[.22,138]}};
@@ -2780,7 +2781,7 @@ async function axEval(p){const P=axProf(p),data=await axLoad(p),now=Date.now()/1
   if(d<0&&p.bin)x.warn.push('Vente à découvert : il faut un compte marge ou futures. Sinon ne rien faire');
   const key=p.s+'|'+s.t;if(!AX.seen.some(e=>e.k===key))AX.seen.push({k:key,s:p.s,d,t:s.t,at:now|0,px:x.px,stop:x.px==null?null:x.px-d*s.risk})}
  /* résultat des signaux déjà vus : calculé par la même règle, après coup */
- for(const e of AX.seen)if(e.s===p.s&&e.r==null){const t=R.T.find(t=>t.d===e.d&&t.t>e.t&&t.t<=e.t+3*86400);if(t)e.r=+t.r.toFixed(3)}
+ for(const e of AX.seen)if(e.s===p.s&&e.r==null)sigAx(e,X,cost);
  axSave();return x}
 /* Tout ce qui peut changer après l'analyse est recalculé à chaque affichage : prix, annonces, horaires, capital, trades ouverts, arrêts. */
 function axLive(x){const o={why:[],warn:[],size:null,px:null,stop:null,fee:null,cal:0},s=x.sig;if(!s)return o;
@@ -2874,7 +2875,7 @@ function axTrades(){const el=$('ax_tr');if(!el)return;
  el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(b.dataset.ok){AX.open.splice(+b.dataset.rm,1);axSave();axRender()}else{b.dataset.ok=1;b.textContent='Confirmer le retrait'}})}
 function axHistory(){let h=AX.hist.length?'<div class="rows">'+mxStatRow('Vos trades fermés',RBX.stats(AX.hist))+'</div>':'';
  if(AX.seen.length){const done=AX.seen.filter(e=>e.r!=null),ok=done.filter(e=>(AXP[e.s]||{}).f>0),obs=done.filter(e=>!((AXP[e.s]||{}).f>0));
-  h+='<div class="ph" style="border:0">Signaux vus par le robot (contrôle en direct)</div><div class="rows">'+(ok.length?mxStatRow('Actifs testés : signaux terminés',RBX.stats(ok)):'')+(obs.length?mxStatRow('Observation (fictif) : signaux terminés',RBX.stats(obs)):'')+AX.seen.slice(-6).reverse().map(e=>row(e.s+' · '+(e.d>0?'achat':'vente'),'clôture du '+axDM(e.t+14400)+(e.px!=null?' · vu à '+fmt(e.px,(mxPair(e.s)||{d:2}).d):''),e.r!=null?rbSg(e.r)+' R':'en cours',e.r>0?'up':e.r<0?'dn':'')).join('')+'</div>'}
+  h+='<div class="ph" style="border:0">Signaux vus par le robot (contrôle en direct)</div><div class="rows">'+(ok.length?mxStatRow('Actifs testés : signaux terminés',RBX.stats(ok)):'')+(obs.length?mxStatRow('Observation (fictif) : signaux terminés',RBX.stats(obs)):'')+AX.seen.slice(-6).reverse().map(e=>row(e.s+' · '+(e.d>0?'achat':'vente'),'clôture du '+axDM(e.t+14400)+(e.px!=null?' · vu à '+fmt(e.px,(mxPair(e.s)||{d:2}).d):''),e.r!=null?(e.r>0?'✔ gagné ':'✘ perdu ')+rbSg(e.r)+' R':e.na?'non vérifiable':'en cours',e.r>0?'up':e.r<0?'dn':'')).join('')+'</div>'}
  return h}
 function axProt(){const j=jRisk(),dd=axDD();return row('Capital (Journal)','baisse depuis le plus haut : '+dd.toFixed(1)+' % (arrêt à '+AX.cfg.dd+' %) · aujourd\'hui : '+money(j.t.res),j.eq.toFixed(2)+' $',dd>=AX.cfg.dd||j.hitLoss?'dn':'')}
 function axBar(){const b=$('axstop');if(!b)return;
@@ -3376,6 +3377,104 @@ const nf=$('al_notif');if(nf){const l=document.createElement('div');l.className=
 renderAlerts();
 })();
 
+/*SIG-DEBUT*/
+/* ---------- Historique des signaux : chaque signal annoncé par les robots, puis son résultat (gagné / perdu / en cours) ---------- */
+var SIG={log:[],chk:{},src:'tous',per:'tout',n:20,busy:false,msg:''};
+try{const a=JSON.parse(localStorage.getItem('sigj')||'[]');if(Array.isArray(a))SIG.log=a.filter(x=>x&&x.k&&x.s&&x.t)}catch(e){}
+const sigSave=()=>{if(SIG.log.length>3000)SIG.log=SIG.log.slice(-3000);save('sigj',SIG.log)};
+function sigAdd(o){if(SIG.log.some(x=>x.k===o.k))return;o.at=Date.now()/1000|0;SIG.log.push(o);sigSave();sigRender()}
+
+/* robot « règle sur le graphique » : le signal affiché est noté au moment où il apparaît */
+function sigRb(){if(S.mode!=='live')return;const r=rbNow();if(!r||!r.signal)return;const g=r.signal,t=S.candles[g.a].t;
+ sigAdd({k:['rb',S.pair.s,S.tf,S.rb.rule,t,g.dir].join('|'),src:'rb',s:S.pair.s,tf:S.tf,rule:S.rb.rule,d:g.dir,t,e:g.e,sl:g.sl,tp:g.tp,dist:g.dist,cost:g.cost})}
+/* robot multi-unités de temps : tous ses signaux, même ceux qui ne sont pas suivis */
+function sigMx(x){const pl=x.r.pl;sigAdd({k:'mx|'+x.p.s+'|'+x.t,src:'mx',s:x.p.s,tf:'M15',d:x.d,t:x.t+900,e:pl.e,sl:pl.sl,tp:pl.tp,risk:pl.risk,spr:x.r.spr,be:(MX.cfg.anti||{}).be?1:0,seen:x.t+900})}
+
+/* --- Résultats : chaque robot garde SA règle de sortie, celle de ses essais --- */
+/* Robot adapté (H4) : entrée à l'ouverture de la bougie suivante, stop, puis stop suiveur, frais. */
+function sigAx(e,X,cost){const C=X.C,i=C.findIndex(b=>b.t===e.t);
+ if(i<0){if(C.length&&C[0].t>e.t)e.na=1;return}if(i+1>=C.length)return;
+ const d=e.d,risk=TRN.P.stop*X.a[i],E=C[i+1].o,pos={d,sl:E-d*risk,best:d>0?C[i+1].h:C[i+1].l};e.in=E;
+ for(let j=i+1;j<C.length;j++){const b=C[j];let x=null;
+  if(d>0){if(j>i+1&&b.o<=pos.sl)x=b.o;else if(b.l<=pos.sl)x=pos.sl}else{if(j>i+1&&b.o>=pos.sl)x=b.o;else if(b.h>=pos.sl)x=pos.sl}
+  if(x!=null){const n=Math.floor(b.t/86400)-Math.floor(C[i+1].t/86400),fee=cost.cost(E)+n*cost.swap(E,d);e.r=+((d*(x-E)-fee)/risk).toFixed(3);e.x=x;e.tx=b.t;return}
+  TRN.follow(pos,b,X.a[j])}}
+/* Robot multi-unités : même contrôle M15 que le suivi des trades. */
+async function sigMxRes(e){const h=MX.hist.find(t=>t.k===e.k.slice(3));if(h){e.r=+h.r.toFixed(3);e.x=h.x;e.tx=h.tx;return}
+ const p=mxPair(e.s),now=Date.now()/1000|0,bars=await mxPage(p,'15m',1000,e.seen+990*900<now?e.seen+990*900:0),o=mxOpts(p,e.e),t={d:e.d,e:e.e,sl:e.now??e.sl,tp:e.tp,spr:e.spr,risk:e.risk};
+ if(bars.length&&bars[0].t>e.seen+3*86400){e.na=1;return}
+ for(const b of bars){if(b.t<e.seen||b.t+900>now)continue;const x=RBX.exitOn(t,b,false);e.seen=b.t+900;
+  if(x!=null){e.r=+((t.d*(x-t.e)-o.comm(t.e))/t.risk).toFixed(3);e.x=x;e.tx=b.t;return}if(e.be)RBX.breakEven(t,b)}
+ e.now=t.sl}
+/* Robot « règle sur le graphique » : stop compté avant l'objectif, sortie forcée après RB_HOLD bougies. */
+async function sigRbRes(e){const p=mxPair(e.s),tfs=TFS[e.tf],now=Date.now()/1000|0;let end=e.t+100*tfs;
+ if(!p.bin)for(let u=e.t;u<=end;u+=21600)if(new Date(u*1000).getUTCDay()===6){end+=2*86400;break}
+ const bars=await mxPage(p,e.tf,1000,end<now?end:0),a=bars.findIndex(b=>b.t>=e.t);
+ if(a<0)return;if(bars[a].t>e.t+3*86400||(a===0&&bars[0].t>e.t)){e.na=1;return}
+ for(let j=a;j<bars.length;j++){const c=bars[j];let x=null;
+  if(j>a&&e.d*(c.o-e.sl)<=0)x=c.o;else if(e.d>0?c.l<=e.sl:c.h>=e.sl)x=e.sl;else if(e.d>0?c.h>=e.tp:c.l<=e.tp)x=e.tp;else if(j-a>=RB_HOLD&&c.t+tfs<=now)x=c.c;
+  if(x!=null){e.r=+(e.d*(x-e.e)/e.dist-e.cost).toFixed(3);e.x=x;e.tx=c.t;return}}}
+/* Demande les bougies nécessaires aux signaux encore ouverts (quelques actifs à la fois ; une crypto au plus toutes les 10 min, le forex toutes les heures sauf si on appuie).
+   Les bougies viennent toujours de Binance, Twelve Data ou OANDA, jamais de la simulation : la vérification marche quel que soit le graphique affiché. */
+async function sigCheck(force){if(SIG.busy)return;SIG.busy=true;if(force)SIG.msg='';sigRender();let n=0,nf=0,ko=0,cle=0,plus=0;
+ const now=Date.now(),due=(k,p)=>force||now-(SIG.chk[k]||0)>(p.bin?6e5:36e5),plein=(p,max)=>{if(n>=max||(!p.bin&&nf>=3)){plus++;return true}return false},vieux=(a,b)=>(SIG.chk[a]||0)-(SIG.chk[b]||0),pret=p=>{if(!p)return false;if(!mxCanLoad(p)){cle++;return false}return true};
+ try{
+  for(const s of [...new Set(AX.seen.filter(e=>e.r==null&&!e.na).map(e=>e.s))].sort((a,b)=>vieux('ax'+a,'ax'+b))){const p=mxPair(s);if(!pret(p)||!due('ax'+s,p)||plein(p,6))continue;SIG.chk['ax'+s]=now;n++;if(!p.bin)nf++;
+   try{const data=await axLoad(p),X=TRN.prep(data.h4,data.d1),c=axCost(p);AX.seen.filter(e=>e.s===s&&e.r==null&&!e.na).forEach(e=>sigAx(e,X,c));axSave()}catch(x){ko++}}
+  for(const e of SIG.log.filter(e=>e.r==null&&!e.na).sort((a,b)=>vieux(a.k,b.k))){const p=mxPair(e.s);if(!pret(p)||!due(e.k,p)||plein(p,12))continue;SIG.chk[e.k]=now;n++;if(!p.bin)nf++;
+   try{await(e.src==='mx'?sigMxRes(e):sigRbRes(e))}catch(x){ko++}}
+  sigSave()}finally{if(force){const att=sigAll().filter(x=>x.r==null&&!x.na).length;
+   SIG.msg=(ko?ko+' vérification(s) impossible(s) (connexion, clé ou limite Twelve Data) : réessayez plus tard.':'Vérification faite : '+(att?att+' signal(s) toujours en cours.':'aucun signal en attente.'))+(plus?' Appuyez encore dans une minute pour vérifier la suite.':'')+(cle?' Ajoutez votre clé Twelve Data (bouton Données) pour vérifier le forex.':'')}
+  SIG.busy=false;sigRender()}}
+
+/* --- Affichage --- */
+function sigAll(){const L=[];
+ for(const e of AX.seen)L.push({src:'ax',rob:'Adapté H4',s:e.s,d:e.d,t:e.t+14400,e:e.in??e.px,sl:e.stop,tp:null,r:e.r,na:e.na});
+ const mxK=new Set();
+ for(const e of SIG.log){if(e.src==='mx')mxK.add(e.k.slice(3));L.push({src:e.src,rob:e.src==='mx'?'Multi-unités M15':(RB_RULES[e.rule]||'Règle')+' '+e.tf,s:e.s,d:e.d,t:e.t,e:e.e,sl:e.sl,tp:e.tp,r:e.r,na:e.na})}
+ for(const t of [...MX.hist,...MX.open])if(!mxK.has(t.k))L.push({src:'mx',rob:'Multi-unités M15',s:t.s,d:t.d,t:t.at,e:t.e,sl:t.sl,tp:t.tp,r:t.r,na:0});
+ /* signaux notés par l'onglet Alertes (Ichimoku, entrée en attente, alerte du robot non déjà notée ici) */
+ let AL=[];try{AL=JSON.parse(localStorage.getItem('alsig')||'[]')}catch(e){}
+ for(const a of Array.isArray(AL)?AL:[]){if(!a||!a.pair||!(a.src==='cond'||a.src==='rs'||a.src==='rb'))continue;
+  if(a.src==='rb'&&SIG.log.some(x=>x.src==='rb'&&x.s===a.pair&&x.tf===a.tf&&x.d===a.d&&Math.abs(x.at-a.at)<Math.max(900,2*TFS[a.tf])))continue;
+  const fini=['win','loss','exp'].includes(a.st)&&a.r!=null;
+  L.push({src:'al',rob:({cond:'Entrée en attente',rs:'Alerte Ichimoku',rb:'Alerte robot'})[a.src]+' '+a.tf,s:a.pair,d:a.d,t:Math.floor(a.at),e:a.e,sl:a.sl,tp:a.tp,r:fini?a.r:null,na:a.st==='na'})}
+ return L.sort((a,b)=>b.t-a.t)}
+function sigBilan(L){const fin=L.filter(x=>x.r!=null),g=fin.filter(x=>x.r>0).length;return{n:L.length,fin:fin.length,g,p:fin.length-g,enc:L.filter(x=>x.r==null&&!x.na).length,R:fin.reduce((a,x)=>a+x.r,0),wr:fin.length?g/fin.length:null}}
+const sigR=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',')+' R';
+function sigPeriodes(){const d=new Date(),J=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())/1000;
+ return[['jour','Aujourd\'hui',J],['semaine','Cette semaine',J-((d.getUTCDay()+6)%7)*86400],['mois','Ce mois',Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1000],['an','Cette année',Date.UTC(d.getUTCFullYear(),0,1)/1000],['tout','Depuis le début',0]]}
+function sigRender(){const el=$('sg_out');if(!el||!$('rb').classList.contains('on'))return;
+ const all=sigAll().filter(x=>SIG.src==='tous'||x.src===SIG.src),per=sigPeriodes(),deb=(per.find(x=>x[0]===SIG.per)||per[4])[2],L=all.filter(x=>x.t>=deb),cls=v=>v>0?'up':v<0?'dn':'';
+ $('sg_msg').textContent=SIG.busy?'Vérification des résultats en cours…':SIG.msg;
+ if(!all.length){el.innerHTML='<p class="note">Aucun signal noté pour l\'instant. Ils s\'ajoutent tout seuls quand un robot en donne un, site ouvert.</p>';return}
+ let h='<div class="rows">'+per.map(([k,nom,d0])=>{const b=sigBilan(all.filter(x=>x.t>=d0));return row(nom,b.n+' signal(s) · '+b.g+' gagné(s) · '+b.p+' perdu(s) · '+b.enc+' en cours'+(b.wr!=null?' · '+Math.round(b.wr*100)+' % de réussite':''),b.fin?sigR(b.R):'–',b.fin?cls(b.R):'')}).join('')+'</div>';
+ const par={};for(const x of L)(par[x.s]=par[x.s]||[]).push(x);
+ const P=Object.entries(par).map(([s,v])=>({s,b:sigBilan(v)})).filter(x=>x.b.fin).sort((a,b)=>b.b.R-a.b.R);
+ if(P.length)h+='<div class="ph" style="border:0;padding:8px 0 0">Par paire (période choisie)</div><div class="rows">'+P.map(x=>row(x.s,x.b.fin+' terminé(s) · '+Math.round(x.b.wr*100)+' % de réussite · '+(x.b.fin<20?'trop peu pour conclure':x.b.R/x.b.fin>.1?'gagnante jusqu\'ici':x.b.R/x.b.fin<-.05?'perdante : à éviter':'ni gagnante ni perdante'),sigR(x.b.R),cls(x.b.R))).join('')+'</div>';
+ h+='<div class="ph" style="border:0;padding:8px 0 0">Signaux, du plus récent au plus ancien</div><div class="rows">'+(L.length?L.slice(0,SIG.n).map(x=>{const p=mxPair(x.s),f=v=>v==null?'–':p?fmt(v,p.d):v,
+   st=x.r!=null?(x.r>0?'✔ GAGNÉ ':'✘ PERDU ')+sigR(x.r):x.na?'non vérifiable':'⏳ EN COURS';
+   const an=new Date(x.t*1000).getUTCFullYear();
+   return row((x.d>0?'ACHAT ':'VENTE ')+x.s,(an===new Date().getUTCFullYear()?'':an+' · ')+axDM(x.t)+' · '+x.rob+'<br>entrée '+f(x.e)+' · stop '+f(x.sl)+(x.tp!=null?' · objectif '+f(x.tp):''),st,x.r!=null?cls(x.r):'')}).join(''):'<p class="note">Aucun signal sur cette période.</p>')+'</div>'
+  +(L.length>SIG.n?'<button class="btn ghost" type="button" id="sg_plus">Voir plus ('+(L.length-SIG.n)+')</button>':'');
+ el.innerHTML=h;const pl=$('sg_plus');if(pl)pl.onclick=()=>{SIG.n+=30;sigRender()}}
+function sigCsv(){const t=['date GMT;robot;paire;sens;entrée;stop;objectif;résultat;R'].concat(sigAll().map(x=>[new Date(x.t*1000).toISOString().slice(0,16).replace('T',' '),x.rob,x.s,x.d>0?'achat':'vente',x.e??'',x.sl??'',x.tp??'',x.r!=null?(x.r>0?'gagné':'perdu'):x.na?'non vérifiable':'en cours',x.r??''].join(';'))).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='signaux-edezfx.csv';document.body.appendChild(a);a.click();a.remove()}
+(function(){const pane=$('rb');if(!pane)return;const box=document.createElement('div');box.id='sg_box';box.className='axkeep';box.style.cssText='display:flex;flex-direction:column;gap:8px';
+ const opt=(a)=>a.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('');
+ box.innerHTML='<div class="verdict" style="font-size:16px">Historique des signaux<small>chaque signal des robots : gagné, perdu ou en cours</small></div>'
+  +'<p class="note">R = résultat compté en nombre de fois la somme risquée : +2 R = gagné deux fois le risque, −1 R = risque perdu. Calculé avec la règle du robot (frais compris) : ce n\'est pas votre compte (vos trades réels sont dans l\'onglet Journal).</p>'
+  +'<label class="rsr"><span>Robot</span><select id="sg_src">'+opt([['tous','Tous'],['ax','Adapté H4'],['mx','Multi-unités M15'],['rb','Règle graphique'],['al','Alertes (Ichimoku, en attente)']])+'</select></label>'
+  +'<label class="rsr"><span>Liste : période</span><select id="sg_per">'+opt([['tout','Tout'],['jour','Aujourd\'hui'],['semaine','Semaine'],['mois','Mois'],['an','Année']])+'</select></label>'
+  +'<button class="btn ghost" type="button" id="sg_go">Vérifier les résultats</button><p class="note" id="sg_msg"></p><div id="sg_out" style="display:flex;flex-direction:column;gap:8px"></div>'
+  +'<button class="btn ghost" type="button" id="sg_csv">Télécharger l\'historique (CSV)</button>';
+ pane.appendChild(box);
+ $('sg_src').onchange=e=>{SIG.src=e.target.value;SIG.n=20;sigRender()};$('sg_per').onchange=e=>{SIG.per=e.target.value;SIG.n=20;sigRender()};
+ $('sg_go').onclick=()=>sigCheck(true);$('sg_csv').onclick=sigCsv;
+ document.querySelector('.tabs button[data-p="rb"]').addEventListener('click',()=>setTimeout(()=>{sigRender();sigCheck(false)},0));
+ setInterval(()=>{try{sigRb()}catch(e){}},5000);
+ setInterval(()=>{try{if($('rb').classList.contains('on')&&!document.hidden){sigRender();sigCheck(false)}}catch(e){}},60000)})();
+/*SIG-FIN*/
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
 
