@@ -1862,7 +1862,7 @@ function dkItems(dir,plO){const C=S.candles,N=C.length,px=C[N-1].c,d=pd(),it=[],
   if(aP)add(c.ds>=aP*.9,'Stop au moins égal à l\'ATR',ecart(c.ds,pip,1)+' pour un ATR de '+ecart(aP,pip,1)+''+(c.ds<aP*.9?' : stop trop proche, il sera touché par le simple bruit du marché':''),true)}
  else if(pl)add(aP?Math.abs(pl.entry-pl.sl)>=aP*.9:null,'Plan de position sans objectif (stop suiveur)',aP?'stop à '+ecart(Math.abs(pl.entry-pl.sl),pip,1)+' pour un ATR de '+ecart(aP,pip,1):'ATR indisponible');
  else add(null,'Plan de position','dessinez un plan (▲ Achat / ▼ Vente) pour vérifier le RR et le stop');
- {const ent=pl&&pl.entry!=null?pl.entry:px;if(at){const opp=obstacleDevant(C,dir,ent,atrOf(C)||at);
+ {const ent=pl&&pl.entry!=null?pl.entry:px;if(at){const opp=obstacleDevant(C,dir,ent,atrOf(D)||at);
   add(opp==null,dir==='long'?'Pas d\'achat collé sous une résistance':'Pas de vente collée sur un support',opp!=null?'un obstacle à '+fmt(opp,d)+' est à moins d\'1 ATR : le prix risque d\'être repoussé':'aucun sommet/creux proche devant vous',true);
   const rec=C.slice(-20),ext=dir==='long'?ent-Math.min(...rec.map(c=>c.l)):Math.max(...rec.map(c=>c.h))-ent,atn=sec()<3600?' ATR 1h':' ATR';
   add(ext<=2.5*at,'Pas d\'entrée tardive',ext>2.5*at?'le prix a déjà bougé de '+ecart(ext,pip,0)+' ('+fmt(ext/at,1)+atn+') : attendez un repli':'mouvement récent : '+fmt(ext/at,1)+atn,true)}}
@@ -1960,12 +1960,12 @@ const tb=document.querySelector('.tabs button[data-p="pj"]');if(tb)tb.addEventLi
 function propose(dir){const C=S.candles,N=C.length;if(N<60)return null;const at=atrOf(C),px=C[N-1].c,long=dir==='long',pip=pipSize(S.pair);if(!at)return null;
  const sw=swings(C.slice(-300)),cand=levelCands(C,dir,sw);
  const rec=C.slice(-20),ext=long?px-Math.min(...rec.map(c=>c.l)):Math.max(...rec.map(c=>c.h))-px;
- const blocked=obstacleDevant(C,dir,px,at)!=null;
+ const atK=atrOf(closedC())||at,blocked=obstacleDevant(C,dir,px,atK)!=null;
  const near=cand.filter(c=>long?(c.v<px-.3*at&&c.v>px-2.2*at):(c.v>px+.3*at&&c.v<px+2.2*at)).sort((a,b)=>Math.abs(a.v-px)-Math.abs(b.v-px));
  const why=[];let entry=px,limit=false,wait=false;
- /* un repli n'est proposé que s'il n'est pas lui-même collé à un obstacle */
- if(ext>2*at||blocked){const libre=near.filter(c=>obstacleDevant(C,dir,c.v,at)==null);
-  if(libre.length){entry=libre[0].v;limit=true;why.push((ext>2*at?'Le prix a déjà bougé de '+fmt(ext/at,1)+' ATR : ':'Obstacle trop proche devant : ')+'on n\'entre pas maintenant, on attend un repli vers '+libre[0].n+' ('+fmt(entry,pd())+').')}
+ /* un repli libre d'obstacle est préféré ; sinon le plus proche, et la liste le signalera */
+ if(ext>2*at||blocked){const nc=near.find(c=>obstacleDevant(C,dir,c.v,atK)==null)||near[0];
+  if(nc){entry=nc.v;limit=true;why.push((ext>2*at?'Le prix a déjà bougé de '+fmt(ext/at,1)+' ATR : ':'Obstacle trop proche devant : ')+'on n\'entre pas maintenant, on attend un repli vers '+nc.n+' ('+fmt(entry,pd())+').')}
   else{wait=true;why.push('Le prix est étiré ou collé à un obstacle et aucun niveau de repli proche : attendre.')}}
  else why.push('Prix proche d\'un point d\'appui, pas d\'obstacle à moins d\'1 ATR : entrée au prix actuel possible.');
  const lv=planLevels(C,dir,entry,at),{sl,tp,dist}=lv;
@@ -3106,14 +3106,15 @@ function juge(dir,pl){let it=[];try{it=dkItems(dir,pl)}catch(e){}return{blk:bloq
 
 /* ---------- 1. Entrée en attente : niveau où les conditions de prix sont remplies (repli, sinon cassure) ---------- */
 function condPlan(dir){const C=S.candles,N=C.length,at=atrOf(C);if(N<60||!at)return null;
- const long=dir==='long',d=long?1:-1,px=C[N-1].c,D=closedC(),atT=sec()<3600?atrOf(aggC(D,3600))||atrOf(D):atrOf(D);
+ const long=dir==='long',d=long?1:-1,px=C[N-1].c,D=closedC(),atK=atrOf(D)||at,atT=sec()<3600?atrOf(aggC(D,3600))||atrOf(D):atrOf(D);
  const rec=C.slice(-20),ref=long?Math.min(...rec.map(c=>c.l)):Math.max(...rec.map(c=>c.h)),sw=swings(C.slice(-300)),mur=(long?sw.L:sw.H).slice(-1)[0],obs=(long?sw.H:sw.L).map(x=>x.p);
- const essai=(v,type,n)=>{if(obstacleDevant(C,dir,v,at)!=null||d*(v-ref)>2.5*atT)return null;const lv=planLevels(C,dir,v,at),rr=Math.abs(lv.tp-v)/lv.dist;if(lv.dist<.9*at||lv.dist>3.5*at||rr<1.49)return null;return{type,n,entry:v,sl:lv.sl,tp:lv.tp,rr}};
- const repli=[...levelCands(C,dir,sw),{v:ref+d*2.45*atT,n:'limite d\'entrée tardive'},...obs.map(o=>({v:o-d*1.02*at,n:'1 ATR avant l\'obstacle'}))]
+ const essai=(v,type,n)=>{if(obstacleDevant(C,dir,v,1.05*atK)!=null||d*(v-ref)>2.5*atT)return null;const lv=planLevels(C,dir,v,at),rr=Math.abs(lv.tp-v)/lv.dist;if(lv.dist<.9*at||lv.dist>3.5*at||rr<1.49)return null;return{type,n,entry:v,sl:lv.sl,tp:lv.tp,rr}};
+ const repli=[...levelCands(C,dir,sw),{v:ref+d*2.45*atT,n:'limite d\'entrée tardive'},...obs.map(o=>({v:o-d*1.1*atK,n:'1 ATR avant l\'obstacle'}))]
   .filter(c=>d*(px-c.v)>.2*at&&Math.abs(px-c.v)<=5*at&&(!mur||d*(c.v-mur.p)>0)).sort((a,b)=>Math.abs(a.v-px)-Math.abs(b.v-px));
  for(const c of repli){const r=essai(c.v,'repli',c.n);if(r)return r}
  for(const o of obs.filter(o=>d*(o-px)>0).sort((a,b)=>Math.abs(a-px)-Math.abs(b-px))){const v=o+d*.1*at;if(Math.abs(v-px)<=4*at){const r=essai(v,'cassure','cassure de '+fmt(o,pd()));if(r)return r}}
  return null}
+window.condPlan=condPlan;
 /* Valable jusqu'à la fin de la prochaine séance liquide (17h GMT) sur les petites unités, 48 bougies sinon. */
 function condExp(now,tf){if(S.pair.bin)return Math.floor(now+Math.max(86400,48*tf));
  if(tf<=3600){let t=Math.floor(now/86400)*86400+17*3600;while(t<now+6*3600||[0,6].includes(new Date(t*1000).getUTCDay()))t+=86400;return t}
