@@ -2,12 +2,36 @@
 
 Sauvegarde avant ces changements : branche `sauvegarde-2026-12-25`.
 
+## Entrée en attente et résultats des alertes (29/12/2026), demande n°7 : à fusionner par vous
+Demande : en plus de « Dessiner quand même », dessiner une entrée qui attend les conditions ; afficher gagné ou perdu sur les alertes ; corriger les erreurs de « Décision ». Réunie avec votre envoi n°6 (Tendance, CVD) : rien retiré.
+Ajouté :
+- Décision : quand les conditions ne sont pas remplies, carte « Entrée en attente des conditions » (repli, sinon cassure ; stop, objectif, taille, ce qui manque). L'alerte d'entrée part seulement si le prix touche le niveau sans aucune condition bloquante. Annulée si le stop ou l'objectif est atteint avant, ou à l'échéance. Pas d'entrée en retard (site fermé, veille, prix déjà reparti).
+- Alertes : chaque signal affiche gagné, perdu ou en cours (spread, commission et nuits déduits) et un bilan. Son seulement si les conditions sont remplies (réglable).
+- Journal : lignes « avec / sans condition bloquante » et « entrées en attente », résultat après frais.
+Corrigé : proposition dite « cohérente » malgré une condition bloquante ; stop touché dans la bougie d'entrée non compté (anciens résultats du journal non recalculés) ; liste de contrôle calculée sur un autre plan que celui dessiné ; égalité entre unités de temps comptée comme un accord ; obstacle calculé différemment entre proposition et liste ; alerte Ichimoku sans flèche sur le graphique. Signalé : lot minimal trop risqué pour le capital ; capital différent entre Position et Journal.
+Testé sur l'historique (7 actifs, H1, frais compris) : entrée en attente 664 trades, 38 % gagnés, −0,05 R par trade ; entrée immédiate aux mêmes moments 655 trades, 31 %, −0,26 R. En comptant 0 quand l'attente ne donne aucun trade : −0,017 R contre −0,032 R par situation. Moins mauvais, mais pas gagnant : à essayer en fictif.
+Testé aussi en format téléphone (prix rejoués) : déclenchement, annulation, coupure, alertes, journal, sauvegarde, 14 onglets, sans erreur.
+Non testé : vos vraies clés, votre téléphone, le son, un vrai flux en direct.
+Limite : le site doit rester ouvert sur la paire et l'unité de temps du plan.
+
+## Onglet « Tendance » (28/12/2026), demande n°6, fusionnée
+Demande : une solution réelle, testée et gagnante. Ajout : suivi de tendance journalier, achat au comptant seulement, sans levier, 8 cryptos + or (PAXG), règles publiées (« Catching Crypto Trends », Zarattini, Pagani, Barbon, 2025). Rien d'autre n'est retiré.
+Testé sur cours réels, frais compris : BTC 2015 à mars 2025 +29 %/an, pire baisse 18 % (à peu près comme l'étude) ; les 9 actifs 2019 à mars 2025 +15,7 %/an, pire baisse 12 % ; mars 2025 à décembre 2026, période jamais vue : +2 % (garder les cryptos : −54 %) ; or seul 2006 à 2019 : +3,5 %/an.
+Les calculs du site sont identiques à ceux du test (BTC, ETH, DOGE, LINK, or). Essai en format téléphone, avec et sans clé Twelve Data : pas d'erreur.
+Stop de sécurité (préférence du propriétaire) : un ordre par actif, 10 % sous le prix de sortie le plus haut. BTC 2015 à mars 2025 : +24,5 %/an (sans stop +29), pire baisse 19 % ; or 2006 à 2025 : inchangé (+4,4 %/an). Non testé avec stop sur les 7 autres cryptos (hauts et bas disponibles depuis fin 2025 seulement).
+Ajout (29/12) « méthode dynamique » : BTC au-dessus de sa moyenne 200 jours. 2013-16 +197 %/an (pire baisse 71 %), 2017-21 +88 (68), 2022-26 +24 (32), 2025-26 -8. Stable pour des moyennes de 50 à 300 jours ; un stop à 5-15 % sous la moyenne n'améliore rien. Aussi comparées : rotation hebdomadaire des cryptos les plus fortes (2022-26 : +2 à +32 %/an selon le réglage, instable, non ajoutée), croisement 50/200, momentum 28 j, achat des creux RSI, tendance à parts doublées.
+Décision du propriétaire (29/12) : méthodes affichées sans stop (les stops testés ne faisaient pas gagner plus). Cela remplace la ligne sur le stop de sécurité ci-dessus.
+Affichage des « gros murs » (Flux d'ordres) corrigé. 39 règles d'indicateurs testées (Ichimoku, RSI, MACD, profils) : aucune nettement et solidement meilleure, rien ajouté.
+Flux d'ordres : boutons « Tester le CVD » (journalier, H4), calculés sur l'appareil avec l'historique Binance. Calcul vérifié sur des données fabriquées ; aucun résultat réel connu pour l'instant. Carnet et murs non testables.
+Écarté après essais : forex (tendance et horaires) et trades dans la journée sur or et BTC (les frais mangent le gain).
+Limites : rien n'est garanti, certaines années perdent, peu d'argent placé quand le marché baisse (environ 5 % fin décembre). Jamais essayé avec de vrais ordres.
+
 ## Votre envoi (28/12/2026), demande n°4, fusionné : « Analyse complète » (onglet Décision)
 Réunie avec la demande n°3 sans rien retirer (un seul conflit : rafraîchissement des plans ; les deux changements sont gardés).
 Vérifié : pas d'erreur, l'analyse s'exécute sur de vraies bougies BTC.
 Attention : les résultats de test inscrits dans le site pour ces règles sont perdants sur les 5 actifs (−0,11 à −0,53 R par trade). Non recalculés par Claude. Démo seulement.
 
-## Onglet IA (28/12/2026), demande n°5 : à fusionner par vous
+## Onglet IA (28/12/2026), demande n°5, fusionnée
 L'IA recevait sur les cryptos un spread de 1 $ et, sur les petites (XRP…), une volatilité de « 0 pip ». Elle reçoit maintenant l'ATR en prix et les frais en % ; sur le forex et l'or, le spread du robot en pips.
 Vérifié avec de vraies bougies (BTC, XRP, EUR/USD, or). Pas testé avec une clé Gemini.
 
