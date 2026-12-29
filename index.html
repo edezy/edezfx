@@ -175,7 +175,7 @@ main>.tools:not(#ind_row) .tool{white-space:nowrap;flex:none;padding:6px 9px}
   <canvas id="cv"></canvas>
  </main>
  <aside class="panel" id="rightp">
-  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="rb">Robot</button><button data-p="cx">Contexte</button><button data-p="p8">IA</button><button data-p="pk">Décision</button><button data-p="pt">Tendance</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button></div>
+  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="rb">Robot</button><button data-p="cx">Contexte</button><button data-p="p8">IA</button><button data-p="pk">Décision</button><button data-p="pt">Tendance</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button><button data-p="ct">Contrôle</button></div>
   <section class="pane on" id="p1">
    <div class="verdict" id="verdict"></div>
    <div class="rows" id="rows"></div>
@@ -292,6 +292,7 @@ main>.tools:not(#ind_row) .tool{white-space:nowrap;flex:none;padding:6px 9px}
    <div id="bt_res"></div>
    <p class="note">Entrée à l'ouverture de la bougie suivant le signal, stop et objectif testés dans la bougie (si les deux sont touchés, le stop est compté en premier), spread déduit. Le test ne tient pas compte du slippage, des swaps ni des gaps du week-end.</p>
   </section>
+  <section class="pane" id="ct"></section>
   <section class="pane" id="p2">
    <div><div class="ph" style="padding:0 0 8px;border:0">Sessions de marché (heure GMT, Abidjan)</div><div class="sess" id="sess"></div></div>
    <div><div class="ph" style="padding:0 0 8px;border:0">Calendrier économique</div>
@@ -320,6 +321,8 @@ main>.tools:not(#ind_row) .tool{white-space:nowrap;flex:none;padding:6px 9px}
 <footer class="foot">eDeZfx est un outil d'analyse personnel : il ne passe aucun ordre. Les prix des fournisseurs peuvent différer de ceux de votre courtier MT5. Le trading comporte un risque de perte en capital. Ichimoku RS d'après RickSimpson (CC BY-NC-SA 4.0).</footer>
 </div>
 <script>
+window.ERRS=[];window.addEventListener('error',function(e){if(e.message&&ERRS.length<20)ERRS.push({m:e.message,l:e.lineno})});
+window.addEventListener('unhandledrejection',function(e){var m=String(e.reason&&e.reason.message||e.reason);if(!/fetch|network|load failed|abort|refus|quota|limite|twelve|binance|oanda|timeout/i.test(m)&&ERRS.length<20)ERRS.push({m:m})});
 window.addEventListener('error',function(e){var d=document.getElementById('jserr');if(!d){d=document.createElement('div');d.id='jserr';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99;background:#b3261e;color:#fff;font:12px monospace;padding:8px 12px;white-space:pre-wrap';document.body.appendChild(d)}d.textContent='Erreur eDeZfx : '+e.message+' (ligne '+e.lineno+', colonne '+e.colno+') · '+navigator.userAgent.slice(0,90)});
 </script>
 <script>
@@ -3475,6 +3478,105 @@ function sigCsv(){const t=['date GMT;robot;paire;sens;entrée;stop;objectif;rés
  setInterval(()=>{try{sigRb()}catch(e){}},5000);
  setInterval(()=>{try{if($('rb').classList.contains('on')&&!document.hidden){sigRender();sigCheck(false)}}catch(e){}},60000)})();
 /*SIG-FIN*/
+/*CTL-DEBUT*/
+/* ---------- Robot de contrôle : vérifie les données et les calculs par une deuxième méthode, signale, corrige les bougies impossibles ---------- */
+var CTL={res:[],log:[],at:0,drift:null,px2:null,net:0};
+try{const a=JSON.parse(localStorage.getItem('ctlj')||'[]');if(Array.isArray(a))CTL.log=a.slice(-50)}catch(e){}
+function ctlNote(n,d,fix){const L=CTL.log[CTL.log.length-1];if(CTL.log.some(x=>x.n===n&&x.d===d&&Date.now()-x.t<36e5))return;CTL.log.push({t:Date.now(),n,d,fix:fix?1:0});CTL.log=CTL.log.slice(-50);save('ctlj',CTL.log)}
+/* Bougies : ordre, doublons, valeurs impossibles. Retourne les bougies propres et le nombre de corrections. */
+function ctlPropre(a){if(!Array.isArray(a)||!a.length)return{a,n:0};let n=0,trie=true;
+ for(let i=1;i<a.length;i++)if(!(a[i].t>a[i-1].t)){trie=false;break}
+ let b=a;if(!trie){const m=new Map();for(const c of a)m.set(c.t,c);n+=a.length-m.size||1;b=[...m.values()].sort((x,y)=>x.t-y.t)}
+ const out=[];for(const c of b){if(![c.t,c.o,c.h,c.l,c.c].every(Number.isFinite)||Math.min(c.o,c.h,c.l,c.c)<=0){n++;continue}
+  const h=Math.max(c.o,c.h,c.l,c.c),l=Math.min(c.o,c.h,c.l,c.c);if(h!==c.h||l!==c.l){c.h=h;c.l=l;n++}out.push(c)}
+ return{a:n?out:a,n}}
+/* toutes les bougies passent par ce filtre : graphique, robots et historique */
+const ctlPage=mxPage;mxPage=async function(p,tf){const r=ctlPropre(await ctlPage.apply(this,arguments));if(r.n)ctlNote('Données '+p.s+' '+tf,r.n+' bougie(s) impossible(s) corrigée(s)',1);return r.a};
+const ctlApres=afterData;afterData=function(reset){try{const r=ctlPropre(S.candles);if(r.n){S.candles=r.a;ctlNote('Graphique '+S.pair.s+' '+S.tf,r.n+' bougie(s) impossible(s) corrigée(s)',1)}}catch(e){}return ctlApres(reset)};
+
+const ctlMoy=v=>v.reduce((s,x)=>s+x,0)/v.length;
+const ctlDuree=s=>s<3600?Math.round(s/60)+' min':s<172800?Math.round(s/3600)+' h':Math.round(s/86400)+' j';
+const ctlWE=(a,b)=>{for(let u=a;u<=b+86399;u+=86400)if(new Date(Math.min(u,b)*1000).getUTCDay()%6===0)return true;return false};
+
+function ctlRun(){const R=[],ok=(n,d)=>R.push({s:'ok',n,d}),warn=(n,d)=>R.push({s:'warn',n,d}),err=(n,d)=>R.push({s:'err',n,d});
+ const essai=(n,f)=>{try{f()}catch(e){err(n,'le contrôle lui-même a échoué : '+e.message)}};
+ const p=S.pair,f=v=>v==null?'–':fmt(v,p.d);
+ /* 1. Le programme */
+ essai('Programme',()=>{const E=window.ERRS||[];E.length?err('Programme',E.length+' erreur(s) du code : '+E.slice(-3).map(x=>x.m+(x.l?' (ligne '+x.l+')':'')).join(' · ')):ok('Programme','aucune erreur du code depuis l\'ouverture')});
+ /* 2. Les données du graphique */
+ essai('Bougies',()=>{if(S.mode==='sim'){warn('Données','prix simulés : ne tradez pas dessus');return}if(S.mode==='replay'){ok('Données','mode Replay');return}
+  const C=S.candles,N=C.length,tf=sec();if(N<30){warn('Données','trop peu de bougies ('+N+')');return}
+  const r=ctlPropre(C);if(r.n){S.candles=r.a;ctlNote('Graphique '+p.s+' '+S.tf,r.n+' bougie(s) impossible(s) corrigée(s)',1);R.push({s:'fix',n:'Bougies',d:r.n+' bougie(s) impossible(s) corrigée(s)'});requestDraw()}else ok('Bougies',N+' bougies : ordre et prix cohérents');
+  let manq=0;for(let i=Math.max(1,N-500);i<N;i++){const d=C[i].t-C[i-1].t;if(d>tf*1.5&&!(!p.bin&&(p.oa||d-tf<=3600||ctlWE(C[i-1].t,C[i].t))))manq+=Math.round(d/tf)-1}
+  manq>15?warn('Trous',manq+' bougies manquantes sur les 500 dernières : indicateurs moins fiables'):ok('Trous',manq?manq+' bougie(s) manquante(s), sans importance':'aucune bougie manquante');
+  if(S.mode==='live'){const now=Date.now()/1000|0,age=now-C[N-1].t,h=p.bin?null:holidayInfo(now),ouvert=p.bin||forexOpen(now)&&!(h&&h.lv>1);
+   ouvert&&age>tf*3+120+(p.bin?0:3600)?err('Prix à jour','la dernière bougie date de '+ctlDuree(age)+' : rechargez avant de décider'):ok('Prix à jour',ouvert?'dernière bougie récente':'marché fermé')}
+  const at=atrOf(C.slice(0,-1));let saut=null;if(at)for(let i=Math.max(1,N-100);i<N;i++)if(C[i].t-C[i-1].t<=tf*1.5&&Math.abs(C[i].c-C[i-1].c)>10*at)saut=C[i];
+  saut?warn('Bougie suspecte','saut très grand le '+new Date(saut.t*1000).toISOString().slice(0,16).replace('T',' ')+' GMT (souvent une annonce) : vérifiez chez votre courtier'):ok('Sauts de prix','aucun saut anormal');
+  const x=CTL.px2;if(S.mode==='live'&&p.bin&&x&&x.s===p.s&&Date.now()-x.at<9e4){const e=Math.abs(C[N-1].c/x.v-1);
+   e>.01?err('Prix vérifié','écart de '+(e*100).toFixed(2)+' % avec le prix Binance du moment : rechargez'):ok('Prix vérifié','comparé au prix Binance du moment (écart '+(e*100).toFixed(2)+' %)')}});
+ /* 3. Les indicateurs, recalculés d'une autre façon sur la dernière bougie */
+ essai('Indicateurs',()=>{const C=S.candles,N=C.length;if(N<60||S.mode==='replay')return;const cl=C.map(c=>c.c),i=N-1,faux=[],
+   cmp=(n,a,b)=>{if(!(Number.isFinite(a)&&Math.abs(a-b)<=Math.abs(b)*1e-7+1e-9))faux.push(n)},
+   emaB=n=>{let e=ctlMoy(cl.slice(0,n));for(let j=n;j<N;j++)e+=(cl[j]-e)*2/(n+1);return e},
+   mil=n=>{let h=-1/0,l=1/0;for(const c of C.slice(-n)){h=Math.max(h,c.h);l=Math.min(l,c.l)}return(h+l)/2};
+  cmp('moyenne 20',sma(cl,20)[i],ctlMoy(cl.slice(-20)));cmp('EMA 20',ema(cl,20)[i],emaB(20));cmp('EMA 50',ema(cl,50)[i],emaB(50));
+  let g=0,l=0;for(let j=1;j<N;j++){const d=cl[j]-cl[j-1],G=Math.max(d,0),L=Math.max(-d,0);if(j<=14){g+=G/14;l+=L/14}else{g+=(G-g)/14;l+=(L-l)/14}}
+  cmp('RSI',rsi(cl,14)[i],l===0?100:100*g/(g+l));
+  const tr=[];for(let j=Math.max(1,N-600);j<N;j++){const q=C[j-1].c;tr.push(Math.max(C[j].h,q)-Math.min(C[j].l,q))}let a=ctlMoy(tr.slice(0,14));for(let j=14;j<tr.length;j++)a+=(tr[j]-a)/14;cmp('ATR',atrOf(C),a);
+  const v=cl.slice(-20),m=ctlMoy(v),sd=Math.sqrt(ctlMoy(v.map(x=>(x-m)*(x-m)))),bb=boll(cl,20,2)[i];cmp('Bollinger haut',bb[2],m+2*sd);cmp('Bollinger bas',bb[0],m-2*sd);
+  const k=ichimoku(C);cmp('Tenkan',k.t[i],mil(9));cmp('Kijun',k.k[i],mil(26));cmp('Span A',k.A[i+25],(mil(9)+mil(26))/2);cmp('Span B',k.B[i+25],mil(52));
+  const d0=Math.max(0,N-300),vp=volumeProfile(C,d0,N-1);if(vp){const tot=C.slice(d0).reduce((s,c)=>s+c.v,0),som=vp.v.reduce((s,x)=>s+x,0);if(Math.abs(som-tot)>tot*1e-6+1e-9||!(vp.val<=vp.poc&&vp.poc<=vp.vah))faux.push('profil de volume')}
+  faux.length?err('Indicateurs','résultat différent du 2e calcul : '+faux.join(', ')+' — ne vous y fiez pas'):ok('Indicateurs','moyennes, RSI, ATR, Bollinger, Ichimoku et profil de volume recalculés : identiques')});
+ /* 4. Niveaux et taille de position */
+ const niveaux=(nom,d,e,sl,tp)=>{if(![e,sl].every(Number.isFinite)||!(d*(e-sl)>0)||(tp!=null&&!(d*(tp-e)>0))){err(nom,'niveaux incohérents (entrée '+f(e)+', stop '+f(sl)+', objectif '+f(tp)+') : ne pas entrer');return false}return true};
+ const taille=(nom,pl)=>{const bal=+$('pl_bal').value||0,risk=bal*(+$('pl_risk').value||0)/100,ds=Math.abs(pl.entry-pl.sl);if(!risk||!ds)return;const c=planCalc(pl);if(/inconnu/.test(c.size))return;
+  const v=parseFloat(c.size);
+  if(p.bin){if(Math.abs(v*ds-risk)>Math.max(risk*.02,ds*(p.s.startsWith('BTC')?1e-4:1e-3)))err(nom,'taille '+c.size+' : le risque serait '+(v*ds).toFixed(2)+' $ au lieu de '+risk.toFixed(2)+' $. Taille juste : '+(risk/ds).toFixed(4));return true}
+  const q=p.cur||p.s.split('/')[1],cont=p.ct||(p.s==='XAU/USD'?100:p.s==='XAG/USD'?5000:1e5),taux=q==='USD'||q==='USDT'?1:p.s.startsWith('USD/')?1/pl.entry:p.ct?qUSD('X/EUR',pl.entry):qUSD(p.s,pl.entry);
+  if(taux==null)return;const juste=Math.floor(risk/(ds*cont*taux)*100)/100;
+  if(Math.abs(v-juste)>.011)err(nom,'taille '+c.size+' différente du 2e calcul. Taille juste : '+juste.toFixed(2)+' lot');return true};
+ let nv=0;
+ essai('Proposition',()=>{if(S.candles.length<60||S.mode==='sim')return;for(const dir of['long','short']){const d=dir==='long'?1:-1,r=propose(dir);
+   if(r){const x=r.pl,n='Proposition '+(d>0?'achat':'vente');nv++;if(niveaux(n,d,x.entry,x.sl,x.tp)){taille(n,x);if(Math.abs(r.c.rr-Math.abs(x.tp-x.entry)/Math.abs(x.entry-x.sl))>1e-6)err(n,'le rapport gain/risque affiché est faux')}}
+   const c=window.condPlan?condPlan(dir):null;if(c){nv++;niveaux('Entrée en attente '+(d>0?'achat':'vente'),d,c.entry,c.sl,c.tp)}}});
+ essai('Plan tracé',()=>{const x=S.plan[p.s];if(!x)return;nv++;const d=x.side==='long'?1:-1;if(niveaux('Plan tracé',d,x.entry,x.sl,x.tp)){taille('Plan tracé',x);
+   const frais=axCost(p).cost(x.entry)/Math.abs(x.entry-x.sl);if(frais>.2)warn('Frais du plan','les frais prennent '+Math.round(frais*100)+' % du risque : stop trop serré pour '+p.s)}});
+ essai('Robots',()=>{const g=(typeof rbNow==='function'&&rbNow()||{}).signal;if(g){nv++;niveaux('Signal de la règle graphique',g.dir,g.e,g.sl,g.tp)}
+  for(const x of Object.values(MX.res)){const l=x&&x.r&&x.r.pl;if(l&&x.signal){nv++;const P=x.p;if(!(x.d*(l.e-l.sl)>0&&x.d*(l.tp-l.e)>0))err('Robot multi-unités '+P.s,'niveaux incohérents : ne pas entrer')}}
+  for(const x of Object.values(AX.res)){const s=x&&x.sig;if(s){nv++;if(!(s.risk>0&&Math.abs(s.d)===1))err('Robot adapté '+x.p.s,'signal incohérent : ne pas entrer')}}
+  for(const t of MX.open){nv++;if(!(t.d*(t.tp-t.e)>0&&t.d*(t.tp-t.sl)>0))err('Trade suivi '+t.s,'stop ou objectif du mauvais côté : vérifiez chez votre courtier')}
+  for(const t of AX.open){nv++;if(!(t.d*(t.e-t.sl0)>0&&t.d*(t.sl-t.sl0)>=-1e-9*t.e))err('Trade suivi '+t.s,'stop incohérent : vérifiez chez votre courtier')}});
+ if(!R.some(x=>/Proposition|Plan|attente|Trade|Robot|Signal/.test(x.n)&&x.s==='err'))ok('Niveaux et tailles',nv?nv+' proposition(s), plan(s) et trade(s) : stop, objectif et taille cohérents':'rien à vérifier pour l\'instant');
+ /* 5. Résultats enregistrés : les frais ne peuvent que réduire le gain (règle graphique : calcul exact) */
+ essai('Résultats',()=>{const L=SIG.log.filter(e=>e.r!=null&&e.x!=null&&(e.dist||e.risk)).map(e=>[e.s,e.d,e.e,e.x,e.dist||e.risk,e.r,e.src==='rb'?e.cost:null]).concat(AX.seen.filter(e=>e.r!=null&&e.x!=null&&e.in!=null&&e.px!=null&&e.stop!=null).map(e=>[e.s,e.d,e.in,e.x,Math.abs(e.px-e.stop),e.r,null]));
+  const faux=L.filter(([s,d,E,x,k,r,c])=>{const g=d*(x-E)/k;return c!=null?Math.abs(r-(g-c))>.005:!(r<=g+.002)});
+  faux.length?err('Résultats',faux.length+' résultat(s) incohérent(s) dans l\'historique ('+[...new Set(faux.map(x=>x[0]))].join(', ')+')'):ok('Résultats',L.length?L.length+' résultat(s) enregistré(s) recalculés : cohérents':'aucun résultat à vérifier');
+  if(!Number.isFinite(jRisk().eq))err('Journal','capital illisible : vérifiez les trades saisis')});
+ /* 6. Affichage : un nombre impossible à l'écran trahit une erreur de calcul */
+ essai('Affichage',()=>{const m=[];document.querySelectorAll('.pane').forEach(x=>{if(x.id!=='ct'&&/(^|[^A-Za-z])(NaN|undefined|Infinity|\[object)/.test(x.textContent))m.push((document.querySelector('.tabs button[data-p="'+x.id+'"]')||{}).textContent||x.id)});
+  m.length?err('Affichage','nombre impossible affiché dans : '+m.join(', ')):ok('Affichage','aucun « NaN » ni valeur manquante à l\'écran')});
+ /* 7. Horloge de l'appareil */
+ if(CTL.drift!=null)Math.abs(CTL.drift)>60?err('Horloge','l\'heure de votre appareil est fausse de '+ctlDuree(Math.abs(CTL.drift))+' : signaux, annonces et sessions seraient faux'):ok('Horloge','heure de l\'appareil juste');
+ CTL.res=R;CTL.at=Date.now();R.filter(x=>x.s==='err').forEach(x=>ctlNote(x.n,x.d));ctlRender();return R}
+/* Deux demandes réseau légères (Binance, sans clé) : l'heure et le prix du moment */
+async function ctlNet(){if(Date.now()-CTL.net<6e4||document.hidden)return;CTL.net=Date.now();
+ try{const t0=Date.now(),j=await(await ftimeout('https://api.binance.com/api/v3/time',8000)).json(),t1=Date.now();if(j.serverTime&&t1-t0<5000)CTL.drift=Math.round(((t0+t1)/2-j.serverTime)/1000)}catch(e){}
+ try{const p=S.pair;if(p.bin){const j=await(await ftimeout('https://api.binance.com/api/v3/ticker/price?symbol='+p.bin,8000)).json();if(+j.price>0)CTL.px2={s:p.s,v:+j.price,at:Date.now()}}}catch(e){}}
+function ctlRender(){const bt=document.querySelector('.tabs button[data-p="ct"]'),ne=CTL.res.filter(x=>x.s==='err').length;if(bt)bt.textContent='Contrôle'+(ne?' ⚠'+ne:'');
+ const el=$('ct_out');if(!el||!$('ct').classList.contains('on'))return;
+ const nw=CTL.res.filter(x=>x.s==='warn').length,ic={err:['✖','dn','Erreur'],warn:['⚠','','Attention'],fix:['🔧','up','Corrigé'],ok:['✔','up','Bon']},ord={err:0,warn:1,fix:2,ok:3};
+ let h='<div class="verdict" style="font-size:16px">'+(ne?'⚠ '+ne+' erreur(s) trouvée(s)':'✔ Aucune erreur trouvée')+'<small>'+(nw?nw+' point(s) d\'attention · ':'')+'contrôlé à '+new Date(CTL.at).toISOString().slice(11,19)+' GMT · '+S.pair.s+' '+S.tf+'</small></div>';
+ h+='<div class="rows">'+CTL.res.slice().sort((a,b)=>ord[a.s]-ord[b.s]).map(x=>row(x.n,'<small>'+esc(x.d)+'</small>',ic[x.s][0]+' '+ic[x.s][2],ic[x.s][1])).join('')+'</div>';
+ if(CTL.log.length)h+='<div class="ph" style="border:0;padding:8px 0 0">Journal des problèmes</div>'+CTL.log.slice(-10).reverse().map(x=>'<div class="note">'+new Date(x.t).toISOString().slice(5,16).replace('T',' ')+' · '+esc(x.n)+' : '+esc(x.d)+(x.fix?' (corrigé)':'')+'</div>').join('');
+ el.innerHTML=h}
+(function(){const pane=$('ct');if(!pane)return;
+ pane.innerHTML='<p class="note">Le robot recalcule les outils d\'une deuxième façon et contrôle les prix, les niveaux, les tailles et l\'affichage. Il corrige les bougies impossibles et signale le reste. Il ne peut pas réécrire le code : en cas d\'erreur, envoyez une capture de cet écran.</p><button class="btn" type="button" id="ct_go">Contrôler maintenant</button><div id="ct_out" style="display:flex;flex-direction:column;gap:8px"></div>';
+ const lancer=async()=>{CTL.net=0;await ctlNet();ctlRun()};
+ $('ct_go').onclick=lancer;
+ document.querySelector('.tabs button[data-p="ct"]').addEventListener('click',()=>setTimeout(lancer,30));
+ setTimeout(()=>{ctlNet().then(ctlRun).catch(()=>{})},8000);setInterval(()=>{if(!document.hidden)ctlNet().then(ctlRun).catch(()=>{})},60000)})();
+/*CTL-FIN*/
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
 
