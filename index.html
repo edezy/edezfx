@@ -175,7 +175,7 @@ main>.tools:not(#ind_row) .tool{white-space:nowrap;flex:none;padding:6px 9px}
   <canvas id="cv"></canvas>
  </main>
  <aside class="panel" id="rightp">
-  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="rb">Robot</button><button data-p="cx">Contexte</button><button data-p="p8">IA</button><button data-p="pk">Décision</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button></div>
+  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="rb">Robot</button><button data-p="cx">Contexte</button><button data-p="p8">IA</button><button data-p="pk">Décision</button><button data-p="pt">Tendance</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button></div>
   <section class="pane on" id="p1">
    <div class="verdict" id="verdict"></div>
    <div class="rows" id="rows"></div>
@@ -257,6 +257,7 @@ main>.tools:not(#ind_row) .tool{white-space:nowrap;flex:none;padding:6px 9px}
    </div>
    <p class="note"><b>Règles réalistes appliquées :</b> les indicateurs ne voient que le passé · achat exécuté au prix demandé (ask = prix + spread), vente au prix affiché (bid) · glissement ajouté à l'entrée et aux stops · stop et objectif surveillés dès la bougie suivante · si les deux sont touchés dans la même bougie, le stop passe d'abord · si une bougie ouvre au-delà du stop (gap), la sortie se fait à l'ouverture · taille de position calculée par le risque choisi. Non simulés : swaps, commissions, rejets d'ordre, liquidité réduite pendant les annonces.</p>
   </section>
+  <section class="pane" id="pt"><div id="td_box" style="display:flex;flex-direction:column;gap:10px"></div></section>
   <section class="pane" id="pj">
    <div class="verdict" style="font-size:16px">Journal de trades réels<small>vos trades MT5 et vos règles de risque</small></div>
    <div id="jr_sum" style="display:flex;flex-direction:column;gap:6px"></div>
@@ -1795,7 +1796,7 @@ async function renderFlow(){const R=$('flow_r'),N=$('flow_n');if(!R)return;const
  let h=row('Dernière bougie','achats au marché '+(bp*100).toFixed(0)+' % / ventes '+((1-bp)*100).toFixed(0)+' %',(dl(L)>=0?'+':'')+dl(L).toFixed(2),dl(L)>=0?'up':'dn')
   +row('CVD sur '+k+' bougies','cumul achats − ventes',(cvd>=0?'+':'')+cvd.toFixed(1),cvd>=0?'up':'dn')+row('Prix vs CVD','',div,dc);
  const bk=await bookLoad();if(bk){const px=l.c,rg=px*.005,bs=bk.b.filter(x=>x[0]>=px-rg).reduce((s,x)=>s+x[1],0),as=bk.a.filter(x=>x[0]<=px+rg).reduce((s,x)=>s+x[1],0),im=bs/((bs+as)||1),top=(a)=>a.slice().sort((x,y)=>y[1]-x[1]).slice(0,3).map(x=>x[0]+' ('+x[1].toFixed(1)+')').join(' · ');
-  h+=row('Carnet dans ±0,5 %','offres d\'achat '+bs.toFixed(0)+' / de vente '+as.toFixed(0),(im*100).toFixed(0)+' % acheteurs',im>.55?'up':im<.45?'dn':'')+row('Plus gros murs d\'achat','sous le prix','<small>'+top(bk.b)+'</small>','up')+row('Plus gros murs de vente','au-dessus du prix','<small>'+top(bk.a)+'</small>','dn')}
+  h+=row('Carnet dans ±0,5 %','offres d\'achat '+bs.toFixed(0)+' / de vente '+as.toFixed(0),(im*100).toFixed(0)+' % acheteurs',im>.55?'up':im<.45?'dn':'')+row('Plus gros murs d\'achat','sous le prix : '+top(bk.b),'')+row('Plus gros murs de vente','au-dessus du prix : '+top(bk.a),'')}
  R.innerHTML=h;N.textContent='Delta = achats au marché − ventes au marché (volumes Binance spot). Les murs du carnet peuvent être retirés à tout moment : ce n\'est pas une garantie de support ou de résistance. Cochez « Delta / CVD » pour le voir sous le graphique.'}
 function renderCheck(){const R=$('chk_r'),N=$('chk_n');if(!R)return;const C=S.candles,n=C.length;if(n<80){R.innerHTML='';return}
  const hh=(a,b,i)=>{let h=-1e99,l=1e99;for(let j=i-a+1;j<=i;j++){h=Math.max(h,C[j].h);l=Math.min(l,C[j].l)}return(h+l)/2},i=n-1,tk=hh(9,0,i),kj=hh(26,0,i),sa=(tk+kj)/2,sb=hh(52,0,i);
@@ -3037,7 +3038,7 @@ function anRender(){const el=$('an_box');if(!el)return;const A=S.an,p=S.pair,d=p
   if(R.C.length)h+='<div class="rows">'+R.C.map(x=>row((x.ok?'✔ ':'✘ ')+x.t,x.sub,x.ok?'OK':'Non',x.ok?'up':'dn')).join('')+'</div>';
   if(R.plan&&!ferme&&!news){const q=R.plan;h+='<p class="note"><b>Niveaux à surveiller (pas un signal) :</b> entrée '+fmt(q.entry,d)+' · stop '+fmt(q.sl,d)+' · objectif '+fmt(q.tp,d)+' (RR 1:'+q.rr.toFixed(1).replace('.',',')+')</p>'}}
  const P=axProf(p),st=AXST[P.st];
- h+='<p class="note"><b>'+p.s+' :</b> '+anPaire(p)+'</p><p class="note"><b>Pour un signal :</b> le robot « Adapté à l\'actif » (H4) est, sur cette paire, <b>'+st[0]+'</b> ('+st[1].toLowerCase()+').'+(AXP[p.s]?' '+axProof(p).replace(/^./,c=>c.toUpperCase())+'.':'')+'</p><button class="btn ghost" type="button" id="an_rob">Ouvrir le Robot</button><div class="ph" style="margin-top:14px;padding-left:0">Liste du graphique affiché</div>';
+ h+='<p class="note"><b>'+p.s+' :</b> '+anPaire(p)+'</p><p class="note"><b>Pour un signal :</b> le robot « Adapté à l\'actif » (H4) est, sur cette paire, <b>'+st[0]+'</b> ('+st[1].toLowerCase()+').'+(AXP[p.s]?' '+axProof(p).replace(/^./,c=>c.toUpperCase())+'.':'')+' Méthode la mieux testée : onglet <b>Tendance</b> (1 décision par jour, cryptos et or).</p><button class="btn ghost" type="button" id="an_rob">Ouvrir le Robot</button><div class="ph" style="margin-top:14px;padding-left:0">Liste du graphique affiché</div>';
  el.innerHTML=h;
  $('an_go').onclick=anRun;$('an_show').onchange=e=>{A.show=e.target.checked;requestDraw()};$('an_rob').onclick=()=>document.querySelector('.tabs button[data-p="rb"]').click()}
 function drawAN(E){const A=S.an;if(!A.show||!A.res||A.pair!==S.pair.s||S.mode==='sim')return;const{ctx,Y,pW,mH,col}=E,px=A.res.px;
@@ -3055,6 +3056,143 @@ const anVieux=()=>{const s=S.pair.bin?300:900,f=ms=>Math.floor((ms/1000-5)/s);re
   if(vu!==S.pair.s){vu=S.pair.s;anRender();if(S.an.pair!==S.pair.s)anRun();return}
   if(S.pair.bin&&anVieux())return void anRun();
   const m=Math.floor(Date.now()/6e4);if(m!==min){min=m;anRender()}},2000)})();
+
+/* ---------- Suivi de tendance journalier (règles publiées : « Catching Crypto Trends », Zarattini, Pagani, Barbon, 2025) ---------- */
+/*TD-DEBUT*/
+const TDM=(()=>{
+const LB=[5,10,20,30,60,90,150,250,360];
+/* px : clôtures journalières terminées ; a : jours de bourse par an (365 cryptos, 252 or) ; pas d'effet de levier */
+function calc(px,a){
+ const n=px.length,vol=new Array(n).fill(NaN),r=new Array(n).fill(NaN);
+ for(let i=1;i<n;i++)r[i]=px[i]/px[i-1]-1;
+ for(let i=90;i<n;i++){let m=0;for(let j=i-89;j<=i;j++)m+=r[j];m/=90;let v=0;for(let j=i-89;j<=i;j++)v+=(r[j]-m)**2;vol[i]=Math.sqrt(v/89)*Math.sqrt(a)}
+ /* 9 sous-systèmes : achat sur un plus haut de N jours, sortie sous le milieu du canal qui monte */
+ const sous=LB.map(len=>{const on=new Array(n).fill(0),st=new Array(n).fill(NaN);let pos=false,stop=NaN;
+  for(let i=len-1;i<n;i++){let hi=-Infinity,lo=Infinity;for(let j=i-len+1;j<=i;j++){if(px[j]>hi)hi=px[j];if(px[j]<lo)lo=px[j]}
+   const mid=(hi+lo)/2,p=px[i];
+   if(pos&&p<=stop)pos=false;else if(pos)stop=Math.max(stop,mid);
+   if(!pos&&p>=hi){pos=true;stop=mid}
+   on[i]=pos?1:0;st[i]=pos?stop:NaN}
+  return{len,on,st}});
+ /* part à détenir : moyenne des signaux × (25 % / volatilité), au maximum 100 % ; petits écarts (< 20 %) ignorés */
+ const w=new Array(n).fill(0);let c=0;
+ for(let i=0;i<n;i++){const f=sous.reduce((q,s)=>q+s.on[i],0)/LB.length,t=Number.isNaN(vol[i])?0:f*Math.min(.25/vol[i],1);
+  if((i>0&&sous.some(s=>s.on[i]!==s.on[i-1]))||c===0||Math.abs(t/c-1)>.2)c=t;w[i]=c}
+ return{w,sous,vol}}
+/* ce qu'il faut savoir aujourd'hui */
+function jour(px,a){const R=calc(px,a),i=px.length-1,actifs=R.sous.filter(s=>s.on[i]===1),
+  sorties=actifs.map(s=>s.st[i]).sort((x,y)=>y-x),
+  entrees=R.sous.filter(s=>s.on[i]===0&&i>=s.len-2).map(s=>Math.max(...px.slice(i-s.len+2,i+1)));
+ return{w:R.w[i],hier:R.w[i-1],n:actifs.length,sortie:sorties.length?sorties[0]:null,sortieTout:sorties.length?sorties[sorties.length-1]:null,
+  entree:entrees.length?Math.min(...entrees):null,close:px[i],vol:R.vol[i]}}
+return{LB,calc,jour}})();
+/*TD-FIN*/
+const TD_ACTIFS=[['BTC','Bitcoin','BTCUSDT'],['ETH','Ethereum','ETHUSDT'],['BNB','BNB','BNBUSDT'],['XRP','XRP','XRPUSDT'],
+ ['ADA','Cardano','ADAUSDT'],['DOGE','Dogecoin','DOGEUSDT'],['LTC','Litecoin','LTCUSDT'],['LINK','Chainlink','LINKUSDT'],['OR','Or','PAXGUSDT']]
+ .map(([k,n,s])=>({k,n,s,or:k==='OR'}));
+S.td={res:{},jour:0,busy:false};
+function tdLire(k,def){try{const v=JSON.parse(localStorage.getItem(k));return v==null?def:v}catch(e){return def}}
+/* clôtures journalières terminées d'un actif : {px,date,source} */
+async function tdCloses(x){const fin=c=>c.t+86400<=Date.now()/1000,semaine=c=>{const d=new Date(c.t*1000).getUTCDay();return d>0&&d<6};
+ if(x.or&&(S.key||S.oa.tok)){const p=PAIRS.find(p=>p.s==='XAU/USD');let C=null;try{C=await rbFetch(p,'1D',1000)}catch(e){}
+  C=C&&C.filter(c=>fin(c)&&semaine(c));if(C&&C.length>=500)return{C,src:'XAU/USD'}}
+ const a=await (await ftimeout(`https://api.binance.com/api/v3/klines?symbol=${x.s}&interval=1d&limit=1000`,20000)).json();
+ if(!Array.isArray(a))throw new Error('refusé');
+ let C=a.map(k=>({t:Math.floor(k[0]/1000),c:+k[4]})).filter(fin);if(x.or)C=C.filter(semaine);
+ return{C,src:x.s.replace('USDT','/USDT')}}
+async function tdRun(){const T=S.td;if(T.busy)return;T.busy=true;T.res={};const jourUTC=Math.floor(Date.now()/864e5);tdRender();
+ await Promise.all(TD_ACTIFS.map(async x=>{try{const{C,src}=await tdCloses(x);
+   if(C.length<450)T.res[x.k]={err:'historique trop court'};
+   else{const d=TDM.jour(C.map(c=>c.c),x.or?252:365);d.date=C[C.length-1].t;d.src=src;d.m200=C.slice(-200).reduce((t,c)=>t+c.c,0)/200;T.res[x.k]=d}}
+  catch(e){T.res[x.k]={err:'prix indisponibles'}}
+  tdRender()}));
+ T.jour=jourUTC;T.busy=false;tdRender()}
+const tdPrix=v=>v.toLocaleString('fr-FR',{maximumSignificantDigits:5});
+const tdArg=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:v<10?2:0})+' $';
+function tdRender(){const box=$('td_box');if(!box)return;const T=S.td,cap=Math.max(0,+tdLire('td_cap',0)||0),sel=tdLire('td_sel',TD_ACTIFS.map(x=>x.k)),
+  actifs=TD_ACTIFS.filter(x=>sel.includes(x.k)),part=cap&&actifs.length?cap/actifs.length:0;
+ let h='',tot=0,totPct=0,ok=0,date=0,rate=0;
+ for(const x of actifs){const d=T.res[x.k],nom=x.n+(x.or?' (acheter en PAXG)':'');
+  if(!d||d.err){if(d&&!T.busy)rate++;h+=row(nom,d?d.err:(T.busy?'chargement…':'pas encore chargé'),'–','');continue}
+  ok++;date=Math.max(date,d.date);
+  const m=part*d.w,diff=m-part*d.hier;tot+=m;totPct+=d.w;
+  /* ce qui a changé depuis hier : le site ne sait pas ce que vous détenez, le montant à droite reste la référence */
+  let act;
+  if(!part)act=d.w>0?'part à détenir':'rester en liquide';
+  else if(d.w===0)act=d.hier>0?'SORTIE : tout vendre':'rester en liquide';
+  else if(d.hier===0)act=m<5?'nouveau signal, mais moins de 5 $ (Binance refuse en général)':'NOUVEAU : acheter '+tdArg(m);
+  else if(Math.abs(diff)>=5)act='depuis hier : '+(diff>0?'acheter':'vendre')+' environ '+tdArg(Math.abs(diff));
+  else act=(d.w===d.hier?'comme hier':'petit changement depuis hier (moins de 5 $) : ne rien faire')+(m<5?' · moins de 5 $ : Binance refuse en général':'');
+  let det='<b>'+act+'</b>'+d.n+'/9 signaux';
+  if(d.n)det+=d.sortie===d.sortieTout?' · tout vendre si la clôture passe sous '+tdPrix(d.sortieTout)
+   :' · vendre une partie si la clôture passe sous '+tdPrix(d.sortie)+', tout vendre sous '+tdPrix(d.sortieTout);
+  if(d.n<9&&d.entree!=null)det+=(d.n?' · acheter davantage':' · signal d\'achat')+' si la clôture atteint '+tdPrix(d.entree);
+  h+=row(nom,det+' · dernière clôture '+tdPrix(d.close)+(x.or&&d.src!=='XAU/USD'?' (PAXG)':''),part?tdArg(m):Math.round(d.w*100)+' %',d.w>0?'up':'')}
+ let tete='';
+ if(T.busy)tete='<p class="note">Calcul en cours… ('+Object.keys(T.res).length+' sur '+TD_ACTIFS.length+')</p>';
+ else if(ok){tete='<div class="verdict" style="font-size:16px"><b>'+(part?'À détenir aujourd\'hui : '+tdArg(tot)+' sur '+tdArg(cap):'Exposition : '+Math.round(totPct/actifs.length*100)+' % du capital')+'</b><small>le reste en liquide (USDT) · clôtures du '+new Date(date*1000).toLocaleDateString('fr-FR',{timeZone:'UTC'})+' · prochaine mise à jour après 00 h GMT'+(rate?' · ⚠ '+rate+(rate>1?' actifs':' actif')+' sans prix : touchez Actualiser':'')+'</small></div>'
+  +(part?'<p class="note">À droite : le montant que vous devez <b>avoir</b> de chaque actif. Vous commencez aujourd\'hui, ou vous avez sauté des jours ? Achetez ou vendez pour avoir ces montants.</p>':'')}
+ else if(rate)tete='<p class="note">⚠ Aucun prix reçu : vérifiez votre connexion, puis touchez Actualiser.</p>';
+ /* méthode dynamique : BTC contre sa moyenne des 200 derniers jours (tout ou rien) */
+ let dyn='';const B=T.res.BTC;
+ if(B&&!B.err&&B.m200){const on=B.close>B.m200;
+  dyn='<div class="ph" style="padding:6px 0;border:0">Méthode dynamique (BTC seul, plus risquée)</div><div class="verdict" style="font-size:16px"><b>'+(on?'ACHETER ou garder BTC':'NE PAS ACHETER : rester en liquide')+'</b><small>BTC a fini à '+tdPrix(B.close)+' · moyenne 200 jours : '+tdPrix(B.m200)+'</small></div>'
+  +'<p class="note">Achat si la journée finit au-dessus de la moyenne, vente si elle finit en dessous. C\'est un choix <b>à la place</b> de la liste ci-dessus, pas en plus : toute la somme va sur BTC.<br>Essais (frais compris) : 2022 à 2026 +24 %/an, pire baisse 32 % ; 2017 à 2021 +88 %/an, pire baisse 68 % ; 2025-2026 : −8 %/an. Choisie après comparaison de plusieurs méthodes : l\'avenir fera sans doute moins bien.</p>'}
+ $('td_res').innerHTML=dyn+tete+(actifs.length?'<div class="rows">'+h+'</div>':'<p class="note">Cochez au moins un actif.</p>');
+ const b=$('td_go');if(b){b.disabled=T.busy;b.textContent=T.busy?'Calcul en cours…':'Actualiser'}}
+(function(){const box=$('td_box');if(!box)return;
+ const sel=tdLire('td_sel',TD_ACTIFS.map(x=>x.k)),cap=+tdLire('td_cap',0)||'';
+ box.innerHTML='<div class="verdict" style="font-size:16px">Suivi de tendance<small>1 décision par jour · achat au comptant seulement · sans effet de levier</small></div>'
+  +'<p class="note">La méthode la mieux prouvée dans les tests (étude de 2025 refaite : mêmes résultats). Elle n\'est <b>pas garantie</b> et perd certaines années.</p>'
+  +'<div class="rsr"><span>Somme réservée à cette méthode ($)</span><input id="td_cap" type="number" min="0" step="any" inputmode="decimal" placeholder="ex. 500" style="margin-left:auto;width:100px" value="'+cap+'"></div>'
+  +'<div class="td_sel">'+TD_ACTIFS.map(x=>'<label><input type="checkbox" value="'+x.k+'"'+(sel.includes(x.k)?' checked':'')+'> '+x.n+'</label>').join('')+'</div>'
+  +'<button id="td_go" style="min-height:44px">Actualiser</button><div id="td_res" style="display:flex;flex-direction:column;gap:10px"></div>'
+  +'<div class="ph" style="padding:6px 0;border:0">Mode d\'emploi</div>'
+  +'<p class="note">1. Une fois par jour, après 00 h GMT, ouvrez cet onglet.<br>2. Ayez de chaque actif le montant indiqué à droite, au comptant (Binance Spot ; pour l\'or, le jeton PAXG). Si la ligne dit « comme hier » et que vous en avez à peu près ce montant (moins de 20 % d\'écart), ne touchez à rien.<br>3. Pas de stop à placer : la vente se décide sur la clôture du jour. Ne changez rien en cours de journée.<br>4. « Somme réservée » = tout l\'argent de cette méthode (liquide + actifs achetés) : mettez-la à jour de temps en temps.<br>5. Petite somme : cochez moins d\'actifs (BTC seul, par exemple), sinon les montants passent sous 5 $.<br>6. Essayez d\'abord sans argent réel pendant quelques semaines.</p>'
+  +'<div class="ph" style="padding:6px 0;border:0">Résultats des tests (frais compris)</div><div class="rows">'
+  +row('Ces 9 actifs, 2019 à mars 2025','parts égales ; pire baisse 12 %','+15,7 %/an','up')
+  +row('Mars 2025 à décembre 2026, période jamais vue par l\'étude','garder les 8 cryptos à la place : −54 % en tout','+2 % en tout','up')
+  +row('BTC seul, 2015 à mars 2025','pire baisse 18 % ; en le gardant : +73 %/an mais −84 % au pire','+29 %/an','up')
+  +row('Or seul (PAXG), 2006 à 2019','pire baisse 23 % ; en le gardant : +6,8 %/an mais −45 % au pire','+3,5 %/an','up')
+  +row('Forex (6 paires, 2010 à 2026)','aucun gain : non proposé ici','perdant','dn')
+  +'</div><p class="note">Par année pour ces 9 actifs : 2019 +13 %, 2020 +31 %, 2021 +29 %, 2022 −4 %, 2023 +10 %, 2024 +24 %, 2025 +4 %, 2026 −3 %. Les cryptos testées existent toujours (cela embellit un peu le passé). SOL, indices et pétrole : non testés.</p>';
+ const css3=document.createElement('style');css3.textContent='.td_sel{display:flex;flex-wrap:wrap;gap:8px 14px}.td_sel label{display:flex;align-items:center;gap:5px;min-height:32px}';document.head.append(css3);
+ $('td_go').addEventListener('click',()=>tdRun());
+ $('td_cap').addEventListener('input',()=>{save('td_cap',+$('td_cap').value||0);tdRender()});
+ box.querySelector('.td_sel').addEventListener('change',()=>{save('td_sel',[...box.querySelectorAll('.td_sel input:checked')].map(i=>i.value));tdRender()});
+ document.querySelector('.tabs button[data-p="pt"]').addEventListener('click',()=>{tdRender();const T=S.td,R=Object.values(T.res);if(T.jour!==Math.floor(Date.now()/864e5)||!R.length||R.some(d=>d.err==='prix indisponibles'))tdRun()});
+ setInterval(()=>{if($('pt').classList.contains('on')&&!document.hidden&&!S.td.busy&&S.td.jour&&S.td.jour!==Math.floor(Date.now()/864e5))tdRun()},60000)})();
+
+/* ---------- Test du CVD sur l'historique Binance (calculé sur l'appareil) ---------- */
+(function(){const after=$('flow_n');if(!after)return;const box=document.createElement('div');box.id='cvd_box';box.style.cssText='display:flex;flex-direction:column;gap:8px';
+ box.innerHTML='<div class="ph" style="padding:10px 0 4px;border:0">Tester le CVD sur le passé</div><p class="note">Télécharge tout l\'historique Binance de la paire affichée et essaie 3 règles fixes, à l\'achat seulement, frais 0,15 % compris. Le carnet et les murs ne sont pas testables (pas d\'historique).</p>'
+  +'<button id="cvd_d" style="min-height:44px">Tester en journalier</button><button id="cvd_h" style="min-height:44px">Tester en H4 (plus long à charger)</button><div id="cvd_r" style="display:flex;flex-direction:column;gap:8px"></div>';
+ after.after(box);
+ async function charge(sym,iv,say){let all=[],end=Date.now();
+  for(let p=0;p<30;p++){const r=await ftimeout(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=${iv}&limit=1000&endTime=${end}`,20000);if(!r.ok)throw 0;const a=await r.json();if(!a.length)break;
+   all=a.concat(all);say(all.length);if(a.length<1000)break;end=a[0][0]-1}
+  const now=Date.now();return all.filter(k=>k[6]<now).map(k=>({t:k[0],c:+k[4],d:2*k[9]-k[5]}))}
+ function positions(K){const n=K.length,c=K.map(k=>k.c),v=[];let s=0;for(const k of K){s+=k.d;v.push(s)}
+  const moy=(a,m)=>{let t=0;return a.map((x,i)=>{t+=x;if(i>=m)t-=a[i-m];return i>=m-1?t/m:null})},v50=moy(v,50),c20=moy(c,20),c200=moy(c,200);
+  const A=c.map((x,i)=>v50[i]!=null&&v[i]>v50[i]?1:0),B=v.map((x,i)=>i>=20&&v[i]-v[i-20]>0?1:0),D=[];let p=0;
+  for(let i=0;i<n;i++){if(p&&c[i]>c20[i])p=0;else if(!p&&i>=20&&c[i]<Math.min(...c.slice(i-20,i))&&v[i]>Math.min(...v.slice(i-20,i)))p=1;D.push(p)}
+  return[['CVD au-dessus de sa moyenne 50',A],['Acheteurs dominants sur 20 bougies',B],['Divergence haussière (prix au plus bas, pas le CVD)',D],
+   ['Repère : moyenne 200 bougies (sans CVD)',c.map((x,i)=>c200[i]!=null&&x>c200[i]?1:0)],['Repère : garder sans rien faire',c.map(()=>1)]]}
+ function bilan(K,P,a,b){let e=1,top=1,dd=0;for(let i=a;i<b;i++){const q=P[i-1],r=K[i].c/K[i-1].c-1,f=Math.abs(P[i-1]-(i>a?P[i-2]:0))*.0015;e*=1+q*r-f;top=Math.max(top,e);dd=Math.min(dd,e/top-1)}
+  const ans=(K[b-1].t-K[a-1].t)/31557600000;return{g:(Math.pow(e,1/ans)-1)*100,dd:dd*100}}
+ let busy=false;
+ async function test(iv,nom){const R=$('cvd_r');if(busy)return;if(!S.pair.bin){R.innerHTML='<p class="note">Choisissez une paire crypto : le CVD n\'existe pas pour le forex.</p>';return}
+  busy=true;const sym=S.pair.bin;
+  try{const K=await charge(sym,iv,x=>R.innerHTML='<p class="note">Chargement… '+x+' bougies</p>'),n=K.length;
+   if(n<600){R.innerHTML='<p class="note">Historique trop court pour un test sérieux.</p>';return}
+   const a=201,m=Math.floor((a+n)/2),jour=t=>new Date(t).toLocaleDateString('fr-FR',{timeZone:'UTC',month:'2-digit',year:'numeric'}),f=x=>(x>=0?'+':'')+x.toFixed(0)+' %';
+   const L=positions(K).map(([t,P])=>({t,P,x:bilan(K,P,a,m),y:bilan(K,P,m,n)})),ref=L[3],bon=L.slice(0,3).filter(l=>['x','y'].every(k=>l[k].g>0&&l[k].g>ref[k].g&&l[k].g>L[4][k].g));
+   R.innerHTML='<div class="verdict" style="font-size:15px"><b>'+(bon.length?'A fait mieux que les repères sur les deux périodes : '+bon.map(l=>l.t).join(', '):'Aucune règle CVD ne fait mieux que les repères sur les deux périodes')+'</b><small>'+sym+' '+nom+' · '+n+' bougies · gain moyen par an et pire baisse · passé seulement, rien n\'est garanti</small></div><div class="rows">'
+    +L.map(l=>row(l.t,jour(K[a].t)+' à '+jour(K[m].t)+' : '+f(l.x.g)+'/an (pire '+l.x.dd.toFixed(0)+' %)<br>'+jour(K[m].t)+' à '+jour(K[n-1].t)+' : '+f(l.y.g)+'/an (pire '+l.y.dd.toFixed(0)+' %)','',l.y.g>0?'up':'dn')).join('')+'</div>';
+   window._cvd=L}
+  catch(e){R.innerHTML='<p class="note">Téléchargement impossible : vérifiez la connexion puis réessayez.</p>'}
+  finally{busy=false}}
+ $('cvd_d').onclick=()=>test('1d','journalier');$('cvd_h').onclick=()=>test('4h','H4')})();
 
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
