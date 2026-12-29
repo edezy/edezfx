@@ -2,6 +2,20 @@
 
 Sauvegarde avant ces changements : branche `sauvegarde-2026-12-25`.
 
+## Grande tâche du 29/12/2026 : feuille de route (lire avant de reprendre)
+Demande : lire tout le code peu à peu, corriger les erreurs en testant, design professionnel, sans rien retirer ni casser. Aucun résultat n'est promis : seuls des chiffres mesurés sont affichés.
+Avant toute modification : repartir de la dernière version en ligne (une autre discussion a modifié le site le 29/12).
+
+FAIT (étape 1, en ligne) : « Historique des signaux » (onglet Robot, en bas). Les 3 robots et les signaux de l'onglet Alertes, sans doublon : gagné / perdu / en cours, bilans jour, semaine, mois, année, par paire, CSV. Vérifié : 977 résultats identiques aux essais de chaque robot sur cours fabriqués. Pas encore vu avec de vrais signaux.
+FAIT (étape 2) : nouvel onglet « Contrôle » (robot de contrôle). Bougies (corrige les impossibles), trous, prix à jour et comparé à Binance, indicateurs recalculés d'une 2e façon, stop / objectif / taille, résultats de l'historique, nombres impossibles à l'écran, heure de l'appareil, erreurs du code, journal des problèmes. Il signale ; il ne peut pas réécrire le code. Vérifié : erreurs provoquées exprès détectées ; aucun faux signalement sur tous les onglets (BTC réel, forex simulé).
+
+À FAIRE, dans cet ordre :
+3. Paires manquantes : cryptos Binance et forex Twelve Data qui fonctionnent réellement (rien sans vérification).
+4. « Paires à privilégier » : volatilité, résultats mesurés de l'historique, annonces économiques.
+5. Relecture du reste du code et correction des erreurs.
+6. Design plus professionnel, sans rien retirer.
+7. À la fin : prévenir le propriétaire et donner les étapes de mise en ligne.
+
 ## Entrée en attente et résultats des alertes (29/12/2026), demande n°7 : à fusionner par vous
 Demande : en plus de « Dessiner quand même », dessiner une entrée qui attend les conditions ; afficher gagné ou perdu sur les alertes ; corriger les erreurs de « Décision ». Réunie avec votre envoi n°6 (Tendance, CVD) : rien retiré.
 Ajouté :
