@@ -2,7 +2,19 @@
 
 Sauvegarde avant ces changements : branche `sauvegarde-2026-12-25`.
 
-## Onglet « Tendance » (28/12/2026), demande n°6 : à envoyer par vous
+## Entrée en attente et résultats des alertes (29/12/2026), demande n°7 : à fusionner par vous
+Demande : en plus de « Dessiner quand même », dessiner une entrée qui attend les conditions ; afficher gagné ou perdu sur les alertes ; corriger les erreurs de « Décision ». Réunie avec votre envoi n°6 (Tendance, CVD) : rien retiré.
+Ajouté :
+- Décision : quand les conditions ne sont pas remplies, carte « Entrée en attente des conditions » (repli, sinon cassure ; stop, objectif, taille, ce qui manque). L'alerte d'entrée part seulement si le prix touche le niveau sans aucune condition bloquante. Annulée si le stop ou l'objectif est atteint avant, ou à l'échéance. Pas d'entrée en retard (site fermé, veille, prix déjà reparti).
+- Alertes : chaque signal affiche gagné, perdu ou en cours (spread, commission et nuits déduits) et un bilan. Son seulement si les conditions sont remplies (réglable).
+- Journal : lignes « avec / sans condition bloquante » et « entrées en attente », résultat après frais.
+Corrigé : proposition dite « cohérente » malgré une condition bloquante ; stop touché dans la bougie d'entrée non compté (anciens résultats du journal non recalculés) ; liste de contrôle calculée sur un autre plan que celui dessiné ; égalité entre unités de temps comptée comme un accord ; obstacle calculé différemment entre proposition et liste ; alerte Ichimoku sans flèche sur le graphique. Signalé : lot minimal trop risqué pour le capital ; capital différent entre Position et Journal.
+Testé sur l'historique (7 actifs, H1, frais compris) : entrée en attente 664 trades, 38 % gagnés, −0,05 R par trade ; entrée immédiate aux mêmes moments 655 trades, 31 %, −0,26 R. En comptant 0 quand l'attente ne donne aucun trade : −0,017 R contre −0,032 R par situation. Moins mauvais, mais pas gagnant : à essayer en fictif.
+Testé aussi en format téléphone (prix rejoués) : déclenchement, annulation, coupure, alertes, journal, sauvegarde, 14 onglets, sans erreur.
+Non testé : vos vraies clés, votre téléphone, le son, un vrai flux en direct.
+Limite : le site doit rester ouvert sur la paire et l'unité de temps du plan.
+
+## Onglet « Tendance » (28/12/2026), demande n°6, fusionnée
 Demande : une solution réelle, testée et gagnante. Ajout : suivi de tendance journalier, achat au comptant seulement, sans levier, 8 cryptos + or (PAXG), règles publiées (« Catching Crypto Trends », Zarattini, Pagani, Barbon, 2025). Rien d'autre n'est retiré.
 Testé sur cours réels, frais compris : BTC 2015 à mars 2025 +29 %/an, pire baisse 18 % (à peu près comme l'étude) ; les 9 actifs 2019 à mars 2025 +15,7 %/an, pire baisse 12 % ; mars 2025 à décembre 2026, période jamais vue : +2 % (garder les cryptos : −54 %) ; or seul 2006 à 2019 : +3,5 %/an.
 Les calculs du site sont identiques à ceux du test (BTC, ETH, DOGE, LINK, or). Essai en format téléphone, avec et sans clé Twelve Data : pas d'erreur.
