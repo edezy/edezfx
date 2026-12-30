@@ -2,6 +2,11 @@
 
 Sauvegarde avant ces changements : branche `sauvegarde-2026-12-25`.
 
+## Garde-fou et 13 corrections (30/12/2026), branche `correction-garde-fou-2026-12-30` : à fusionner par vous
+Export (annonces à venir, Ichimoku, supports, 100 bougies), ATTENDRE (prix > 60 s, annonce forte ±30 min, spread/ATR > 20 % réglable, donnée manquante, fondamental et graphique en désaccord), chiffres macro officiels datés (valables jusqu'au 07/02/2027, à remettre à jour), sources de l'IA retirées, test sur 5000 bougies, valeurs publiées USD via FRED (tâche « calendrier »).
+Tests : `node tests/test_site.js` et `python3 tests/test_reel.py` (données fabriquées).
+Pas testé : vraies clés, FRED depuis GitHub, téléphone. Les robots des onglets Robot et Alertes gardent leurs propres blocages.
+
 ## Grande tâche du 29/12/2026 : feuille de route (lire avant de reprendre)
 Demande : lire tout le code peu à peu, corriger les erreurs en testant, design professionnel, sans rien retirer ni casser. Aucun résultat n'est promis : seuls des chiffres mesurés sont affichés.
 Avant toute modification : repartir de la dernière version en ligne (une autre discussion a modifié le site le 29/12).
