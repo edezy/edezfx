@@ -19,9 +19,10 @@ FAIT (étape 4) : « Paires à privilégier » (onglet Contexte, en haut ; résu
 
 FAIT (étape 5, 30/12) : relecture et corrections, avec outils d'analyse (ESLint, TypeScript), erreurs cachées enregistrées, calculs refaits à part (EMA, RSI, ATR, ADX, Ichimoku, volume : identiques). Corrigé : pivot du jour absent le lundi (forex, or, indices) et faux sur les petites unités de temps ; capital ou risque négatif acceptés (Backtest, Position, Replay) ; « Claimant Count Change » lu à l'envers ; « 254 » au lieu de « 254K » inversait le signal ; carnet d'ordres annoncé à ±0,5 % sans le couvrir ; POC jamais envoyé à l'IA ; message de limite Twelve Data effacé ; minimum Binance refusé par arrondi ; import CSV (MT5, fichiers français, dates jour/mois lues à l'envers, décalage horaire). Testé avec faux serveurs : à confirmer sur le téléphone.
 
-À FAIRE, dans cet ordre :
-6. Design plus professionnel, sans rien retirer.
-7. À la fin : prévenir le propriétaire et donner les étapes de mise en ligne.
+FAIT (étape 6, 30/12) : design, sans rien retirer (mêmes boutons et champs dans chaque onglet, comptés avant et après). Onglets en grille de 5, titres lisibles, boutons secondaires plus nets, champs et cases à cocher identiques, choix des actifs en grille, signal des robots en bandeau coloré, tableau macro avec titres de colonnes, listes déroulantes non coupées, « 4 / 8 conditions » remis à sa place, noms des sessions non coupés. Fait par-dessus le « Garde-fou » du 30/12 ; tous les tests passent (les miens, tests/test_site.js). Vu en 360, 412 et 1280 px, thèmes sombre et clair : à confirmer sur le téléphone.
+
+À FAIRE :
+7. Étapes de mise en ligne : envoyer index.html et SUIVI.md sur GitHub (mêmes noms), attendre 2 minutes, recharger le site. Puis, sur le téléphone : clés (Binance sans clé, Twelve Data), « Contrôler maintenant » et « Vérifier que toutes les paires existent » (onglet Contrôle), et essai en compte fictif avant tout argent réel.
 
 ## Entrée en attente et résultats des alertes (29/12/2026), demande n°7 : à fusionner par vous
 Demande : en plus de « Dessiner quand même », dessiner une entrée qui attend les conditions ; afficher gagné ou perdu sur les alertes ; corriger les erreurs de « Décision ». Réunie avec votre envoi n°6 (Tendance, CVD) : rien retiré.
