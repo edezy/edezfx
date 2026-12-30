@@ -331,7 +331,9 @@ const PAIRS=[
  {s:'EUR/USD',d:5,p:1.0850,v:.0005},{s:'GBP/USD',d:5,p:1.2650,v:.0006},{s:'USD/JPY',d:3,p:149.80,v:.0007},
  {s:'USD/CHF',d:5,p:.8820,v:.0005},{s:'AUD/USD',d:5,p:.6580,v:.0006},{s:'USD/CAD',d:5,p:1.3600,v:.0005},
  {s:'EUR/GBP',d:5,p:.8550,v:.0004},{s:'EUR/JPY',d:3,p:162.5,v:.0007},{s:'GBP/JPY',d:3,p:189.5,v:.0008},{s:'EUR/CHF',d:5,p:.9400,v:.0004},{s:'AUD/JPY',d:3,p:98.5,v:.0008},{s:'NZD/USD',d:5,p:.5950,v:.0006},
+ {s:'EUR/AUD',d:5,p:1.66,v:0.0006},{s:'EUR/CAD',d:5,p:1.49,v:0.0005},{s:'EUR/NZD',d:5,p:1.83,v:0.0007},{s:'GBP/AUD',d:5,p:1.95,v:0.0007},{s:'GBP/CAD',d:5,p:1.75,v:0.0006},{s:'GBP/CHF',d:5,p:1.12,v:0.0006},{s:'GBP/NZD',d:5,p:2.15,v:0.0008},{s:'AUD/CAD',d:5,p:0.91,v:0.0005},{s:'AUD/CHF',d:5,p:0.53,v:0.0005},{s:'AUD/NZD',d:5,p:1.1,v:0.0004},{s:'CAD/JPY',d:3,p:108,v:0.0007},{s:'CAD/CHF',d:5,p:0.58,v:0.0005},{s:'CHF/JPY',d:3,p:185,v:0.0007},{s:'NZD/JPY',d:3,p:89,v:0.0008},{s:'NZD/CAD',d:5,p:0.82,v:0.0005},{s:'NZD/CHF',d:5,p:0.48,v:0.0005},
  {s:'XAU/USD',d:2,p:2650,v:.0008},{s:'XAG/USD',d:3,p:30.5,v:.0014},{s:'BTC/USDT',d:2,p:43000,v:.0018,bin:'BTCUSDT'},{s:'ETH/USDT',d:2,p:2300,v:.0020,bin:'ETHUSDT'},{s:'SOL/USDT',d:2,p:120,v:.0028,bin:'SOLUSDT'},{s:'BNB/USDT',d:2,p:600,v:.0020,bin:'BNBUSDT'},{s:'XRP/USDT',d:4,p:.6,v:.0025,bin:'XRPUSDT'},
+ {s:'ADA/USDT',d:4,p:0.5,v:0.003,bin:'ADAUSDT'},{s:'DOGE/USDT',d:5,p:0.12,v:0.0032,bin:'DOGEUSDT'},{s:'AVAX/USDT',d:3,p:15,v:0.0032,bin:'AVAXUSDT'},{s:'LINK/USDT',d:3,p:12,v:0.003,bin:'LINKUSDT'},{s:'DOT/USDT',d:3,p:3,v:0.003,bin:'DOTUSDT'},{s:'TRX/USDT',d:5,p:0.27,v:0.0016,bin:'TRXUSDT'},{s:'LTC/USDT',d:2,p:80,v:0.0026,bin:'LTCUSDT'},{s:'BCH/USDT',d:2,p:450,v:0.0028,bin:'BCHUSDT'},{s:'ATOM/USDT',d:3,p:3,v:0.003,bin:'ATOMUSDT'},{s:'XLM/USDT',d:5,p:0.2,v:0.003,bin:'XLMUSDT'},{s:'NEAR/USDT',d:3,p:2,v:0.0034,bin:'NEARUSDT'},{s:'SUI/USDT',d:4,p:2,v:0.0036,bin:'SUIUSDT'},{s:'TON/USDT',d:4,p:2,v:0.003,bin:'TONUSDT'},{s:'UNI/USDT',d:3,p:6,v:0.0034,bin:'UNIUSDT'},{s:'APT/USDT',d:3,p:3,v:0.0034,bin:'APTUSDT'},{s:'ARB/USDT',d:4,p:0.3,v:0.0036,bin:'ARBUSDT'},{s:'OP/USDT',d:4,p:0.4,v:0.0038,bin:'OPUSDT'},{s:'HBAR/USDT',d:5,p:0.12,v:0.0034,bin:'HBARUSDT'},{s:'AAVE/USDT',d:2,p:150,v:0.0034,bin:'AAVEUSDT'},{s:'PAXG/USDT',d:2,p:4300,v:0.0008,bin:'PAXGUSDT'},
  {s:'US30',d:1,p:44000,v:.0009,oa:'US30_USD',cat:'Indice',cur:'USD',ps:1,ct:1},{s:'NAS100',d:1,p:21000,v:.0012,oa:'NAS100_USD',cat:'Indice',cur:'USD',ps:1,ct:1},{s:'SPX500',d:1,p:6000,v:.0009,oa:'SPX500_USD',cat:'Indice',cur:'USD',ps:1,ct:1},{s:'DE30',d:1,p:20000,v:.001,oa:'DE30_EUR',cat:'Indice',cur:'EUR',ps:1,ct:1},{s:'WTI',d:2,p:70,v:.0015,oa:'WTICO_USD',cat:'Pétrole',cur:'USD',ps:.01,ct:1000},{s:'BRENT',d:2,p:74,v:.0015,oa:'BCO_USD',cat:'Pétrole',cur:'USD',ps:.01,ct:1000}];
 const TFS={'1m':60,'5m':300,'15m':900,'1h':3600,'4h':14400,'1D':86400};
 const BIN={'1m':'1m','5m':'5m','15m':'15m','1h':'1h','4h':'4h','1D':'1d'};
@@ -477,7 +479,7 @@ async function tdPrices(list){if(!S.key||!list.length||tdCredits()+list.length>7
  list.forEach(s=>{const v=list.length>1?j[s]&&j[s].price:j.price;if(v){setReal(s,+v);S.px[s]=+v}})}
 let lastTdAlert=0;
 async function refreshOthers(){if(document.hidden||S.mode==='sim'||S.mode==='replay')return;
- try{const b=PAIRS.filter(p=>p.bin);const j=await (await ftimeout('https://api.binance.com/api/v3/ticker/price?symbols='+encodeURIComponent(JSON.stringify(b.map(p=>p.bin))),8000)).json();
+ try{const b=PAIRS.filter(p=>p.bin);let j=await (await ftimeout('https://api.binance.com/api/v3/ticker/price?symbols='+encodeURIComponent(JSON.stringify(b.map(p=>p.bin))),8000)).json();if(!Array.isArray(j))j=await (await ftimeout('https://api.binance.com/api/v3/ticker/price',10000)).json();
   if(Array.isArray(j))j.forEach(x=>{const p=b.find(y=>y.bin===x.symbol);if(p){setReal(p.s,+x.price);if(p!==S.pair){S.px[p.s]=+x.price;S.loaded[p.s]=1}}})}catch(e){}
  try{const need=[...new Set((S.al?S.al.list:[]).filter(a=>!a.done).map(a=>a.pair))].filter(s=>{const p=PAIRS.find(y=>y.s===s);return p&&tdSym(p)&&p!==S.pair}).slice(0,6);
   if(need.length&&Date.now()-lastTdAlert>600000){lastTdAlert=Date.now();await tdPrices(need)}}catch(e){}
@@ -2145,7 +2147,7 @@ function rbLevels(X,i,d,E,rr,rule){const{C,atr}=X,a=atr[i];let sl;
  const P=d>0?X.H:X.L;for(let k=P.length-1;k>=0;k--){const s=P[k];if(s.i+3>i)continue;if(s.i<i-150)break;const g=d*(s.p-E);if(g>0&&g<a)return null}
  return{e:E,sl,tp:E+d*rr*dist,dist}}
 function rbTimeOk(p,tfs,t){if(p.bin)return true;if(tfs<=3600){const h=new Date(t*1000).getUTCHours();if(h<7||h>=17)return false}const hol=holidayInfo(t);return !(hol&&hol.lv>1)}
-function rbCostDef(p){if(p.bin)return .15;const m={'XAU/USD':3.5,'XAG/USD':3,US30:3,NAS100:2,SPX500:.7,DE30:2,WTI:4,BRENT:5};return m[p.s]!=null?m[p.s]:p.s.includes('USD')?1.5:2.5}
+function rbCostDef(p){if(p.bin)return .15;const m={'EUR/AUD':3,'EUR/CAD':3,'EUR/NZD':4.5,'GBP/AUD':4,'GBP/CAD':4,'GBP/CHF':3.5,'GBP/NZD':5.5,'AUD/CAD':2.5,'AUD/CHF':2.5,'AUD/NZD':3,'CAD/JPY':2.5,'CAD/CHF':2.5,'CHF/JPY':3,'NZD/JPY':3,'NZD/CAD':3,'NZD/CHF':3,'XAU/USD':3.5,'XAG/USD':3,US30:3,NAS100:2,SPX500:.7,DE30:2,WTI:4,BRENT:5};return m[p.s]!=null?m[p.s]:p.s.includes('USD')?1.5:2.5}
 function rbCost(p){const v=S.rb.cost[p.s];return typeof v==='number'&&isFinite(v)&&v>=0?v:rbCostDef(p)}
 const rbCostPx=(p,v,E)=>p.bin?E*v/100:v*pipSize(p);
 /* Rejoue la règle : signal à la clôture i, entrée à l'ouverture i+1, stop compté avant l'objectif, un seul trade à la fois. */
@@ -2517,7 +2519,7 @@ async function mxDeep(p){await mxLoad(p);const B=MX.bars[p.s];if(B.deep)return m
 /* --- Profil propre à chaque paire --- */
 function mxMeta(p){const [b,q]=p.cur?[p.s,p.cur]:p.s.split('/');
  const contract=p.bin?1:p.ct?p.ct:p.s==='XAU/USD'?100:p.s==='XAG/USD'?5000:1e5;
- const step=p.bin?({BTC:1e-5,ETH:1e-4,SOL:.001,BNB:.001,XRP:.1}[b]||.001):.01;
+ const step=p.bin?({BTC:1e-5,ETH:1e-4,SOL:.001,BNB:.001,XRP:.1,ADA:0.1,DOGE:1,AVAX:0.01,LINK:0.01,DOT:0.01,TRX:0.1,LTC:0.001,BCH:0.001,ATOM:0.01,XLM:1,NEAR:0.1,SUI:0.1,TON:0.01,UNI:0.01,APT:0.01,ARB:0.1,OP:0.01,HBAR:1,AAVE:0.001,PAXG:0.0001}[b]||.001):.01;
  return{b,q:q==='USDT'?'USD':q,contract,step}}
 function mxOpts(p,price){const m=mxMeta(p),cv=rbCost(p),cap=Math.max(0,jRisk().eq);
  return{capital:cap,contract:m.contract,step:m.step,min:p.bin?Math.ceil(5/price/m.step)*m.step:m.step,
@@ -2648,7 +2650,7 @@ async function mxTestUI(){const el=$('mx_bt'),p=S.pair;if(!mxCanLoad(p)){el.inne
   el.innerHTML=h+'<p class="note">Moins de 30 trades : aucune conclusion.</p>';MX.msg='Test terminé.'}catch(e){el.innerHTML='<p class="note">'+esc(e.message||'Données indisponibles')+'</p>'}finally{MX.busy=0;mxRender()}}
 /* Même réglage jugé sur toutes les paires réunies. */
 async function mxCompare(){const el=$('mx_cmp');if(MX.busy){el.innerHTML='<p class="note">Une analyse est en cours : réessayez dans un instant.</p>';return}
- const list=PAIRS.filter(p=>mxCanLoad(p)&&(p.bin||['EUR/USD','GBP/USD','USD/JPY','XAU/USD'].includes(p.s))),V=[['Actuel',{}],...Object.entries(MXA).map(([k,l])=>[l,{[k]:1}])],pool=V.map(()=>[]),per=[],bad=[];
+ const list=PAIRS.filter(p=>mxCanLoad(p)&&['BTC/USDT','ETH/USDT','SOL/USDT','BNB/USDT','XRP/USDT','EUR/USD','GBP/USD','USD/JPY','XAU/USD'].includes(p.s)),V=[['Actuel',{}],...Object.entries(MXA).map(([k,l])=>[l,{[k]:1}])],pool=V.map(()=>[]),per=[],bad=[];
  MX.busy=1;try{for(let n=0;n<list.length;n++){const p=list[n];el.innerHTML='<p class="note">'+p.s+' ('+(n+1)+' sur '+list.length+')… Gardez la page ouverte, cela peut prendre plusieurs minutes.</p>';
    try{const data=await mxDeep(p);for(let v=0;v<V.length;v++){const b=mxBacktest(p,data,null,{...(MX.cfg.anti||{}),...V[v][1]});pool[v].push(...b.T);if(!v)per.push([p.s,b.all,b.T]);await mxPause()}}catch(e){bad.push(p.s+' : '+(e.message||'indisponible'))}}
   const R=pool.map(T=>{T.sort((a,b)=>a.t-b.t);return{all:RBX.stats(T),a:RBX.stats(T.filter(x=>!x.recent)),b:RBX.stats(T.filter(x=>x.recent))}}),base=R[0];
@@ -3577,6 +3579,80 @@ function ctlRender(){const bt=document.querySelector('.tabs button[data-p="ct"]'
  document.querySelector('.tabs button[data-p="ct"]').addEventListener('click',()=>setTimeout(lancer,30));
  setTimeout(()=>{ctlNet().then(ctlRun).catch(()=>{})},8000);setInterval(()=>{if(!document.hidden)ctlNet().then(ctlRun).catch(()=>{})},60000)})();
 /*CTL-FIN*/
+/*PV-DEBUT*/
+/* ---------- Liste des paires : filtre par famille et vérification qu'elles existent chez Binance / Twelve Data ---------- */
+(function(){const w=$('watch');if(!w)return;
+ const fam=p=>p.bin?'crypto':p.cat?'indice':/^XA/.test(p.s)?'metal':'forex';
+ let choix='tout';try{choix=localStorage.getItem('wfam')||'tout'}catch(e){}
+ const bar=document.createElement('div');bar.id='wfam';bar.style.cssText='display:flex;gap:4px;padding:6px 8px;overflow-x:auto;border-bottom:1px solid var(--line)';
+ const F=[['tout','Toutes'],['forex','Forex'],['metal','Métaux'],['crypto','Crypto'],['indice','Indices']];
+ function filtrer(){w.querySelectorAll('.wi').forEach(b=>{const p=mxPair(b.dataset.s);b.style.display=!p||choix==='tout'||fam(p)===choix||p===S.pair?'':'none'});
+  [...bar.children].forEach(b=>b.classList.toggle('ghost',b.dataset.f!==choix))}
+ F.forEach(([k,nom])=>{const b=document.createElement('button');b.type='button';b.className='btn ghost';b.dataset.f=k;b.textContent=nom+' '+(k==='tout'?PAIRS.length:PAIRS.filter(p=>fam(p)===k).length);
+  b.style.cssText='flex:0 0 auto;padding:4px 8px;font-size:11px;width:auto;margin:0';b.onclick=()=>{choix=k;try{localStorage.setItem('wfam',k)}catch(e){}filtrer();w.scrollLeft=0};bar.appendChild(b)});
+ const st=document.createElement('style');st.textContent='@media (max-width:1180px){.wi{min-width:142px}}.wi span{white-space:nowrap}';document.head.appendChild(st);
+ w.before(bar);const rw=renderWatch;renderWatch=function(){rw.apply(this,arguments);filtrer()};filtrer();
+ /* vérification à la demande, dans l'onglet Contrôle */
+ const pane=$('ct');if(!pane)return;const box=document.createElement('div');box.className='rows';box.style.cssText='display:flex;flex-direction:column;gap:8px';
+ box.innerHTML='<div class="ph" style="border:0;padding:8px 0 0">Paires</div><button class="btn ghost" type="button" id="pv_go">Vérifier que toutes les paires existent</button><div id="pv_out"></div>';pane.appendChild(box);
+ $('pv_go').onclick=async()=>{const out=$('pv_out');out.innerHTML='<p class="note">Vérification en cours…</p>';let h='';
+  const ligne=(nom,liste,set)=>{const ko=liste.filter(p=>!set.has(p.bin||p.s));return row(nom,'<small>'+(ko.length?'introuvables : '+ko.map(p=>p.s).join(', '):'toutes reconnues')+'</small>',(liste.length-ko.length)+' / '+liste.length,ko.length?'dn':'up')};
+  try{const j=await(await ftimeout('https://api.binance.com/api/v3/ticker/price',12000)).json();if(!Array.isArray(j))throw 0;h+=ligne('Binance (cryptos)',PAIRS.filter(p=>p.bin),new Set(j.map(x=>x.symbol)))}
+  catch(e){h+=row('Binance (cryptos)','<small>connexion impossible</small>','–','')}
+  try{if(S.key)tdCount();const j=await(await ftimeout('https://api.twelvedata.com/forex_pairs'+(S.key?'?apikey='+encodeURIComponent(S.key):''),20000)).json();const set=new Set((j.data||[]).map(x=>x.symbol));if(!set.size)throw 0;
+   h+=ligne('Twelve Data (forex)',PAIRS.filter(p=>!p.bin&&!p.oa&&!/^XA/.test(p.s)),set)}
+  catch(e){h+=row('Twelve Data (forex)','<small>liste indisponible (connexion ou limite)</small>','–','')}
+  out.innerHTML=h+'<p class="note">Or et argent viennent aussi de Twelve Data ; indices et pétrole demandent un compte OANDA.</p>'};
+})();
+/*PV-FIN*/
+/*PP-DEBUT*/
+/* ---------- Paires à privilégier : tests passés, vos résultats, tendance, contexte institutionnel, frais, annonces ---------- */
+var PP={res:[],at:0,busy:false,tout:false};
+try{const o=JSON.parse(localStorage.getItem('pp')||'null');if(o&&Array.isArray(o.res)){PP.res=o.res;PP.at=+o.at||0}}catch(e){}
+/* C : cours de clôture journaliers, du plus ancien au plus récent */
+function ppStats(C){const r=[];for(let i=1;i<C.length;i++)r.push(Math.abs(Math.log(C[i]/C[i-1])));
+ const moy=a=>a.reduce((s,x)=>s+x,0)/a.length,mv=moy(r.slice(-20)),c=C[C.length-1],s=moy(C.slice(-20));
+ return{c,mv,vol:mv?moy(r.slice(-5))/mv:1,trend:c>s*(1+mv)?1:c<s*(1-mv)?-1:0}}
+const ppForex=p=>!p.bin&&!p.cat&&!/^XA/.test(p.s);
+async function ppCloses(p){if(ppForex(p)){const R=CX.fx&&CX.fx.rows;if(!R)return null;const[b,q]=p.s.split('/');return R.map(x=>(q==='USD'?1:x.r[q])/(b==='USD'?1:x.r[b])).filter(v=>v>0)}
+ if(!mxCanLoad(p))return null;const a=await mxPage(p,'1D',40,0);return a.slice(0,-1).map(c=>c.c)}
+const ppNews=p=>{const c=axCurs(p),now=Date.now(),e=EV.filter(e=>e.i>=3&&e.ts>now&&e.ts<now+864e5&&(c.includes(e.c)||e.c==='ALL')).sort((a,b)=>a.ts-b.ts)[0];return e?{c:e.c,ts:e.ts}:null};
+async function ppRun(){if(PP.busy)return;PP.busy=true;ppRender();
+ try{await cxLoadFx().catch(()=>{});await cxLoadCot(['USD','EUR','GBP','JPY','CHF','AUD','CAD','NZD','XAU','XAG','BTC']).catch(()=>{});
+  const H=sigAll().filter(x=>x.r!=null),btc=mxPair('BTC/USDT'),out=[];
+  for(const p of PAIRS){if(p.cat)continue;try{const C=await ppCloses(p);if(!C||C.length<21)continue;
+    const st=ppStats(C),prix=p.bin?st.c*rbCost(p)/100:rbCostPx(p,rbCost(p),st.c),frais=prix/(st.c*st.mv||1e-12),cb=ctxBias(p.bin?btc:p),h=H.filter(x=>x.s===p.s),moy=h.length?h.reduce((a,x)=>a+x.r,0)/h.length:0;
+    let sc=0,dir=0;const why=[];
+    if((AXP[p.s]||{}).f>0){sc+=2;why.push('règle H4 gagnante sur l\'historique testé')}else why.push('jamais prouvée gagnante');
+    if(h.length>=20){if(moy>.1){sc++;why.push('vos '+h.length+' signaux : gagnants')}else if(moy<-.05){sc-=2;why.push('vos '+h.length+' signaux : perdants')}}
+    if(cb&&cb.dir&&st.trend){if(cb.dir===st.trend){sc++;dir=st.trend;why.push('tendance et contexte'+(p.bin&&p.s!=='BTC/USDT'?' du bitcoin':'')+' : '+(dir>0?'à la hausse':'à la baisse'))}else{sc--;why.push('tendance contraire au contexte')}}
+    else why.push(st.trend?'tendance 20 jours : '+(st.trend>0?'hausse':'baisse'):'pas de tendance nette');
+    if(frais>.1){sc--;why.push('frais élevés ('+Math.round(frais*100)+' % du mouvement d\'un jour)')}
+    if(st.vol>1.6)why.push('très agitée ces 5 jours');else if(st.vol<.6)why.push('très calme ces 5 jours');
+    out.push({s:p.s,sc,dir,frais,why,news:ppNews(p)})}catch(e){}}
+  if(out.length){PP.res=out.sort((a,b)=>b.sc-a.sc||a.frais-b.frais);PP.at=Date.now();save('pp',{res:PP.res,at:PP.at})}}
+ finally{PP.busy=false;ppRender()}}
+function ppRender(){const res=PP.res,top=res.filter(x=>x.sc>=2&&!x.news).slice(0,5).map(x=>x.s);
+ const ligne=$('pp_ligne');if(ligne)ligne.textContent=top.length?'⭐ À privilégier : '+top.join(', ')+' (détails : onglet Contexte)':'⭐ Paires à privilégier : voir l\'onglet Contexte';
+ const el=$('pp_out');if(!el)return;
+ $('pp_msg').textContent=PP.busy?'Analyse des paires en cours (quelques secondes)…':PP.at?'Analyse du '+axDM(PP.at/1000):'Pas encore analysé.';
+ const L=PP.tout?res:res.slice(0,8),hm=t=>new Date(t).toISOString().slice(11,16);
+ el.innerHTML=L.length?'<div class="rows">'+L.map(x=>{const b=x.sc>=2?['✅ Privilégier','up']:x.sc>=0?['Possible','']:['⛔ Éviter','dn'];
+   return row(x.s+(x.dir?(x.dir>0?' ▲':' ▼'):''),'<small>'+esc(x.why.join(' · '))+(x.news&&x.news.ts>Date.now()?' · ⚠ annonce forte '+esc(x.news.c)+' à '+hm(x.news.ts)+' GMT : attendre':'')+'</small>',b[0],b[1])}).join('')+'</div>'
+   +(res.length>8?'<button class="btn ghost" type="button" id="pp_tout">'+(PP.tout?'Réduire la liste':'Voir toutes les paires ('+res.length+')')+'</button>':'')
+   +'<button class="btn ghost" type="button" id="pp_robots">Faire surveiller les 4 premières par les robots</button>':'';
+ const t=$('pp_tout');if(t)t.onclick=()=>{PP.tout=!PP.tout;ppRender()};
+ const r=$('pp_robots');if(r)r.onclick=()=>{const w=res.filter(x=>x.sc>=0&&mxCanLoad(mxPair(x.s))).slice(0,4).map(x=>x.s);if(!w.length)return;MX.cfg.watch=w.slice();AX.cfg.watch=w.slice();mxSave();axSave();
+  document.querySelectorAll('#mx_w button').forEach(b=>b.classList.toggle('ghost',!w.includes(b.textContent)));try{axChips()}catch(e){}toast('Les robots surveillent maintenant : '+w.join(', '))}}
+(function(){const pane=$('cx');if(pane){const box=document.createElement('div');box.id='pp_box';box.style.cssText='display:flex;flex-direction:column;gap:8px';
+  box.innerHTML='<div class="verdict" style="font-size:16px">Paires à privilégier<small>pour choisir où prendre les signaux</small></div>'
+   +'<p class="note">Aide au choix, pas une garantie : seule la mention « gagnante sur l\'historique testé » vient d\'un vrai essai. Forex : taux des banques centrales ; grands fonds : rapport CFTC (chaque semaine).</p>'
+   +'<button class="btn" type="button" id="pp_go">Analyser les paires maintenant</button><p class="note" id="pp_msg"></p><div id="pp_out" style="display:flex;flex-direction:column;gap:8px"></div>';
+  pane.prepend(box);$('pp_go').onclick=()=>ppRun();
+  document.querySelector('.tabs button[data-p="cx"]').addEventListener('click',()=>setTimeout(()=>{ppRender();if(Date.now()-PP.at>6*36e5)ppRun()},30))}
+ const sg=$('sg_box');if(sg){const l=document.createElement('button');l.type='button';l.id='pp_ligne';l.className='btn ghost axkeep';l.onclick=()=>{document.querySelector('.tabs button[data-p="cx"]').click()};sg.before(l)}
+ ppRender()})();
+/*PP-FIN*/
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
 
