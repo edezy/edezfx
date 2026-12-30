@@ -12,8 +12,9 @@ FAIT (étape 2) : nouvel onglet « Contrôle » (robot de contrôle). Bougies (c
 FAIT (étape 3) : 36 paires ajoutées (61 en tout) : 16 croisements forex et 20 cryptos Binance ; filtre Toutes / Forex / Métaux / Crypto / Indices ; spreads prudents ; bouton « Vérifier que toutes les paires existent » (onglet Contrôle), à lancer sur le téléphone car Binance et Twelve Data sont injoignables depuis l'atelier.
 FAIT (étape 4) : « Paires à privilégier » (onglet Contexte, en haut ; résumé dans l'onglet Robot). Critères affichés pour chaque paire : règle H4 gagnante sur l'historique testé, vos signaux (à partir de 20 terminés), tendance 20 jours d'accord avec le contexte (grands fonds CFTC + force des devises), frais par rapport au mouvement d'un jour, annonce forte dans les 24 h. Bouton pour faire surveiller les 4 premières par les robots. Aide au choix : pas testé comme moyen de gagner plus.
 
+FAIT (étape 5, 30/12) : relecture et corrections, avec outils d'analyse (ESLint, TypeScript), erreurs cachées enregistrées, calculs refaits à part (EMA, RSI, ATR, ADX, Ichimoku, volume : identiques). Corrigé : pivot du jour absent le lundi (forex, or, indices) et faux sur les petites unités de temps ; capital ou risque négatif acceptés (Backtest, Position, Replay) ; « Claimant Count Change » lu à l'envers ; « 254 » au lieu de « 254K » inversait le signal ; carnet d'ordres annoncé à ±0,5 % sans le couvrir ; POC jamais envoyé à l'IA ; message de limite Twelve Data effacé ; minimum Binance refusé par arrondi ; import CSV (MT5, fichiers français, dates jour/mois lues à l'envers, décalage horaire). Testé avec faux serveurs : à confirmer sur le téléphone.
+
 À FAIRE, dans cet ordre :
-5. Relecture du reste du code et correction des erreurs.
 6. Design plus professionnel, sans rien retirer.
 7. À la fin : prévenir le propriétaire et donner les étapes de mise en ligne.
 
