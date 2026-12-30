@@ -391,17 +391,17 @@ function setMode(m,msg){S.mode=m;$('dot').className='dot '+(m==='live'?'live':'s
  const w=$('warn');w.hidden=m==='live';w.className='warn'+(m==='csv'||m==='replay'?' csv':'');
  w.textContent=m==='replay'?'REPLAY : historique rejoué bougie par bougie. Ce n\'est pas le marché en direct.':m==='csv'?'Historique importé : ce n\'est pas un flux en temps réel.':(S.pair.bin?'DONNÉES SIMULÉES (connexion à Binance impossible). Ne prenez aucune position sur ces prix.':'DONNÉES SIMULÉES. Ne prenez aucune position sur ces prix. Pour les prix réels, créez une clé gratuite sur twelvedata.com et collez-la dans « Données ».');
  if(msg!==undefined)$('cfgmsg').textContent=msg}
-function stopLive(){if(S.oaAbort){try{S.oaAbort.abort()}catch(e){}S.oaAbort=null}if(S.ws){try{S.ws.close()}catch(e){}S.ws=null}clearInterval(S.poll);S.poll=null}
+function stopLive(){clearInterval(S.wd);S.wd=null;if(S.oaAbort){try{S.oaAbort.abort()}catch(e){}S.oaAbort=null}if(S.ws){try{S.ws.close()}catch(e){}S.ws=null}clearInterval(S.poll);S.poll=null}
 async function ftimeout(url,ms=5000,opt){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);try{return await fetch(url,Object.assign({signal:ac.signal},opt||{}))}finally{clearTimeout(t)}}
 async function loadBinance(old){
  const sym=S.pair.bin;const r=await ftimeout(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=${BIN[S.tf]}&limit=1000`);
  if(!r.ok)throw new Error('binance');const k=await r.json();if(old&&old())return;
  S.candles=k.map(x=>({t:Math.floor(x[0]/1000),o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5],tb:+x[9]}));
- S.px[S.pair.s]=S.candles[S.candles.length-1].c;
+ S.px[S.pair.s]=S.candles[S.candles.length-1].c;(S.tickAt=S.tickAt||{})[S.pair.s]=Date.now();
  const ws=new WebSocket(`wss://stream.binance.com:9443/ws/${sym.toLowerCase()}@kline_${BIN[S.tf]}`);S.ws=ws;
  ws.onmessage=e=>{if(S.ws!==ws)return;const k=JSON.parse(e.data).k;if(!k)return;const b={t:Math.floor(k.t/1000),o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,tb:+k.V};
   const L=S.candles[S.candles.length-1];if(b.t===L.t)S.candles[S.candles.length-1]=b;else if(b.t>L.t)S.candles.push(b);
-  S.px[S.pair.s]=b.c;afterData()};
+  S.px[S.pair.s]=b.c;(S.tickAt=S.tickAt||{})[S.pair.s]=Date.now();afterData()};
  ws.onclose=()=>{if(S.ws===ws&&S.mode==='live')setTimeout(()=>S.ws===ws&&loadData(),3000)};
  setMode('live','Flux Binance connecté (crypto).')}
 const tdTime=d=>Date.parse(d.length>10?d.replace(' ','T')+'Z':d+'T00:00:00Z');
@@ -418,12 +418,14 @@ async function loadTwelve(old){
   if(!j||j.status==='error'||!j.values){const msg=(j&&j.message)||'twelvedata',lim=j&&(j.code===429||/credit|limit|minute/i.test(msg));
    if(hit){S.candles=JSON.parse(hit.js);keep=true;$('cfgmsg').textContent=(lim?'Limite Twelve Data atteinte (8 requêtes par minute)':'Twelve Data indisponible')+' : anciennes données conservées, nouvelle tentative dans 1 minute.';clearTimeout(S.tdRetry);S.tdRetry=setTimeout(()=>{if(S.mode==='live')loadData()},65000)}
    else{if(lim){clearTimeout(S.tdRetry);S.tdRetry=setTimeout(()=>{if(S.mode!=='sim'||S.key)loadData()},65000);throw new Error('Limite Twelve Data atteinte (8 requêtes par minute). Nouvelle tentative automatique dans 1 minute. '+msg)}throw new Error(msg)}}
-  else{S.candles=j.values.map(x=>({t:Math.floor(tdTime(x.datetime)/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0}));S.tdc[ck]={at:Date.now(),js:JSON.stringify(S.candles)}}}
+  else{S.candles=j.values.map(x=>({t:Math.floor(tdTime(x.datetime)/1000),o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0}));S.tdc[ck]={at:Date.now(),js:JSON.stringify(S.candles)};(S.tickAt=S.tickAt||{})[S.pair.s]=Date.now();}}
  const fake=!S.candles.some(c=>c.v>0);if(fake)S.candles.forEach(c=>c.v=Math.round((c.h-c.l)/(S.candles[0].c*S.pair.v*.5)*500));
  S.px[S.pair.s]=S.candles[S.candles.length-1].c;
  const tick=px=>{const now=Math.floor(Date.now()/1000);let c=S.candles[S.candles.length-1];const k=Math.floor((now-c.t)/sc);
-  if(k>=1){c={t:c.t+k*sc,o:c.c,h:px,l:px,c:px,v:0};S.candles.push(c)}c.c=px;c.h=Math.max(c.h,px);c.l=Math.min(c.l,px);if(fake)c.v+=20;S.px[S.pair.s]=px;afterData()};
+  if(k>=1){c={t:c.t+k*sc,o:c.c,h:px,l:px,c:px,v:0};S.candles.push(c)}c.c=px;c.h=Math.max(c.h,px);c.l=Math.min(c.l,px);if(fake)c.v+=20;S.px[S.pair.s]=px;(S.tickAt=S.tickAt||{})[S.pair.s]=Date.now();afterData()};
  const poll=()=>{if(S.poll)return;S.poll=setInterval(async()=>{if(document.hidden||tdCredits()>=780)return;try{tdCount();const q=await (await ftimeout(`https://api.twelvedata.com/price?symbol=${encodeURIComponent(S.pair.s)}&apikey=${S.key}`)).json();if(q.price)tick(+q.price)}catch(e){}},30000)};
+ /* Le WebSocket peut rester ouvert sans rien envoyer : après 45 s de silence on demande le prix. */
+ S.wd=setInterval(async()=>{if(document.hidden||S.poll||tdCredits()>=780||!forexOpen(Date.now()/1000|0)||gfAge()<45||Date.now()-(S.wdAt||0)<40000)return;S.wdAt=Date.now();const w=S.wd;try{tdCount();const q=await (await ftimeout(`https://api.twelvedata.com/price?symbol=${encodeURIComponent(S.pair.s)}&apikey=${S.key}`,8000)).json();if(q.price&&S.wd===w)tick(+q.price)}catch(e){}},5000);
  let how='flux temps réel (WebSocket)';
  try{const ws=new WebSocket('wss://ws.twelvedata.com/v1/quotes/price?apikey='+S.key);S.ws=ws;let hb;
   ws.onopen=()=>{ws.send(JSON.stringify({action:'subscribe',params:{symbols:S.pair.s}}));hb=setInterval(()=>ws.readyState===1&&ws.send(JSON.stringify({action:'heartbeat'})),10000)};
@@ -446,7 +448,7 @@ async function loadOanda(old){const inst=S.pair.oa||S.pair.s.replace('/','_');
  let acc=S.oa.acc;if(!acc){const a=await oaFetch('/v3/accounts');acc=a.accounts&&a.accounts[0]&&a.accounts[0].id;if(!acc)throw new Error('Aucun compte OANDA trouvé pour ce jeton.')}
  if(old&&old())return;
  const sc=TFS[S.tf],ac=new AbortController();S.oaAbort=ac;const mine=ac;
- const tick=px=>{const now=Math.floor(Date.now()/1000);let c=S.candles[S.candles.length-1];const k=Math.floor((now-c.t)/sc);if(k>=1){c={t:c.t+k*sc,o:c.c,h:px,l:px,c:px,v:0};S.candles.push(c)}c.c=px;c.h=Math.max(c.h,px);c.l=Math.min(c.l,px);c.v+=1;S.px[S.pair.s]=px;afterData()};
+ const tick=px=>{const now=Math.floor(Date.now()/1000);let c=S.candles[S.candles.length-1];const k=Math.floor((now-c.t)/sc);if(k>=1){c={t:c.t+k*sc,o:c.c,h:px,l:px,c:px,v:0};S.candles.push(c)}c.c=px;c.h=Math.max(c.h,px);c.l=Math.min(c.l,px);c.v+=1;S.px[S.pair.s]=px;(S.tickAt=S.tickAt||{})[S.pair.s]=Date.now();afterData()};
  (async function run(){while(S.oaAbort===mine&&!mine.signal.aborted){try{const r=await fetch(`https://${oaStream()}/v3/accounts/${acc}/pricing/stream?instruments=${inst}`,{headers:{Authorization:'Bearer '+S.oa.tok},signal:mine.signal});
    if(!r.ok||!r.body)throw new Error('flux '+r.status);const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
    for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let n;while((n=buf.indexOf('\n'))>=0){const ln=buf.slice(0,n).trim();buf=buf.slice(n+1);if(!ln)continue;try{const m=JSON.parse(ln);if(m.type==='PRICE'&&m.bids&&m.asks&&m.bids[0]&&m.asks[0])tick((+m.bids[0].price+ +m.asks[0].price)/2)}catch(_){}}}}
@@ -1374,9 +1376,20 @@ function engScores(C,R){const N=C.length,cl=C.map(c=>c.c),e20=ema(cl,20),e50=ema
  return out}
 /* --- Analyse complète de la paire affichée --- */
 function pairCurs(){if(S.pair.cur)return{b:S.pair.cur,q:S.pair.cur};const [b,q]=S.pair.s.split('/');return{b,q:q==='USDT'?'USD':q}}
+/* Valeurs lues le 30/12/2026 sur les pages officielles liées. Au-delà de « fin », elles ne comptent plus. */
+const OFF={releve:'2026-12-30',fin:Date.parse('2027-02-08T00:00:00Z'),L:(()=>{const F='https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm',C='https://www.bls.gov/news.release/cpi.nr0.htm',E='https://www.bls.gov/news.release/empsit.htm',B='https://www.bea.gov/news/2026/gdp-third-estimate-industries-corporate-profits-state-gdp-and-state-personal-income-3rd',D='https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html',S_='https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is261217~6ec8abb070.en.html';
+ const o=(c,k,lib,v,num,periode,date,source,url)=>({devise:c,k,indicateur:lib,valeur:v,num,periode,publie:date,source,url});
+ return[o('USD','rate','Taux directeur (fourchette)','4,00 – 4,25 %',4.125,'depuis décembre 2026','2026-12-09','Réserve fédérale',F),
+  o('USD','infl','Inflation totale sur un an','3,7 %',3.7,'novembre 2026','2026-12-10','BLS',C),o('USD','core','Inflation sous-jacente sur un an','2,9 %',2.9,'novembre 2026','2026-12-10','BLS',C),
+  o('USD','unemp','Chômage','4,0 %',4,'novembre 2026','2026-12-04','BLS',E),o('USD','gdp','PIB, rythme annualisé','4,3 %',null,'3e trimestre 2026','2026-12-23','BEA',B),
+  o('EUR','rate','Taux de dépôt (en vigueur le 23/12)','2,75 %',2.75,'décision de décembre 2026','2026-12-17','BCE',D),
+  o('EUR','infl','Inflation totale sur un an','3,7 %',3.7,'novembre 2026','2026-12-17','BCE',S_),o('EUR','core','Inflation hors énergie et alimentation','2,4 %',2.4,'novembre 2026','2026-12-17','BCE',S_),
+  o('EUR','unemp','Chômage','6,6 %',6.6,'octobre 2026','2026-12-17','BCE',S_),o('EUR','gdp','PIB sur un trimestre (corrigé de l\'Irlande)','0,2 %',null,'3e trimestre 2026','2026-12-17','BCE',S_)]})()};
+const offOk=()=>Date.now()<OFF.fin;
+function macVal(c,k){const x=offOk()&&OFF.L.find(y=>y.devise===c&&y.k===k&&y.num!=null);return x?x.num:S.mac[c][k]}
 function macScore(){const out={},keys=[['rate',2],['gdp',1],['unemp',-1],['infl',.5]],z={};
- keys.forEach(([k])=>{const v=CURS.map(c=>parseFloat(S.mac[c][k])).filter(x=>!isNaN(x));if(v.length<3)return;const m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;z[k]={m,sd}});
- CURS.forEach(c=>{let s=0,w=0;keys.forEach(([k,wt])=>{const x=parseFloat(S.mac[c][k]);if(z[k]&&!isNaN(x)){s+=wt*Math.max(-2,Math.min(2,(x-z[k].m)/z[k].sd));w+=Math.abs(wt)}});out[c]=w?s/w/2:null});return out}
+ keys.forEach(([k])=>{const v=CURS.map(c=>parseFloat(macVal(c,k))).filter(x=>!isNaN(x));if(v.length<3)return;const m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;z[k]={m,sd}});
+ CURS.forEach(c=>{let s=0,w=0;keys.forEach(([k,wt])=>{const x=parseFloat(macVal(c,k));if(z[k]&&!isNaN(x)){s+=wt*Math.max(-2,Math.min(2,(x-z[k].m)/z[k].sd));w+=Math.abs(wt)}});out[c]=w?s/w/2:null});return out}
 function newsImpulse(){const now=Date.now(),imp={};(typeof EV!=='undefined'?EV:[]).forEach(ev=>{if(ev.a==null||ev.f==null||isNaN(ev.a)||isNaN(ev.f)||ev.ts>now||now-ev.ts>48*36e5)return;
   const sp=(ev.a-ev.f)/(Math.abs(ev.f)||Math.abs(ev.a)||1),dir=Math.sign(sp)*(ev.g||1),mag=Math.min(1,Math.abs(sp)*5),w=(ev.i||2)/3,dec=Math.exp(-((now-ev.ts)/36e5)/8);
   imp[ev.c]=(imp[ev.c]||0)+dir*mag*w*dec});return imp}
@@ -1390,7 +1403,10 @@ function engAnalyze(){const C=S.candles,N=C.length;if(N<250)return{err:'Pas asse
  const now=Date.now(),soon=(typeof EV!=='undefined'?EV:[]).filter(ev=>!cr&&(ev.c===b||ev.c===q)&&ev.i>=2&&ev.ts>now-15*60e3&&ev.ts<now+60*60e3);
  /* verdict combiné */
  let wt=.6,fin=tech*.6,ws=.6;if(mac!=null){fin+=mac*.25;ws+=.25}if(newsOn){fin+=news*.15;ws+=.15}fin/=ws;
- const dir=Math.abs(fin)>=.3&&Math.sign(fin)===Math.sign(tech)&&Math.abs(tech)>=.3?Math.sign(fin):0;
+ const brut=Math.abs(fin)>=.3&&Math.sign(fin)===Math.sign(tech)&&Math.abs(tech)>=.3?Math.sign(fin):0;
+ /* garde-fou : données, annonce, spread, puis accord fondamental / graphique (forex et métaux) */
+ const raisons=gfRaisons();if(brut&&!cr){const f=gfFond(mac);if(f.d!==brut)raisons.push(f.why||'Fondamental et graphique ne concordent pas')}
+ const dir=raisons.length?0:brut;
  const votes=[tech,mac,newsOn?news:null].filter(x=>x!=null&&Math.abs(x)>=.15),agree=dir?votes.filter(x=>Math.sign(x)===dir).length:0,tot=votes.length;
  /* niveaux */
  let plan=null;
@@ -1405,8 +1421,8 @@ function engAnalyze(){const C=S.candles,N=C.length;if(N<250)return{err:'Pas asse
   const tp2=tg.length?(dir>0?Math.min(...tg):Math.max(...tg)):entry+dir*2.5*risk;
   plan={dir,entry,limit,sl,tp1,tp2,risk,rr2:Math.abs(tp2-entry)/risk}}
  /* fiabilité historique de la règle (stop ATR, objectif 2R) */
- const keep=S.bt.cfg;S.bt.cfg=Object.assign({},keep,{strat:'moteur',p1:50,dir:'both',ftrend:0,fema:0,fses:0,rev:0,maxb:0,atr:1.5,rr:2});let h;try{h=btRun()}catch(e){h=null}S.bt.cfg=keep;
- return{R,tech,mac,news,newsOn,fin,dir,agree,tot,plan,soon,hist:h&&!h.err?h:null,atr,c,d,rs,e20,e50,e200,b,q,ms,imp}}
+ const keep=S.bt.cfg;S.bt.cfg=Object.assign({},keep,{fa:1,strat:'moteur',p1:50,dir:'both',ftrend:0,fema:0,fses:0,rev:0,maxb:0,atr:1.5,rr:2});let h;try{h=btRun()}catch(e){h=null}S.bt.cfg=keep;
+ return{R,tech,mac,news,newsOn,fin,dir,brut,raisons,agree,tot,plan,soon,hist:h&&!h.err?h:null,atr,c,d,rs,e20,e50,e200,b,q,ms,imp}}
 /* --- Affichage --- */
 const pc=v=>v==null?'–':(v>=0?'+':'')+Math.round(v*100)+' %',clsOf=v=>v==null?'':v>.15?'up':v<-.15?'dn':'';
 function renderEng(){const box=$('eng_out'),r=S.eng.res;if(!r){box.innerHTML='<p class="note">Appuyez sur « Analyser maintenant ».</p>';return}
@@ -1414,6 +1430,7 @@ function renderEng(){const box=$('eng_out'),r=S.eng.res;if(!r){box.innerHTML='<p
  const d=r.d,sideTxt=r.dir>0?'ACHAT':r.dir<0?'VENTE':'ATTENDRE',cls=r.dir>0?'up':r.dir<0?'dn':'';
  let h='<div class="verdict"><span class="'+cls+'">'+sideTxt+'</span><small>'+S.pair.s+' · '+S.tf+' · score combiné '+pc(r.fin)+'</small></div>';
  if(S.mode==='sim')h+='<div class="warn" style="margin:0">Données simulées : ne tenez aucun compte de cette proposition.</div>';
+ if(r.raisons.length)h+='<div class="warn" style="margin:0"><b>ATTENDRE</b> : '+r.raisons.map(esc).join(' · ')+'</div>';
  if(r.soon.length)h+='<div class="warn" style="margin:0">Annonce importante imminente ou en cours : '+r.soon.map(e=>esc(e.c)+' '+esc(e.t)).join(', ')+'. Évitez d\'ouvrir une position avant 15 minutes après la publication.</div>';
  h+=row('Moteur technique','Ichimoku RS, nuage, moyennes, RSI, force de tendance',pc(r.tech),clsOf(r.tech))
   +row('Moteur macro','Taux, croissance, chômage, inflation (tableau ci-dessous)',r.mac==null?'Données manquantes':pc(r.mac),clsOf(r.mac))
@@ -1426,7 +1443,7 @@ function renderEng(){const box=$('eng_out'),r=S.eng.res;if(!r){box.innerHTML='<p
    +row('Objectif 1','1,5 fois le risque',f(p.tp1)+pp(p.tp1),'up')
    +row('Objectif 2','Prochaine zone ou pivot (ratio 1:'+p.rr2.toFixed(1)+')',f(p.tp2)+pp(p.tp2),'up')
    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" id="eng_plan">Envoyer vers Position</button></div>'}
- else h+='<p class="note">Aucun niveau proposé : les moteurs ne s\'accordent pas assez. Attendre est une décision valable.</p>';
+ else h+='<p class="note">Aucun niveau proposé : '+(r.raisons.length?'voir les raisons d\'attendre ci-dessus.':'les moteurs ne s\'accordent pas assez.')+' Attendre est une décision valable.</p>';
  const hi=r.hist;h+='<div class="ph" style="padding:8px 0;border:0">Fiabilité passée de la règle technique</div>'+(hi?row('Sur '+hi.bars+' bougies de '+S.tf,hi.n+' trades · stop 1,5 ATR, objectif 2R, spread inclus',(hi.wr*100).toFixed(0)+' % gagnants')+row('Espérance par trade','Positive = la règle a gagné de l\'argent dans le passé',hi.exp.toFixed(2)+' R',hi.exp>0?'up':'dn')+row('Facteur de profit','Plus de 1 = gains supérieurs aux pertes',isFinite(hi.pf)?hi.pf.toFixed(2):'∞',hi.pf>=1?'up':'dn')+(hi.n<30?'<p class="note">Moins de 30 trades : échantillon trop faible pour s\'y fier.</p>':'')+(S.mode==='sim'?'<p class="note" style="color:var(--accent)">Données simulées : cette fiabilité ne veut rien dire.</p>':''):'<p class="note">Pas assez de trades pour mesurer.</p>');
  h+='<div class="ph" style="padding:8px 0;border:0">Détails techniques</div>'+row('Prix / EMA 20 / 50 / 200','',fmt(r.c,d)+' / '+fmt(r.e20,d)+' / '+fmt(r.e50,d)+' / '+fmt(r.e200,d))+row('RSI 14 · ATR 14','',fmt(r.rs,1)+' · '+fmt(r.atr,d))+row('Force de tendance (ADX)','Sous 20 : le score est réduit',fmt(r.R.adx[S.candles.length-1],1));
  box.innerHTML=h;const b=$('eng_plan');if(b)b.onclick=()=>{const p=r.plan;addPlan({side:p.dir>0?'long':'short',t:S.candles[S.candles.length-1].t,entry:p.entry,sl:p.sl,tp:p.tp2});save('plan',S.plan);renderPlan();requestDraw();tabTo('p3')}}
@@ -1548,15 +1565,17 @@ async function aiModels(){const key=aiKey();if(!key)throw new Error('Saisissez e
  if(!r.ok)throw new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));
  return(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/gemini/.test(m.name)).map(m=>m.name.replace(/^models\//,''))}
 function aiCurs(){const{b,q}=pairCurs();return[b,q]}
-function aiEvents(){const now=Date.now(),[b,q]=aiCurs();return EV.filter(ev=>(ev.c===b||ev.c===q||ev.c==='USD')&&ev.ts>now-3*864e5&&ev.ts<now+14*864e5).sort((a,x)=>a.ts-x.ts).slice(0,20).map(ev=>({devise:ev.c,titre:ev.t,impact:ev.i,gmt:new Date(ev.ts).toISOString().slice(0,16).replace('T',' '),dans_minutes:Math.round((ev.ts-now)/6e4),prevu:ev.f??null,precedent:ev.p??null,reel:ev.a??null}))}
+function aiEvents(){const now=Date.now(),[b,q]=aiCurs(),L=EV.filter(ev=>(ev.c===b||ev.c===q||ev.c==='USD')&&ev.ts>now-3*864e5&&ev.ts<now+14*864e5).sort((a,x)=>a.ts-x.ts);
+ const venir=L.filter(e=>e.ts>=now&&e.i>=2).slice(0,15),passe=L.filter(e=>e.ts<now).slice(-8);
+ return venir.concat(passe).map(ev=>({devise:ev.c,titre:ev.t,impact:ev.i,gmt:new Date(ev.ts).toISOString().slice(0,16).replace('T',' '),a_venir:ev.ts>=now,dans_minutes:Math.round((ev.ts-now)/6e4),prevu:ev.f??null,precedent:ev.p??null,reel:ev.a??null,source_reel:ev.au||null}))}
 function aiMac(){const o={};aiCurs().forEach(c=>{if(S.mac&&S.mac[c])o[c]=S.mac[c]});return o}
-const AI_SYS_F='Tu es un analyste macro-économiste senior spécialisé en forex et matières premières. Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour, en français. Règles : base-toi sur des informations réelles et récentes (recherche web si disponible) : décisions et discours des banques centrales, inflation, emploi, PIB, PMI, géopolitique, annonces à venir. N\'invente AUCUN chiffre : si une donnée n\'est pas confirmée, écris "non confirmé". Les poids des raisons sont ton estimation de l\'importance relative de chaque raison (total = 100), pas des probabilités statistiques. Cite la source (nom + URL) quand tu en as une.';
+const AI_SYS_F='Tu es un analyste macro-économiste senior spécialisé en forex et matières premières. Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour, en français. Règles : base-toi sur des informations réelles et récentes (recherche web si disponible) : décisions et discours des banques centrales, inflation, emploi, PIB, PMI, géopolitique, annonces à venir. N\'invente AUCUN chiffre : si une donnée n\'est pas confirmée, écris "non confirmé". Les poids des raisons sont ton estimation de l\'importance relative de chaque raison (total = 100), pas des probabilités statistiques. Ne cite AUCUNE source : le site affiche lui-même les pages réellement lues. Une annonce à venir est un risque, pas une raison : mets-la seulement dans evenements.';
 async function aiFund(){
  const p=S.pair,[b,q]=aiCurs(),now=new Date().toISOString().slice(0,16).replace('T',' ');
- const user='Paire : '+p.s+(p.bin?' (crypto)':'')+'\nDate et heure actuelles (GMT) : '+now+'\nÉvénements de mon calendrier (JSON) : '+JSON.stringify(aiEvents())+'\nMes données macro saisies : '+JSON.stringify(aiMac())+'\nTitres d\'actualité récents (flux RSS, peuvent être vides) : '+JSON.stringify((S.headlines||[]).slice(0,14))+
- '\n\nTâche : donne la tendance fondamentale probable pour '+p.s+' pour les prochaines heures et jours. Tiens compte des annonces à venir (minutes, heures, jours, semaines) et de leur proximité. Réponds avec ce JSON exact :\n{"biais":"achat|vente|neutre","confiance":0-100,"horizon":"texte court","raisons":[{"titre":"","poids":0-100,"sens":"achat|vente|neutre","explication":"2 à 3 phrases claires pour un non-spécialiste","source":""}],"evenements":[{"quand":"","devise":"","titre":"","impact":"faible|moyen|fort","attendu":"","si_superieur":"","si_inferieur":""}],"risque_annonce":{"imminent":true|false,"conseil":""},"resume":"3 phrases simples"}\nLa somme des poids doit faire 100. Entre 3 et 6 raisons.';
+ const user='Paire : '+p.s+(p.bin?' (crypto)':'')+'\nDate et heure actuelles (GMT) : '+now+'\nÉvénements de mon calendrier (JSON) : '+JSON.stringify(aiEvents())+'\nMes données macro saisies : '+JSON.stringify(aiMac())+'\nDonnées officielles datées : '+JSON.stringify(gfOfficiel())+'\nTitres d\'actualité récents (flux RSS, peuvent être vides) : '+JSON.stringify((S.headlines||[]).slice(0,14))+
+ '\n\nTâche : donne la tendance fondamentale probable pour '+p.s+' pour les prochaines heures et jours. Tiens compte des annonces à venir (minutes, heures, jours, semaines) et de leur proximité. Réponds avec ce JSON exact :\n{"biais":"achat|vente|neutre","confiance":0-100,"horizon":"texte court","raisons":[{"titre":"","poids":0-100,"sens":"achat|vente|neutre","type":"fait|annonce_a_venir","explication":"2 à 3 phrases claires pour un non-spécialiste"}],"evenements":[{"quand":"","devise":"","titre":"","impact":"faible|moyen|fort","attendu":"","si_superieur":"","si_inferieur":""}],"risque_annonce":{"imminent":true|false,"conseil":""},"resume":"3 phrases simples"}\nLa somme des poids doit faire 100. Entre 3 et 6 raisons.';
  const r=await aiCall(AI_SYS_F,user,S.ai.cfg.web);const j=aiParse(r.text);j._t=Date.now();j._web=r.web;j._model=S.ai.cfg.model;
- if(Array.isArray(j.raisons)){const s=j.raisons.reduce((a,x)=>a+(+x.poids||0),0);if(s>0)j.raisons.forEach(x=>x.poids=Math.round((+x.poids||0)*100/s))}
+ if(Array.isArray(j.raisons)){j.raisons=gfSansAnnonces(j.raisons);const s=j.raisons.reduce((a,x)=>a+(+x.poids||0),0);if(s>0)j.raisons.forEach(x=>x.poids=Math.round((+x.poids||0)*100/s))}
  S.ai.fund[p.s]=j;aiSaveAll();return j}
 const AI_SYS_C='Tu es un trader professionnel et analyste quantitatif. Tu aides à FILTRER des entrées : tu ne promets jamais un gain. Tu réponds UNIQUEMENT par un objet JSON valide, en français, sans texte autour. Utilise uniquement les données fournies (indicateurs, niveaux, statistiques de fiabilité passée, annonces). N\'invente aucun chiffre. Si les données sont insuffisantes, contradictoires, si une annonce majeure est imminente ou si la fiabilité passée est faible, la décision doit être "attendre". Les niveaux proposés doivent être cohérents : pour un achat sl < entree < tp1 < tp2, pour une vente l\'inverse.';
 /* Volatilité et frais envoyés à l'IA : en prix et en % pour les cryptos (pas de pips), en pips ailleurs. Frais : ceux du robot. */
@@ -1568,17 +1587,18 @@ function aiSnap(r){const C=S.candles,N=C.length,d=r.d,pip=pipSize(S.pair),now=Da
  const f=S.ai.fund[S.pair.s];
  return{paire:S.pair.s,unite_temps:S.tf,heure_gmt:new Date(now).toISOString().slice(0,16).replace('T',' '),source_donnees:S.mode,prix:rd(r.c),...aiCouts(r,pip),
   ema20:rd(r.e20),ema50:rd(r.e50),ema200:rd(r.e200),rsi14:+r.rs.toFixed(1),score_technique:+r.tech.toFixed(2),score_macro:r.mac==null?null:+r.mac.toFixed(2),score_annonces:r.newsOn?+r.news.toFixed(2):null,
-  direction_moteur_local:r.dir>0?'achat':r.dir<0?'vente':'aucune',niveaux_moteur_local:r.plan?{entree:rd(r.plan.entry),sl:rd(r.plan.sl),tp1:rd(r.plan.tp1),tp2:rd(r.plan.tp2)}:null,
-  fiabilite_passee:r.hist?{bougies:r.hist.bars,trades:r.hist.n,taux_gagnants:+(r.hist.wr*100).toFixed(0)}:null,
-  zones_sr_actives:zs,derniers_pivots:sw,poc_profil_volume:poc,sessions_ouvertes:ses,annonces:aiEvents().slice(0,8),
+  direction_technique:r.brut>0?'achat':r.brut<0?'vente':'aucune',direction_moteur_local:r.dir>0?'achat':r.dir<0?'vente':'aucune',niveaux_moteur_local:r.plan?{entree:rd(r.plan.entry),sl:rd(r.plan.sl),tp1:rd(r.plan.tp1),tp2:rd(r.plan.tp2)}:null,
+  fiabilite_passee:r.hist?{bougies:r.hist.bars,trades:r.hist.n,taux_gagnants:+(r.hist.wr*100).toFixed(0),resultat_moyen_R:+r.hist.exp.toFixed(2),spread_inclus:true}:null,test_long:gfLongVu(),
+  zones_sr_actives:gfZones(R.zones.filter(z=>z.end==null),R.sw.slice(-30),r.c,r.atr,d),ichimoku:gfIchimoku(C,d),bougies_chargees:C.length,prix_age_secondes:isFinite(gfAge())?Math.round(gfAge()):null,
+  decision_site:{decision:r.dir>0?'ACHAT':r.dir<0?'VENTE':'ATTENDRE',raisons:r.dir?[]:r.raisons.length?r.raisons:['Pas de direction technique nette']},derniers_pivots:sw,poc_profil_volume:poc,sessions_ouvertes:ses,annonces:aiEvents(),
   resume_ia_fondamentale:f?{biais:f.biais,confiance:f.confiance,resume:f.resume,age_min:Math.round((now-f._t)/6e4)}:null,
-  dernieres_bougies:C.slice(-40).map(x=>[rd(x.o),rd(x.h),rd(x.l),rd(x.c)])}}
+  dernieres_bougies:C.slice(-100).map(x=>[rd(x.o),rd(x.h),rd(x.l),rd(x.c)])}}
 async function aiChart(){
  const r=engAnalyze();if(r.err)throw new Error(r.err);
  const snap=aiSnap(r);
  const user='Données du graphique (JSON) :\n'+JSON.stringify(snap)+'\n\nTâche : dis-moi si une entrée est justifiée maintenant, avec filtres de confluence. Réponds avec ce JSON exact :\n{"decision":"acheter|vendre|attendre","score_confluence":0-100,"raisons":[{"facteur":"","poids":0-100,"sens":"achat|vente|neutre","explication":"2 phrases claires"}],"filtres":[{"nom":"","ok":true|false,"detail":""}],"entree":nombre|null,"sl":nombre|null,"tp1":nombre|null,"tp2":nombre|null,"invalidation":"","conditions_avant_entree":"","risques":"","resume":"3 phrases simples"}\nLa somme des poids = 100. Filtres à examiner : tendance multi-indicateurs, nuage Ichimoku, momentum RSI, volatilité ATR, zone de support/résistance proche, session de marché, annonce imminente, fiabilité passée, accord avec l\'analyse fondamentale.';
  const j=aiParse((await aiCall(AI_SYS_C,user,false)).text);j._t=Date.now();j._model=S.ai.cfg.model;j._price=r.c;
- if(Array.isArray(j.raisons)){const s=j.raisons.reduce((a,x)=>a+(+x.poids||0),0);if(s>0)j.raisons.forEach(x=>x.poids=Math.round((+x.poids||0)*100/s))}
+ if(Array.isArray(j.raisons)){j.raisons=gfSansAnnonces(j.raisons);const s=j.raisons.reduce((a,x)=>a+(+x.poids||0),0);if(s>0)j.raisons.forEach(x=>x.poids=Math.round((+x.poids||0)*100/s))}
  S.ai.chart[S.pair.s]=j;aiSaveAll();return j}
 /* ---- niveaux valides ? ---- */
 function aiLevels(j){const n=['entree','sl','tp1','tp2'].map(k=>typeof j[k]==='number'&&isFinite(j[k])?j[k]:null);if(n.some(x=>x==null))return null;const[e,s,t1,t2]=n;
@@ -1586,7 +1606,7 @@ function aiLevels(j){const n=['entree','sl','tp1','tp2'].map(k=>typeof j[k]==='n
  if(j.decision==='vendre'&&s>e&&e>t1&&t1>=t2)return{side:'short',entry:e,sl:s,tp:t2};return null}
 /* ---- affichage ---- */
 const sensCls=s=>/achat|acheter/.test(s)?'up':/vente|vendre/.test(s)?'dn':'';
-function aiBars(rs){return(rs||[]).map(x=>{const c=sensCls(String(x.sens||''));return'<div class="aib"><div class="aih"><b>'+esc(x.titre||x.facteur||'')+'</b><em class="'+c+'">'+esc(x.poids)+' %</em></div><div class="aibar"><i class="'+c+'" style="width:'+Math.max(2,Math.min(100,+x.poids||0))+'%"></i></div><p>'+esc(x.explication||'')+'</p>'+(x.source?'<p class="note">Source : '+esc(x.source)+'</p>':'')+'</div>'}).join('')}
+function aiBars(rs){return(rs||[]).map(x=>{const c=sensCls(String(x.sens||''));return'<div class="aib"><div class="aih"><b>'+esc(x.titre||x.facteur||'')+'</b><em class="'+c+'">'+esc(x.poids)+' %</em></div><div class="aibar"><i class="'+c+'" style="width:'+Math.max(2,Math.min(100,+x.poids||0))+'%"></i></div><p>'+esc(x.explication||'')+'</p>'+'</div>'}).join('')}
 function ago(t){const m=Math.round((Date.now()-t)/6e4);return m<1?'à l\'instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j'}
 function renderAI(){const box=$('ai_out'),f=S.ai.fund[S.pair.s],c=S.ai.chart[S.pair.s];let h='';
  if(S.mode==='sim')h+='<div class="warn">Données simulées : le filtre graphique n\'a aucune valeur. Passez en données réelles.</div>';
@@ -1595,6 +1615,7 @@ function renderAI(){const box=$('ai_out'),f=S.ai.fund[S.pair.s],c=S.ai.chart[S.p
   h+='<div class="ph" style="padding:8px 0;border:0">IA fondamentale · '+esc(S.pair.s)+'</div><div class="verdict"><span class="'+bc+'">'+esc(String(f.biais||'?').toUpperCase())+'</span><small>confiance '+esc(f.confiance)+' % · horizon '+esc(f.horizon||'?')+' · '+ago(f._t)+(f._web?'':' · sans recherche web : titres fournis + connaissances du modèle')+'</small></div>'
   +(f.risque_annonce&&f.risque_annonce.imminent?'<div class="warn">Annonce imminente : '+esc(f.risque_annonce.conseil||'prudence')+'</div>':'')
   +'<p>'+esc(f.resume||'')+'</p><div class="ph" style="padding:6px 0;border:0">Raisons (poids en %)</div>'+aiBars(f.raisons)
+  +gfSourcesHTML()
   +((f.evenements&&f.evenements.length)?'<div class="ph" style="padding:6px 0;border:0">Annonces à surveiller</div>'+f.evenements.map(e=>'<div class="aib"><div class="aih"><b>'+esc(e.devise||'')+' · '+esc(e.titre||'')+'</b><em>'+esc(e.impact||'')+'</em></div><p class="note">'+esc(e.quand||'')+(e.attendu?' · attendu : '+esc(e.attendu):'')+'</p>'+(e.si_superieur?'<p>Si plus fort que prévu : '+esc(e.si_superieur)+'</p>':'')+(e.si_inferieur?'<p>Si plus faible : '+esc(e.si_inferieur)+'</p>':'')+'</div>').join(''):'')}
  if(c){const dc=c.decision==='acheter'?'up':c.decision==='vendre'?'dn':'';
   h+='<div class="ph" style="padding:12px 0 8px;border:0">IA graphique · filtre d\'entrée</div><div class="verdict"><span class="'+dc+'">'+esc(String(c.decision||'?').toUpperCase())+'</span><small>confluence '+esc(c.score_confluence)+' % · '+ago(c._t)+'</small></div><p>'+esc(c.resume||'')+'</p>'
@@ -1603,8 +1624,8 @@ function renderAI(){const box=$('ai_out'),f=S.ai.fund[S.pair.s],c=S.ai.chart[S.p
   const d=pd();if(c.decision!=='attendre'){h+='<div class="rows">'+['entree','sl','tp1','tp2'].map(k=>row(({entree:'Entrée',sl:'Stop loss',tp1:'Objectif 1',tp2:'Objectif 2'})[k],'',typeof c[k]==='number'?fmt(c[k],d):'–',k==='sl'?'dn':k==='entree'?'':'up')).join('')+'</div>'}
   if(c.invalidation)h+='<p><b>Invalidation :</b> '+esc(c.invalidation)+'</p>';if(c.conditions_avant_entree)h+='<p><b>Avant d\'entrer :</b> '+esc(c.conditions_avant_entree)+'</p>';if(c.risques)h+='<p><b>Risques :</b> '+esc(c.risques)+'</p>';
   const lv=aiLevels(c);if(lv)h+='<div style="margin-top:6px"><button class="btn" id="ai_plan">Envoyer vers Position</button></div>';else if(c.decision!=='attendre')h+='<p class="note">Niveaux incohérents ou absents : non transférables.</p>'}
- if(f&&c){const fs=sensCls(String(f.biais||'')),cs=c.decision==='acheter'?'up':c.decision==='vendre'?'dn':'',ok=fs&&fs===cs;
-  h+='<div class="ph" style="padding:12px 0 8px;border:0">Décision finale</div><div class="verdict"><span class="'+(ok?cs:'')+'">'+(ok?(cs==='up'?'ACHAT CONFIRMÉ':'VENTE CONFIRMÉE'):'ATTENDRE')+'</span><small>'+(ok?'les deux IA vont dans le même sens':'les deux IA ne s\'accordent pas ou une dit d\'attendre')+'</small></div>'}
+ if(f&&c){const fs=sensCls(String(f.biais||'')),cs=c.decision==='acheter'?'up':c.decision==='vendre'?'dn':'',g=gfRaisons().concat(Date.now()-f._t>4*36e5?['Analyse fondamentale de plus de 4 h']:[],Date.now()-c._t>15*6e4?['Analyse graphique de plus de 15 min']:[]),ok=fs&&fs===cs&&!g.length;
+  h+='<div class="ph" style="padding:12px 0 8px;border:0">Décision finale</div><div class="verdict"><span class="'+(ok?cs:'')+'">'+(ok?(cs==='up'?'ACHAT CONFIRMÉ':'VENTE CONFIRMÉE'):'ATTENDRE')+'</span><small>'+(ok?'les deux IA vont dans le même sens':(g.length?esc(g.join(' · ')):'les deux IA ne s\'accordent pas ou une dit d\'attendre'))+'</small></div>'}
  box.innerHTML=h;const pb=$('ai_plan');if(pb)pb.onclick=()=>{const lv=aiLevels(S.ai.chart[S.pair.s]);if(!lv)return;addPlan({side:lv.side,t:S.candles[S.candles.length-1].t,entry:lv.entry,sl:lv.sl,tp:lv.tp});save('plan',S.plan);renderPlan();requestDraw();tabTo('p3')}}
 async function aiRun(kind){if(S.ai.busy)return;S.ai.busy=true;document.querySelectorAll('.aibtn').forEach(b=>b.disabled=true);
  try{if(kind!=='chart'){aiStatus('Analyse fondamentale en cours (recherche web, 20 à 60 s)…');await aiFund();renderAI()}
@@ -1627,8 +1648,8 @@ function aiInit(){const m=$('ai_model'),w=$('ai_web'),a=$('ai_auto'),l=$('ai_lea
  if(!aiKey())document.querySelector('.aid').open=true;renderAI();setInterval(aiAuto,30000);aiAuto()}
 
 /* ---- copier pour Claude (sans clé API) ---- */
-function aiCopyText(){const r=engAnalyze();if(r.err)return{err:r.err};const snap=aiSnap(r);snap.donnees_macro_saisies=aiMac();
- const t='Tu es mon analyste trading. Analyse '+S.pair.s+' (unité de temps '+S.tf+') à partir des données ci-dessous (heure GMT).\n\n1) FONDAMENTAL : recherche sur le web les dernières nouvelles réelles (banques centrales, inflation, emploi, PIB, géopolitique) et les annonces à venir pour les devises concernées. Donne une tendance ACHAT / VENTE / NEUTRE avec, pour chaque raison, un pourcentage (total 100 %) et une explication simple. N\'invente aucun chiffre, cite tes sources.\n2) GRAPHIQUE : filtre mon entrée avec les données du JSON (Ichimoku, moyennes, RSI, ATR, zones, session, annonces, fiabilité passée). Dis ACHETER / VENDRE / ATTENDRE, liste les filtres validés ou refusés, puis propose entrée, stop loss, objectif 1, objectif 2 et ce qui annule l\'idée.\n3) DÉCISION FINALE : confirme une direction seulement si 1) et 2) concordent, sinon dis ATTENDRE. Réponds en français simple.\n\nDonnées JSON :\n'+JSON.stringify(snap);
+function aiCopyText(){const r=engAnalyze();if(r.err)return{err:r.err};const snap=aiSnap(r);snap.donnees_macro_saisies=aiMac();snap.donnees_macro_officielles=gfOfficiel();
+ const t='Tu es mon analyste trading. Analyse '+S.pair.s+' (unité de temps '+S.tf+') à partir des données ci-dessous (heure GMT).\n\n1) FONDAMENTAL : recherche sur le web les dernières nouvelles réelles (banques centrales, inflation, emploi, PIB, géopolitique) et les annonces à venir pour les devises concernées. Donne une tendance ACHAT / VENTE / NEUTRE avec, pour chaque raison, un pourcentage (total 100 %) et une explication simple. N\'invente aucun chiffre, cite tes sources.\n2) GRAPHIQUE : filtre mon entrée avec les données du JSON (Ichimoku, moyennes, RSI, ATR, zones, session, annonces, fiabilité passée). Dis ACHETER / VENDRE / ATTENDRE, liste les filtres validés ou refusés, puis propose entrée, stop loss, objectif 1, objectif 2 et ce qui annule l\'idée.\n3) DÉCISION FINALE : confirme une direction seulement si 1) et 2) concordent, sinon dis ATTENDRE. Réponds en français simple.\n\nRègles : une annonce à venir est un risque, jamais une raison dans les pourcentages. Ne cite que les pages réellement lues, avec lien exact et date. Une donnée manquante, périmée ou contradictoire, ou decision_site = ATTENDRE, impose ATTENDRE avec la raison.\n\nDonnées JSON :\n'+JSON.stringify(snap);
  return{t,mock:S.mode==='sim'}}
 $('ai_cp').onclick=async()=>{const r=aiCopyText();if(r.err){aiStatus(r.err,1);return}
  const msg=r.mock?'Attention : données simulées, passez en données réelles avant d\'envoyer.':'';
@@ -1665,13 +1686,13 @@ function calParse(arr){const out=[];if(!Array.isArray(arr))return out;
  arr.forEach(o=>{if(!o||!o.date||!o.title||!CURS.includes(o.country))return;const ts=Date.parse(o.date);if(!isFinite(ts))return;
   const imp=/high/i.test(o.impact)?3:/medium/i.test(o.impact)?2:/low/i.test(o.impact)?1:0;if(!imp)return;
   const neg=/unemployment|jobless|claim|deficit/i.test(o.title);
-  out.push({ts,c:o.country,t:String(o.title).slice(0,80),i:imp,f:calNum(o.forecast),p:calNum(o.previous),g:neg?-1:1,a:o.actual!=null&&o.actual!==''?calNum(o.actual):null,auto:1})});return out}
+  out.push({ts,c:o.country,t:String(o.title).slice(0,80),i:imp,f:calNum(o.forecast),p:calNum(o.previous),g:neg?-1:1,a:o.actual!=null&&o.actual!==''?calNum(o.actual):null,au:typeof o.actual_url==='string'&&/^https:\/\/fred\.stlouisfed\.org\//.test(o.actual_url)?o.actual_url:null,auto:1})});return out}
 function calStatus(t,err){const e=$('cal_st');if(e){e.textContent=t;e.style.color=err?'var(--down)':'var(--mute)'}}
 async function calLoad(manual){let last=null;
  for(const u of CAL_URLS){try{const r=await ftimeout(u,12000);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json(),copie=!Array.isArray(j),arr=calParse(copie?j.events:j);if(!arr.length)throw new Error('calendrier vide');
    const at=copie&&Date.parse(j.updated)||Date.now(),vieux=Date.now()-at>30*36e5;
    const keep=EV.filter(e=>!e.auto),old=new Map(EV.filter(e=>e.auto).map(e=>[e.ts+'|'+e.c+'|'+e.t,e]));
-   arr.forEach(e=>{const o=old.get(e.ts+'|'+e.c+'|'+e.t);if(o&&o.a!=null&&e.a==null)e.a=o.a});
+   arr.forEach(e=>{const o=old.get(e.ts+'|'+e.c+'|'+e.t);if(o&&o.a!=null&&e.a==null){e.a=o.a;e.au=o.au}});
    EV.length=0;EV.push(...keep,...arr);saveEv();renderEv();try{localStorage.setItem('calt',String(at))}catch(x){}
    calStatus('Calendrier chargé : '+arr.length+' annonces (impact moyen et fort), mis à jour le '+new Date(at).toISOString().slice(8,10)+'/'+new Date(at).toISOString().slice(5,7)+' à '+new Date(at).toISOString().slice(11,16)+' GMT.'+(vieux?' Trop ancien : ouvrez l\'onglet « Actions » du dépôt GitHub et relancez « calendrier ».':''),vieux);return !vieux}
   catch(e){last=e}}
@@ -1859,6 +1880,8 @@ function levelCands(C,dir,sw){const long=dir==='long',N=C.length,cl=C.map(x=>x.c
  return cand}
 function dkItems(dir,plO){const C=S.candles,N=C.length,px=C[N-1].c,d=pd(),it=[],pip=pipSize(S.pair),D=closedC(),at=sec()<3600?atrOf(aggC(D,3600))||atrOf(D):atrOf(D),want=dir==='long'?1:-1;
  const add=(ok,t,sub,c)=>it.push({ok,t,sub,c});
+ {const g=gfRaisons();if(g.length)add(false,'Données et règles de sécurité',g.join(' · '),1);
+  if(!S.pair.bin&&S.mode!=='replay'){const f=gfFond(),d=dir==='long'?1:-1;add(f.d===d,'Fondamental d\'accord avec le sens choisi',f.d===d?'IA récente ou moteur macro':f.why||'Fondamental dans l\'autre sens',1)}}
   {const m=typeof MX!=='undefined'&&MX.res[S.pair.s];if(m&&!m.err&&Date.now()-m.at<16*6e4){const ok=m.signal&&m.d===want;add(ok,'Moteur robot D1/H4/H1/M15',ok?'même signal':m.signal?'signal dans l\'autre sens':'NE RIEN FAIRE : '+m.why[0],true)}else if(S.rb.rule==='mtf')add(null,'Moteur robot D1/H4/H1/M15','pas encore analysé : onglet Robot')}
  {const a=typeof AX!=='undefined'&&AX&&AX.res[S.pair.s],T='Robot adapté à l\'actif (testé)';
   if(a&&!a.err&&Date.now()-a.at<4*36e5){if(a.P.st==='paper')add(null,T,'actif non prouvé gagnant : il ne donne pas d\'avis');
@@ -3656,6 +3679,65 @@ function ppRender(){const res=PP.res,top=res.filter(x=>x.sc>=2&&!x.news).slice(0
  const sg=$('sg_box');if(sg){const l=document.createElement('button');l.type='button';l.id='pp_ligne';l.className='btn ghost axkeep';l.onclick=()=>{document.querySelector('.tabs button[data-p="cx"]').click()};sg.before(l)}
  ppRender()})();
 /*PP-FIN*/
+/* ===== Garde-fou : ATTENDRE si donnée manquante, périmée ou risquée ===== */
+function gfOfficiel(){const c=pairCurs();return OFF.L.filter(x=>x.devise===c.b||x.devise===c.q).map(({k,num,...x})=>offOk()?x:Object.assign(x,{perime:true}))}
+function gfSourcesHTML(){const L=gfOfficiel();if(!L.length)return'';return'<div class="ph" style="padding:6px 0;border:0">Chiffres officiels (lus le 30/12/2026)'+(offOk()?'':' · PÉRIMÉS')+'</div>'+L.map(x=>'<p class="note">'+esc(x.devise)+' · '+esc(x.indicateur)+' : <b>'+esc(x.valeur)+'</b> ('+esc(x.periode)+') · <a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.source)+', '+esc(x.publie)+'</a></p>').join('')}
+S.gfr=20;try{const v=+localStorage.getItem('gfr');if(v>0&&v<=100)S.gfr=v}catch(e){}
+function gfAge(){const t=S.tickAt&&S.tickAt[S.pair.s];return t?(Date.now()-t)/1000:Infinity}
+/* Règle pure (testée) : liste des raisons d'attendre. */
+function gfJuger(x){const r=[];
+ if(x.mode==='replay')return r;
+ if(x.mode!=='live')r.push(x.mode==='csv'?'Fichier importé : pas de prix en direct':'Données simulées');
+ else{if(!x.ouvert)r.push('Marché fermé');if(!(x.age<=60))r.push('Prix périmé'+(isFinite(x.age)?' ('+Math.round(x.age)+' s)':' (aucun prix reçu)'));
+  if(x.ouvert&&x.retard>3)r.push('Bougies en retard sur l\'heure actuelle')}
+ if(!(x.n>=100))r.push('Moins de 100 bougies : Ichimoku incomplet');
+ if(!x.calOk)r.push('Calendrier absent ou vieux de plus de 30 h');
+ const a=x.ev.filter(e=>e.i>=3&&x.curs.includes(e.c)&&x.now>=e.ts-30*6e4&&x.now<=e.ts+30*6e4);
+ if(a.length)r.push('Annonce forte à moins de 30 min : '+a.map(e=>e.c+' '+e.t).join(', '));
+ if(!(x.atr>0)||!(x.spread>=0))r.push('Spread ou ATR indisponible');
+ else if(x.spread/x.atr*100>x.max)r.push('Spread / ATR = '+Math.round(x.spread/x.atr*100)+' % (maximum '+x.max+' %)');
+ return r}
+function gfRaisons(){const C=S.candles||[],N=C.length,L=C[N-1],{b,q}=pairCurs(),now=Date.now();let atr=null,spread=null,calt=0;
+ try{const R=rsGet();atr=R.a14[N-1];spread=axCost(S.pair).cost(L.c)}catch(e){}try{calt=+localStorage.getItem('calt')||0}catch(e){}
+ return gfJuger({mode:S.mode,age:gfAge(),ouvert:S.pair.bin?true:forexOpen(now/1000|0),retard:L?(now/1000-L.t)/TFS[S.tf]:Infinity,n:N,calOk:now-calt<30*36e5,ev:typeof EV!=='undefined'?EV:[],curs:[b,q,'USD'],now,atr,spread,max:S.gfr})}
+/* Fondamental : IA de moins de 4 h, sinon moteur macro ; contradiction = 0. */
+function gfFond(mac){if(mac===undefined){const m=macScore(),{b,q}=pairCurs();mac=/^XA/.test(S.pair.s)?(m.USD==null?null:-m.USD):m[b]!=null&&m[q]!=null?Math.max(-1,Math.min(1,(m[b]-m[q])/2)):null}
+ const f=S.ai&&S.ai.fund[S.pair.s],frais=f&&Date.now()-f._t<4*36e5,md=mac!=null&&Math.abs(mac)>=.15?Math.sign(mac):0;
+ if(frais){const d=/achat/i.test(f.biais)?1:/vente/i.test(f.biais)?-1:0;if(d&&md&&d!==md)return{d:0,why:'IA fondamentale et macro se contredisent'};return d?{d}:{d:0,why:'IA fondamentale neutre'}}
+ const c=pairCurs();if(!offOk()&&[c.b,c.q].some(x=>x==='USD'||x==='EUR'))return{d:0,why:'Chiffres macro officiels périmés'};
+ return md?{d:md}:{d:0,why:mac==null?'Fondamental manquant (ni IA récente ni données macro)':'Fondamental neutre'}}
+function gfSansAnnonces(rs){return rs.filter(x=>x&&x.type!=='annonce_a_venir'&&!/(à venir|prochaine?s? (annonce|publication|réunion|décision)|attente des? )/i.test(String(x.titre||x.facteur||'')))}
+/* Zones : supports et résistances, zones qui se touchent fusionnées. */
+function gfZones(zones,pivots,px,atr,d){const it=zones.map(z=>[z.lo,z.hi]).concat(pivots.map(p=>[p.p,p.p])).sort((a,b)=>a[0]-b[0]),m=[];
+ for(const[lo,hi]of it){const c=m[m.length-1];if(c&&(lo<=c[1]||(lo-c[1]<=.1*atr&&hi-c[0]<=atr)))c[1]=Math.max(c[1],hi);else m.push([lo,hi])}
+ const f=t=>([lo,hi])=>({type:t,bas:+lo.toFixed(d),haut:+hi.toFixed(d)});
+ return[...m.filter(z=>z[1]<px).slice(-4).map(f('support')),...m.filter(z=>z[0]<=px&&z[1]>=px).map(f('prix dans la zone')),...m.filter(z=>z[0]>px).slice(0,4).map(f('resistance'))]}
+function gfIchimoku(C,d){const N=C.length;if(N<100)return null;const I=ichimoku(C),i=N-1,v=x=>+x.toFixed(d),px=C[i].c,a=I.A[i],b=I.B[i],ref=C[i-25].c;
+ return{reglage:'9/26/52',tenkan:v(I.t[i]),kijun:v(I.k[i]),nuage_a:v(a),nuage_b:v(b),prix_vs_nuage:px>Math.max(a,b)?'au-dessus':px<Math.min(a,b)?'en dessous':'dedans',nuage_futur_a:v(I.A[i+25]),nuage_futur_b:v(I.B[i+25]),chikou:{valeur:v(px),comparee_a:v(ref),position:px>ref?'au-dessus':px<ref?'en dessous':'égale'}}}
+/* Test long (5000 bougies au plus), réglages fixes : stop 1,5 ATR, objectif 2R, frais inclus. Rien n'est optimisé. */
+S.bl={};
+const gfCle=()=>S.pair.s+'|'+S.tf+'|'+S.mode;
+function gfLongVu(){const x=S.bl[gfCle()];return x&&Date.now()-x.at<12*36e5?x.r:null}
+function gfTest(C){const keepC=S.candles,keep=S.bt.cfg;try{S.candles=C;S.bt.cfg=Object.assign({},keep,{fa:1,strat:'moteur',p1:50,dir:'both',ftrend:0,fema:0,fses:0,rev:0,maxb:0,atr:1.5,rr:2});const h=btRun();
+  if(h.err)throw new Error(h.err);const T=h.trades.filter(t=>!t.open);return{bougies:C.length,trades:T.length,resultat_moyen_R:T.length?+(T.reduce((a,t)=>a+t.r,0)/T.length).toFixed(2):null,spread_inclus:true,du:new Date(C[0].t*1000).toISOString().slice(0,10),au:new Date(C[C.length-1].t*1000).toISOString().slice(0,10)}}
+ finally{S.candles=keepC;S.bt.cfg=keep}}
+async function gfHisto(){const p=S.pair,tf=S.tf;
+ if(S.mode==='csv')return S.candles.slice();
+ if(S.mode!=='live')throw new Error('Il faut des données réelles.');
+ if(p.bin){let out=[],end='';for(let k=0;k<5;k++){const r=await ftimeout(`https://api.binance.com/api/v3/klines?symbol=${p.bin}&interval=${BIN[tf]}&limit=1000${end}`,10000);if(!r.ok)throw new Error('Binance '+r.status);const j=await r.json();if(!j.length)break;out=j.map(x=>({t:x[0]/1000|0,o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5],tb:+x[9]})).concat(out);end='&endTime='+(j[0][0]-1)}return out}
+ if(S.oa.tok){const j=await oaFetch(`/v3/instruments/${p.oa||p.s.replace('/','_')}/candles?granularity=${OAG[tf]}&count=5000&price=M`);return j.candles.filter(c=>c.mid).map(c=>({t:Date.parse(c.time.slice(0,19)+'Z')/1000|0,o:+c.mid.o,h:+c.mid.h,l:+c.mid.l,c:+c.mid.c,v:c.volume||0}))}
+ if(tdCredits()>=780)throw new Error('Limite Twelve Data du jour presque atteinte.');tdCount();
+ const j=await (await ftimeout(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(p.s)}&interval=${TDI[tf]}&outputsize=5000&order=ASC&timezone=UTC&apikey=${S.key}`,20000)).json();if(!j.values)throw new Error(j.message||'Twelve Data');
+ const C=j.values.map(x=>({t:tdTime(x.datetime)/1000|0,o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0}));if(!C.some(c=>c.v>0))C.forEach(c=>c.v=Math.round((c.h-c.l)/(C[0].c*p.v*.5)*500));return C}
+(function(){const go=$('eng_go');if(!go)return;const box=document.createElement('div');box.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+ box.innerHTML='<label class="note">Spread / ATR maximum (%) <input id="gf_max" type="number" min="1" max="100" step="1" style="width:70px"></label><button class="btn ghost" id="gf_long" type="button">Tester sur 5000 bougies</button><span class="note" id="gf_res" style="flex:1 1 100%"></span>';go.parentNode.after(box);
+ $('gf_max').value=S.gfr;$('gf_max').onchange=()=>{const v=+$('gf_max').value;if(v>0&&v<=100){S.gfr=v;try{localStorage.setItem('gfr',v)}catch(e){}}else $('gf_max').value=S.gfr};
+ $('gf_long').onclick=async()=>{const o=$('gf_res'),cle=gfCle();o.textContent='Chargement de l\'historique…';try{const C=await gfHisto();if(cle!==gfCle())return;const r=gfTest(C);S.bl[cle]={at:Date.now(),r};
+   o.textContent=S.pair.s+' '+S.tf+' · '+r.du+' → '+r.au+' · '+r.bougies+' bougies · '+r.trades+' trades terminés · résultat moyen '+(r.resultat_moyen_R==null?'–':r.resultat_moyen_R+' R')+' par trade, frais inclus.'+(r.trades<30?' Moins de 30 trades : rien à conclure.':r.resultat_moyen_R<=0?' La règle n\'a pas gagné sur cette période.':'')}catch(e){o.textContent='Test impossible : '+e.message}}})();
+(function(){const bar=document.createElement('div');bar.id='gbar';bar.className='warn';bar.hidden=true;$('nbar').after(bar);
+ const maj=()=>{try{const g=gfRaisons();bar.hidden=!g.length;const t=g.length?'ATTENDRE · '+g.join(' · '):'';if(bar.textContent!==t)bar.textContent=t;
+  if(S.mode==='live'){const old=!(gfAge()<=60);$('mode').textContent=(old?'Prix périmé':'En direct')+' · '+S.pair.s;$('dot').className='dot '+(old?'sim':'live')}}catch(e){}};
+ setInterval(maj,1000)})();
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
 

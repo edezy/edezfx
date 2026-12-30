@@ -6,10 +6,11 @@ name: calendrier
 on:
   schedule:
     - cron: '17 */4 * * *'
+    - cron: '47 12-15 * * 1-5'   # peu après les publications américaines
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/calendrier.yml']
+    paths: ['.github/workflows/calendrier.yml', 'scripts/reel.py']
 permissions:
   contents: write
 concurrency:
@@ -20,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
       - name: Télécharger le calendrier et le publier
         env:
           TOKEN: ${{ github.token }}
@@ -38,6 +40,7 @@ jobs:
               json.dump({'updated': now, 'source': 'nfs.faireconomy.media', 'events': a}, f, ensure_ascii=False, separators=(',', ':'))
           print(len(a), 'annonces')
           PY
+          python3 -I scripts/reel.py calendar.json || echo 'valeurs publiées indisponibles'
           mkdir pub && cp calendar.json pub/ && cd pub
           git init -q -b donnees
           git config user.name "github-actions[bot]"

@@ -1,0 +1,80 @@
+// Un test par correction. Prix et annonces FABRIQUÉS, réseau coupé. Lancer : node tests/test_site.js
+const { chromium } = require('playwright'), path = require('path'), assert = require('assert');
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage(), erreurs = [];
+  p.on('pageerror', e => erreurs.push(e.message));
+  await p.route(/^https?:/, r => r.abort());
+  await p.goto('file://' + path.join(__dirname, '..', 'index.html'));
+  await p.waitForTimeout(3000);
+  let ko = 0;
+  const test = async (nom, f) => { try { await f(); console.log('OK ', nom); } catch (e) { ko++; console.log('KO ', nom, '\n    ', e.message.split('\n')[0]); } };
+  const ev = f => p.evaluate(f);
+  const base = `({mode:'live',age:5,ouvert:true,retard:.5,n:800,calOk:true,ev:[],curs:['EUR','USD'],now:1e12,atr:10,spread:1,max:20})`;
+  const juger = m => p.evaluate(`gfJuger(Object.assign(${base},${m}))`);
+
+  await test('1. annonces à venir exportées même après 8 annonces passées', async () => {
+    const r = await ev(() => { const n = Date.now(); EV.length = 0;
+      for (let k = 12; k > 0; k--) EV.push({ ts: n - k * 36e5, c: 'USD', t: 'passée ' + k, i: 1, f: null, p: null, a: null });
+      EV.push({ ts: n + 37 * 6e4, c: 'USD', t: 'FOMC Meeting Minutes', i: 3, f: null, p: null, a: null }); return aiEvents(); });
+    assert.strictEqual(r[0].titre, 'FOMC Meeting Minutes'); assert.strictEqual(r[0].dans_minutes, 37);
+  });
+  await test('2. valeur publiée et son lien repris du calendrier', async () => {
+    const r = await ev(() => calParse([{ date: '2026-12-31T08:30:00-05:00', title: 'Unemployment Claims', country: 'USD', impact: 'Low', actual: '188K', actual_url: 'https://fred.stlouisfed.org/series/ICSA' }])[0]);
+    assert.strictEqual(r.a, 188000); assert.ok(r.au.endsWith('ICSA'));
+  });
+  await test('3. ATTENDRE de -30 à +30 min autour d\'une annonce forte', async () => {
+    for (const [m, attendu] of [[31, 0], [30, 1], [0, 1], [-30, 1], [-31, 0]])
+      assert.strictEqual((await juger(`{ev:[{ts:1e12+${m}*6e4,c:'USD',i:3,t:'x'}]}`)).length, attendu, m + ' min');
+    assert.strictEqual((await juger(`{ev:[{ts:1e12,c:'USD',i:2,t:'x'}]}`)).length, 0);
+  });
+  await test('4. prix de 874 s : périmé', async () => {
+    assert.ok((await juger('{age:874}'))[0].startsWith('Prix périmé (874 s)')); assert.strictEqual((await juger('{age:60}')).length, 0);
+    await ev(() => { S.mode = 'live'; S.tickAt = { [S.pair.s]: Date.now() - 874000 }; }); await p.waitForTimeout(1300);
+    assert.ok((await p.textContent('#mode')).startsWith('Prix périmé')); assert.ok((await p.textContent('#gbar')).includes('ATTENDRE'));
+  });
+  await test('5. chiffres officiels datés, liés, et ignorés une fois périmés', async () => {
+    const r = await ev(() => ({ l: OFF.L, v: macVal('USD', 'infl'), apres: (() => { const n = Date.now; Date.now = () => OFF.fin + 1; const x = macVal('USD', 'infl'); Date.now = n; return x; })() }));
+    assert.ok(r.l.every(x => /^https:\/\/www\.(federalreserve\.gov|bls\.gov|bea\.gov|ecb\.europa\.eu)\//.test(x.url) && x.publie && x.source));
+    assert.strictEqual(r.v, 3.7); assert.notStrictEqual(r.apres, 3.7);
+  });
+  await test('6. aucune source écrite par l\'IA n\'est affichée', async () => {
+    const h = await ev(() => aiBars([{ titre: 't', poids: 100, sens: 'achat', explication: 'e', source: 'https://exemple.invalid' }]));
+    assert.ok(!h.includes('exemple.invalid'));
+  });
+  await test('7. annonce à venir retirée des poids', async () => {
+    assert.deepStrictEqual(await ev(() => gfSansAnnonces([{ titre: 'Taux' }, { titre: 'Minutes', type: 'annonce_a_venir' }, { titre: 'Prochaine réunion de la Fed' }]).map(x => x.titre)), ['Taux']);
+  });
+  await test('8. Ichimoku : rien sous 100 bougies, valeurs justes au-delà', async () => {
+    const r = await ev(() => { const C = Array.from({ length: 120 }, (_, i) => ({ h: i + 2, l: i, c: i + 1, o: i + 1 })); return [gfIchimoku(C.slice(0, 99), 2), gfIchimoku(C, 2)]; });
+    assert.strictEqual(r[0], null); assert.strictEqual(r[1].tenkan, 116); assert.strictEqual(r[1].kijun, 107.5); assert.strictEqual(r[1].chikou.comparee_a, 95);
+  });
+  await test('9. supports présents et zones qui se chevauchent fusionnées', async () => {
+    const r = await ev(() => gfZones([{ lo: 1.06727, hi: 1.06749 }, { lo: 1.06749, hi: 1.0676 }], [{ p: 1.05954 }, { p: 1.05958 }], 1.06023, .0005, 5));
+    assert.deepStrictEqual(r, [{ type: 'support', bas: 1.05954, haut: 1.05958 }, { type: 'resistance', bas: 1.06727, haut: 1.0676 }]);
+  });
+  await test('10. spread / ATR au-dessus du seuil réglable : refus', async () => {
+    assert.ok((await juger('{atr:5,spread:1.5}'))[0].includes('30 %')); assert.strictEqual((await juger('{atr:5,spread:1.5,max:35}')).length, 0);
+  });
+  await test('11. test long : nombre de trades et R moyen, frais inclus, réglages rétablis', async () => {
+    const r = await ev(() => { const C = simHistory(S.pair, '15m', 3000), avant = JSON.stringify(S.bt.cfg), n = S.candles.length; const x = gfTest(C); return { x, ok: avant === JSON.stringify(S.bt.cfg) && n === S.candles.length }; });
+    assert.ok(r.ok && r.x.spread_inclus && r.x.bougies === 3000 && r.x.trades > 0 && isFinite(r.x.resultat_moyen_R));
+  });
+  await test('12. donnée manquante : ATTENDRE avec la raison', async () => {
+    for (const m of ['{calOk:false}', '{atr:null}', '{n:40}', '{age:Infinity}', "{mode:'sim'}", '{ouvert:false}', '{retard:9}']) assert.ok((await juger(m)).length > 0, m);
+    assert.strictEqual((await juger('{}')).length, 0);
+  });
+  await test('13. direction seulement si fondamental et graphique concordent', async () => {
+    const r = await ev(() => { const d = (biais, mac) => { S.ai.fund[S.pair.s] = biais ? { biais, _t: Date.now() } : null; return gfFond(mac).d; };
+      const s = { S: S.mode }; return [d(null, null), d(null, .4), d('achat', -.4), d('vente', -.4), d('neutre', .4)]; });
+    assert.deepStrictEqual(r, [0, 1, 0, -1, 0]);
+    const e = await ev(() => { const x = engAnalyze(); return { dir: x.dir, n: x.raisons.length }; });
+    assert.ok(e.dir === 0 && e.n > 0);
+  });
+  await test('export et onglets : aucune erreur, rien de retiré', async () => {
+    const t = await ev(() => aiCopyText().t), j = JSON.parse(t.slice(t.indexOf('{"paire"')));
+    assert.ok(j.ichimoku && j.decision_site.decision === 'ATTENDRE' && j.dernieres_bougies.length === 100);
+    for (const h of await p.$$('.tabs button')) { await h.click(); await p.waitForTimeout(150); }
+    assert.deepStrictEqual(erreurs, []);
+  });
+  await b.close(); console.log(ko ? ko + ' échec(s)' : 'Tout est passé'); process.exit(ko ? 1 : 0);
+})();
