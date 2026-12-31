@@ -129,7 +129,7 @@ main>.tools:not(#ind_row) .tool{white-space:nowrap;flex:none;padding:6px 9px}
 .row{border-bottom-style:solid;padding-bottom:7px}
 .pane summary{cursor:pointer;font-weight:600;font-size:13px;padding:6px 0}
 /* Onglets : 5 colonnes de même taille, tous visibles */
-.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:6px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px}
 .tabs button{min-width:0;min-height:36px;padding:6px 0;border:1px solid var(--line);border-radius:6px;background:none;color:var(--mute);font:500 12px var(--bs);text-transform:none;letter-spacing:0;white-space:normal;line-height:1.15}
 .tabs button:hover{color:var(--fg)}
 .tabs button.on{color:var(--fg);font-weight:700;border-color:var(--accent);background:var(--panel2);background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:inset 0 -3px var(--accent)}
@@ -176,6 +176,10 @@ form.ev{align-items:end}
 /* Bandeau ATTENDRE (garde-fou) */
 #gbar{background:var(--panel);background:color-mix(in srgb,var(--down) 14%,var(--panel));color:var(--fg);border:1px solid var(--down);border-left-width:6px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Lignes de tendance */
+.lgv{border:1px solid var(--line);border-left:6px solid var(--mute);border-radius:8px;padding:8px 12px;font-size:12px;line-height:1.45;color:var(--mute);background:var(--panel2)}
+.lgv b{display:block;color:var(--fg);font:700 14px var(--hs);margin-bottom:2px}.lgv.ok{border-left-color:var(--up)}.lgv.res{border-left-color:var(--accent)}.lgv.no{border-left-color:var(--down)}
+.lgt{width:100%;border-collapse:collapse;font:500 11px var(--mono)}.lgt td,.lgt th{padding:4px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.lgt td:first-child,.lgt th:first-child{text-align:left}
 </style>
 <div class="wrap">
 <header>
@@ -201,6 +205,7 @@ form.ev{align-items:end}
   <div class="tools" id="ind_row">
    <label class="chk sw"><input type="checkbox" id="i_ich" checked><i style="background:var(--tenkan)"></i>Ichimoku</label>
    <label class="chk sw"><input type="checkbox" id="i_vp" checked><i style="background:var(--accent)"></i>Volume Profile</label>
+   <label class="chk sw"><input type="checkbox" id="i_lg" checked><i style="background:var(--down)"></i>Lignes de tendance</label>
    <label class="chk sw"><input type="checkbox" id="i_tpo"><i style="background:var(--tenkan)"></i>Market Profile</label>
    <label class="chk"><input type="checkbox" id="i_ema">EMA 20/50</label>
    <label class="chk"><input type="checkbox" id="i_bb">Bollinger</label>
@@ -227,7 +232,7 @@ form.ev{align-items:end}
   <canvas id="cv"></canvas>
  </main>
  <aside class="panel" id="rightp">
-  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="rb">Robot</button><button data-p="cx">Contexte</button><button data-p="p8">IA</button><button data-p="pk">Décision</button><button data-p="pt">Tendance</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button><button data-p="ct">Contrôle</button></div>
+  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="rb">Robot</button><button data-p="cx">Contexte</button><button data-p="p8">IA</button><button data-p="pk">Décision</button><button data-p="pt">Tendance</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="lgp">Lignes</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button><button data-p="ct">Contrôle</button></div>
   <section class="pane on" id="p1">
    <div class="verdict" id="verdict"></div>
    <div class="rows" id="rows"></div>
@@ -259,6 +264,7 @@ form.ev{align-items:end}
    <p class="note">Aucun indicateur n'est infaillible : celui-ci filtre le bruit mais peut se tromper. Mesurez-le dans l'onglet Backtest avant de l'utiliser. Simplifications : sources alternatives (Heikin-Ashi), oscillateurs Klinger/VZO, confluence temps × prix et alertes ne sont pas repris.</p>
    <p class="note">Indicateur d'origine « Ichimoku Kinko Hyo » © RickSimpson, d'après Goichi Hosoda, licence CC BY-NC-SA 4.0 (usage non commercial, partage dans les mêmes conditions). Cette adaptation est publiée sous la même licence.</p>
   </section>
+  <section class="pane" id="lgp"></section>
   <section class="pane" id="p6">
    <div class="verdict" style="font-size:16px">Moteurs d'analyse<small>technique + macro + annonces</small></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="eng_go">Analyser maintenant</button></div>
@@ -376,6 +382,158 @@ form.ev{align-items:end}
 window.ERRS=[];window.addEventListener('error',function(e){if(e.message&&ERRS.length<20)ERRS.push({m:e.message,l:e.lineno})});
 window.addEventListener('unhandledrejection',function(e){var m=String(e.reason&&e.reason.message||e.reason);if(!/fetch|network|load failed|abort|refus|quota|limite|twelve|binance|oanda|timeout/i.test(m)&&ERRS.length<20)ERRS.push({m:m})});
 window.addEventListener('error',function(e){var d=document.getElementById('jserr');if(!d){d=document.createElement('div');d.id='jserr';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99;background:#b3261e;color:#fff;font:12px monospace;padding:8px 12px;white-space:pre-wrap';document.body.appendChild(d)}d.textContent='Erreur eDeZfx : '+e.message+' (ligne '+e.lineno+', colonne '+e.colno+') · '+navigator.userAgent.slice(0,90)});
+</script>
+<script>
+/* Moteur de lignes de tendance : aucune information future (un sommet n'est connu que k bougies après). */
+(function (root) {
+'use strict';
+function atrArr(H, L, C, n) {
+  const out = new Float64Array(C.length); let a = 0;
+  for (let i = 0; i < C.length; i++) {
+    const tr = i ? Math.max(H[i] - L[i], Math.abs(H[i] - C[i - 1]), Math.abs(L[i] - C[i - 1])) : H[i] - L[i];
+    if (i < n) { a += tr; out[i] = a / (i + 1); if (i === n - 1) a /= n; }
+    else { a = (a * (n - 1) + tr) / n; out[i] = a; }
+  }
+  return out;
+}
+function emaArr(C, n) {
+  const out = new Float64Array(C.length), k = 2 / (n + 1); let e = C[0];
+  for (let i = 0; i < C.length; i++) { e += k * (C[i] - e); out[i] = e; }
+  return out;
+}
+function adxArr(H, L, C, n) {
+  const out = new Float64Array(C.length); let trS = 0, pS = 0, mS = 0, adx = 0, dxSum = 0, cnt = 0;
+  for (let i = 1; i < C.length; i++) {
+    const up = H[i] - H[i - 1], dn = L[i - 1] - L[i];
+    const pdm = up > dn && up > 0 ? up : 0, mdm = dn > up && dn > 0 ? dn : 0;
+    const tr = Math.max(H[i] - L[i], Math.abs(H[i] - C[i - 1]), Math.abs(L[i] - C[i - 1]));
+    if (i <= n) { trS += tr; pS += pdm; mS += mdm; }
+    else { trS += tr - trS / n; pS += pdm - pS / n; mS += mdm - mS / n; }
+    if (i >= n) {
+      const pdi = trS ? 100 * pS / trS : 0, mdi = trS ? 100 * mS / trS : 0;
+      const dx = pdi + mdi ? 100 * Math.abs(pdi - mdi) / (pdi + mdi) : 0;
+      if (cnt < n) { dxSum += dx; cnt++; adx = dxSum / cnt; } else adx = (adx * (n - 1) + dx) / n;
+      out[i] = adx;
+    }
+  }
+  return out;
+}
+
+const DEF = { k: 5, L: 300, tol: 0.25, brk: 0.25, minSpan: 15, maxAge: 250, retest: 24, maxLines: 14, fresh: 5 };
+const val = (g, x) => g.y1 + g.s * (x - g.x1);
+
+/* B = {t,o,h,l,c,v} ; onEvent(ev) reçoit chaque signal ; renvoie les lignes encore actives à la dernière bougie. */
+function detect(B, opt, onEvent) {
+  const o = Object.assign({}, DEF, opt || {});
+  const T = B.t, O = B.o, H = B.h, L = B.l, C = B.c, V = B.v, n = C.length;
+  const A = atrArr(H, L, C, 14), E = emaArr(C, 200), X = adxArr(H, L, C, 14);
+  const PH = [], PL = [];
+  let lines = [], broken = [];
+  const vsum = new Float64Array(n + 1); for (let i = 0; i < n; i++) vsum[i + 1] = vsum[i] + (V ? V[i] : 0);
+  const asum = new Float64Array(n + 1); for (let i = 0; i < n; i++) asum[i + 1] = asum[i] + A[i];
+
+  const isPH = p => { for (let j = 1; j <= o.k; j++) if (H[p - j] > H[p] || H[p + j] >= H[p]) return false; return true; };
+  const isPL = p => { for (let j = 1; j <= o.k; j++) if (L[p - j] < L[p] || L[p + j] <= L[p]) return false; return true; };
+
+  function addLine(g, i) {
+    for (let j = 0; j < lines.length; j++) {
+      const h = lines[j];
+      if (h.kind !== g.kind) continue;
+      if (Math.abs(val(g, i) - val(h, i)) < 0.5 * A[i] && Math.abs(val(g, i - 30) - val(h, i - 30)) < 0.6 * A[i]) {
+        if (g.tch.length > h.tch.length || (g.tch.length === h.tch.length && g.x1 < h.x1)) lines[j] = g;
+        return;
+      }
+    }
+    lines.push(g);
+  }
+  function onPivot(kind, p, i) {
+    const P = kind > 0 ? PH : PL, Y = kind > 0 ? H : L;
+    for (const g of lines) if (g.kind === kind && !g.tch.includes(p) && p > g.x1 && Math.abs(Y[p] - val(g, p)) <= o.tol * A[p]) { g.tch.push(p); if (p > g.last) g.last = p; }
+    for (let a = P.length - 1; a >= 0; a--) {
+      const q = P[a];
+      if (p - q > o.L) break;
+      if (p - q < o.minSpan) continue;
+      const s = (Y[p] - Y[q]) / (p - q), y1 = Y[q];
+      let ok = true;
+      for (let x = q + 1; x <= i; x++) if (kind * (C[x] - (y1 + s * (x - q))) > o.tol * A[x]) { ok = false; break; }
+      if (!ok) continue;
+      const tch = [q];
+      for (let b = a + 1; b < P.length; b++) { const r = P[b]; if (r >= p) break; if (Math.abs(Y[r] - (y1 + s * (r - q))) <= o.tol * A[r]) tch.push(r); }
+      tch.push(p);
+      addLine({ kind, x1: q, y1, s, tch, last: p, born: i }, i);
+    }
+    P.push(p);
+  }
+  function reaction(g, i) {
+    let sum = 0, m = 0;
+    for (const r of g.tch) {
+      if (r + o.k > i) continue;
+      let e = g.kind > 0 ? Infinity : -Infinity;
+      for (let x = r; x <= r + o.k; x++) e = g.kind > 0 ? Math.min(e, L[x]) : Math.max(e, H[x]);
+      sum += g.kind * (val(g, r) - e) / A[r]; m++;
+    }
+    return m ? sum / m : 0;
+  }
+  function emit(type, g, i, dir) {
+    if (!onEvent) return;
+    const y = val(g, i), a = A[i];
+    let vm = 0; const w = Math.min(20, i);
+    if (V && w) { vm = (vsum[i] - vsum[i - w]) / w; }
+    const wa = Math.min(500, i + 1), am = (asum[i + 1] - asum[i + 1 - wa]) / wa;
+    onEvent({
+      i, t: T[i], type, dir, kind: g.kind, y, atr: a,
+      touches: g.tch.length, span: i - g.x1, age: i - g.last,
+      slope: g.kind * g.s / a, react: reaction(g, i),
+      strength: dir * (C[i] - y) / a, body: (H[i] - L[i]) ? Math.abs(C[i] - O[i]) / (H[i] - L[i]) : 0,
+      vol: vm > 0 ? V[i] / vm : 1, trend: dir * (C[i] - E[i]) / a, adx: X[i], volat: am ? a / am : 1,
+      hour: Math.floor((T[i] % 86400) / 3600), x1: g.x1, y1: g.y1, s: g.s, tch: o.keepTouches ? g.tch.slice() : null
+    });
+  }
+
+  for (let i = 0; i < n; i++) {
+    const p = i - o.k;
+    if (p >= o.k) { if (isPH(p)) onPivot(1, p, i); if (isPL(p)) onPivot(-1, p, i); }
+    const a = A[i];
+    // Lignes déjà cassées : retest (continuation) ou fausse cassure (retournement)
+    for (let j = broken.length - 1; j >= 0; j--) {
+      const b = broken[j], g = b.g, dir = g.kind, y = val(g, i), age = i - b.at;
+      if (age < 1) continue;
+      if (dir * (C[i] - y) < -o.brk * a) { emit('fausse', g, i, -dir); broken.splice(j, 1); continue; }
+      const touch = dir > 0 ? L[i] <= y + o.tol * a : H[i] >= y - o.tol * a;
+      if (touch && dir * (C[i] - y) > 0 && dir * (C[i] - O[i]) > 0) { emit('retest', g, i, dir); broken.splice(j, 1); continue; }
+      if (age >= o.retest) broken.splice(j, 1);
+    }
+    // Lignes actives : cassure ou rebond
+    for (let j = lines.length - 1; j >= 0; j--) {
+      const g = lines[j], k = g.kind, y = val(g, i);
+      if (i > g.born && k * (C[i] - y) > o.brk * a) { emit('cassure', g, i, k); lines.splice(j, 1); broken.push({ g, at: i }); continue; }
+      const ext = k > 0 ? H[i] : L[i];
+      if (k * (ext - y) >= -o.tol * a) {
+        let fresh = i - g.born >= 0;
+        for (let x = Math.max(g.x1 + 1, i - o.fresh); x < i && fresh; x++) if (k * ((k > 0 ? H[x] : L[x]) - val(g, x)) >= -o.tol * A[x]) fresh = false;
+        if (fresh && i > g.last && k * (C[i] - y) < 0 && k * (C[i] - O[i]) < 0) emit('rebond', g, i, -k);
+        if (k * (C[i] - y) <= o.brk * a) g.last = i;
+      }
+      if (i - g.last > o.maxAge || k * (y - C[i]) > 12 * a) lines.splice(j, 1);
+    }
+    if (lines.length > 2 * o.maxLines) {
+      for (const kd of [1, -1]) {
+        const s = lines.filter(g => g.kind === kd);
+        if (s.length > o.maxLines) {
+          s.sort((u, v) => (v.tch.length - u.tch.length) || (Math.abs(val(u, i) - C[i]) - Math.abs(val(v, i) - C[i])));
+          const drop = new Set(s.slice(o.maxLines));
+          lines = lines.filter(g => !drop.has(g));
+        }
+      }
+    }
+  }
+  return { lines, broken, atr: A, ema: E, adx: X };
+}
+
+const api = { detect, atrArr, emaArr, adxArr, val, DEF };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+root.TLE = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
 const $=id=>document.getElementById(id);
@@ -668,6 +826,7 @@ function draw(){
  if(typeof drawRP==='function')drawRP({ctx,X,Y,pW,mH,lo,hi,col,N,bw,C});
  if(typeof drawBT==='function')drawBT({ctx,X,Y,pW,mH,lo,hi,col,N,bw,C});
  if(typeof drawAN==='function'&&S.an)drawAN({ctx,Y,pW,mH,col});
+ if(typeof drawLG==='function')try{drawLG({ctx,X,Y,pW,mH,lo,hi,col,N,bw,C})}catch(e){console.error(e)}
  /* Plan de position */
  {const pp=S.plan[S.pair.s],k=pp?planOut(pp).state:'';if(k!==S._ps){S._ps=k;setTimeout(renderPlan,0)}}
  const pls=(S.pls[S.pair.s]||[]).slice();
@@ -818,7 +977,7 @@ $('t_u').onclick=()=>{const sl=S.shp[S.pair.s]||[],a=S.draw[S.pair.s]||[];if(sl.
 $('t_c').onclick=()=>{const b=$('t_c');if(!b._cf){b._cf=1;b._t0=b.textContent;b.textContent='Confirmer ?';b.style.background='var(--down)';setTimeout(()=>{b._cf=0;b.textContent=b._t0;b.style.background=''},3000);return}
  b._cf=0;b.textContent=b._t0;b.style.background='';S.trash={k:S.pair.s,shp:JSON.stringify(S.shp[S.pair.s]||[]),draw:JSON.stringify(S.draw[S.pair.s]||[]),pls:JSON.stringify(S.pls[S.pair.s]||[])};showUndo();
  S.pls[S.pair.s]=[];S.shp[S.pair.s]=[];S.measure=null;S.sel=null;saveShp();S.draw[S.pair.s]=[];delete S.plan[S.pair.s];save('draw',S.draw);savePl();setTool(null);renderPlan()};
-['ich','vp','tpo','ema','bb','rsi','vol','ses','dlt','fvg','cd'].forEach(k=>{const el=$('i_'+k);S.ind[k]=el.checked?1:0;el.onchange=()=>{S.ind[k]=el.checked?1:0;requestDraw();renderAnalysis()}});
+['ich','vp','tpo','ema','bb','rsi','vol','ses','dlt','fvg','cd','lg'].forEach(k=>{const el=$('i_'+k);S.ind[k]=el.checked?1:0;el.onchange=()=>{S.ind[k]=el.checked?1:0;requestDraw();renderAnalysis()}});
 /* ---------- Plan de position ---------- */
 function tabTo(id){document.querySelector('.tabs button[data-p="'+id+'"]').click()}
 try{const r=JSON.parse(localStorage.getItem('risk')||'{}');if(r.b)$('pl_bal').value=r.b;if(r.r)$('pl_risk').value=r.r;S.plan=JSON.parse(localStorage.getItem('plan')||'{}')}catch(e){}
@@ -2182,7 +2341,7 @@ function cdText(C){if(!C.length||S.mode==='replay')return null;const rem=C[C.len
 function drawCountdown(ctx,E){const {C,yl,pW,axW,col}=E,t=cdText(C);if(t==null)return;const y=yl+19;if(y<0||y>E.mH)return;
  ctx.fillStyle=col.line;ctx.fillRect(pW+1,y-8,axW-1,16);ctx.fillStyle=col.fg;ctx.fillText(t,pW+6,y)}
 /* mémoire des indicateurs + nouvelles cases */
-(function(){const keys=['ich','vp','tpo','ema','bb','rsi','vol','ses','dlt','fvg','cd'];let sv={};try{sv=JSON.parse(localStorage.getItem('ind')||'{}')||{}}catch(e){}
+(function(){const keys=['ich','vp','tpo','ema','bb','rsi','vol','ses','dlt','fvg','cd','lg'];let sv={};try{sv=JSON.parse(localStorage.getItem('ind')||'{}')||{}}catch(e){}
  keys.forEach(k=>{const el=document.getElementById('i_'+k);if(!el)return;if(typeof sv[k]==='number')el.checked=!!sv[k];S.ind[k]=el.checked?1:0;
   el.addEventListener('change',()=>{try{const o={};keys.forEach(q=>{const e=document.getElementById('i_'+q);if(e)o[q]=e.checked?1:0});localStorage.setItem('ind',JSON.stringify(o))}catch(e){}})});
  setInterval(()=>{if(S.ind.cd&&!document.hidden)requestDraw()},1000);requestDraw()})();
@@ -3506,7 +3665,7 @@ async function sigCheck(force){if(SIG.busy)return;SIG.busy=true;if(force)SIG.msg
   for(const s of [...new Set(AX.seen.filter(e=>e.r==null&&!e.na).map(e=>e.s))].sort((a,b)=>vieux('ax'+a,'ax'+b))){const p=mxPair(s);if(!pret(p)||!due('ax'+s,p)||plein(p,6))continue;SIG.chk['ax'+s]=now;n++;if(!p.bin)nf++;
    try{const data=await axLoad(p),X=TRN.prep(data.h4,data.d1),c=axCost(p);AX.seen.filter(e=>e.s===s&&e.r==null&&!e.na).forEach(e=>sigAx(e,X,c));axSave()}catch(x){ko++}}
   for(const e of SIG.log.filter(e=>e.r==null&&!e.na).sort((a,b)=>vieux(a.k,b.k))){const p=mxPair(e.s);if(!pret(p)||!due(e.k,p)||plein(p,12))continue;SIG.chk[e.k]=now;n++;if(!p.bin)nf++;
-   try{await(e.src==='mx'?sigMxRes(e):sigRbRes(e))}catch(x){ko++}}
+   try{await(e.src==='mx'?sigMxRes(e):e.src==='lg'?sigLgRes(e):sigRbRes(e))}catch(x){ko++}}
   sigSave()}finally{if(force){const att=sigAll().filter(x=>x.r==null&&!x.na).length;
    SIG.msg=(ko?ko+' vérification(s) impossible(s) (connexion, clé ou limite Twelve Data) : réessayez plus tard.':'Vérification faite : '+(att?att+' signal(s) toujours en cours.':'aucun signal en attente.'))+(plus?' Appuyez encore dans une minute pour vérifier la suite.':'')+(cle?' Ajoutez votre clé Twelve Data (bouton Données) pour vérifier le forex.':'')}
   SIG.busy=false;sigRender()}}
@@ -3515,7 +3674,7 @@ async function sigCheck(force){if(SIG.busy)return;SIG.busy=true;if(force)SIG.msg
 function sigAll(){const L=[];
  for(const e of AX.seen)L.push({src:'ax',rob:'Adapté H4',s:e.s,d:e.d,t:e.t+14400,e:e.in??e.px,sl:e.stop,tp:null,r:e.r,na:e.na});
  const mxK=new Set();
- for(const e of SIG.log){if(e.src==='mx')mxK.add(e.k.slice(3));L.push({src:e.src,rob:e.src==='mx'?'Multi-unités M15':(RB_RULES[e.rule]||'Règle')+' '+e.tf,s:e.s,d:e.d,t:e.t,e:e.e,sl:e.sl,tp:e.tp,r:e.r,na:e.na})}
+ for(const e of SIG.log){if(e.src==='mx')mxK.add(e.k.slice(3));L.push({src:e.src,rob:e.src==='mx'?'Multi-unités M15':e.src==='lg'?'Lignes '+e.tf+' (note '+e.note+')':(RB_RULES[e.rule]||'Règle')+' '+e.tf,s:e.s,d:e.d,t:e.t,e:e.e,sl:e.sl,tp:e.tp,r:e.r,na:e.na})}
  for(const t of [...MX.hist,...MX.open])if(!mxK.has(t.k))L.push({src:'mx',rob:'Multi-unités M15',s:t.s,d:t.d,t:t.at,e:t.e,sl:t.sl,tp:t.tp,r:t.r,na:0});
  /* signaux notés par l'onglet Alertes (Ichimoku, entrée en attente, alerte du robot non déjà notée ici) */
  let AL=[];try{AL=JSON.parse(localStorage.getItem('alsig')||'[]')}catch(e){}
@@ -3548,7 +3707,7 @@ function sigCsv(){const t=['date GMT;robot;paire;sens;entrée;stop;objectif;rés
  const opt=(a)=>a.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('');
  box.innerHTML='<div class="verdict" style="font-size:16px">Historique des signaux<small>chaque signal des robots : gagné, perdu ou en cours</small></div>'
   +'<p class="note">R = résultat compté en nombre de fois la somme risquée : +2 R = gagné deux fois le risque, −1 R = risque perdu. Calculé avec la règle du robot (frais compris) : ce n\'est pas votre compte (vos trades réels sont dans l\'onglet Journal).</p>'
-  +'<label class="rsr"><span>Robot</span><select id="sg_src">'+opt([['tous','Tous'],['ax','Adapté H4'],['mx','Multi-unités M15'],['rb','Règle graphique'],['al','Alertes (Ichimoku, en attente)']])+'</select></label>'
+  +'<label class="rsr"><span>Robot</span><select id="sg_src">'+opt([['tous','Tous'],['ax','Adapté H4'],['mx','Multi-unités M15'],['rb','Règle graphique'],['lg','Lignes de tendance'],['al','Alertes (Ichimoku, en attente)']])+'</select></label>'
   +'<label class="rsr"><span>Liste : période</span><select id="sg_per">'+opt([['tout','Tout'],['jour','Aujourd\'hui'],['semaine','Semaine'],['mois','Mois'],['an','Année']])+'</select></label>'
   +'<button class="btn ghost" type="button" id="sg_go">Vérifier les résultats</button><p class="note" id="sg_msg"></p><div id="sg_out" style="display:flex;flex-direction:column;gap:8px"></div>'
   +'<button class="btn ghost" type="button" id="sg_csv">Télécharger l\'historique (CSV)</button>';
@@ -3634,6 +3793,11 @@ function ctlRun(){const R=[],ok=(n,d)=>R.push({s:'ok',n,d}),warn=(n,d)=>R.push({
   const faux=L.filter(([s,d,E,x,k,r,c])=>{const g=d*(x-E)/k;return c!=null?Math.abs(r-(g-c))>.005:!(r<=g+.002)});
   faux.length?err('Résultats',faux.length+' résultat(s) incohérent(s) dans l\'historique ('+[...new Set(faux.map(x=>x[0]))].join(', ')+')'):ok('Résultats',L.length?L.length+' résultat(s) enregistré(s) recalculés : cohérents':'aucun résultat à vérifier');
   if(!Number.isFinite(jRisk().eq))err('Journal','capital illisible : vérifiez les trades saisis')});
+ essai('Lignes de tendance',()=>{for(const sens of[1,-1]){const ev=[];TLE.detect(lgSerieTest(sens),LG_OPT,e=>ev.push(e));const c=ev.filter(e=>e.type==='cassure');
+  if(!(c.length===1&&c[0].i===300&&c[0].dir===sens&&c[0].touches>=3)){err('Lignes de tendance','le moteur ne trouve plus la cassure d\'essai : ne suivez pas ses signaux');return}}
+  const R=S.mode==='sim'?null:lgGet();if(!R||R.court){ok('Lignes de tendance','moteur vérifié sur une cassure fabriquée (achat et vente)');return}
+  const tr=lgTrades(S.candles,R,S.pair).filter(x=>x.tr),faux=tr.filter(x=>{const t=x.tr;return!(x.note>=0&&x.note<=100&&t.d*(t.e-t.sl0)>0&&t.d*(t.sl-t.sl0)>=-1e-9*t.e&&(t.x==null||Math.abs(t.r-(t.d*(t.x-t.e)/t.risk-t.cout))<1e-6))});
+  faux.length?err('Lignes de tendance',faux.length+' signal(s) incohérent(s) (stop du mauvais côté ou résultat faux)'):ok('Lignes de tendance','moteur vérifié sur une cassure fabriquée ; '+tr.length+' signal(s) du graphique recalculés : cohérents')});
  /* 6. Affichage : un nombre impossible à l'écran trahit une erreur de calcul */
  essai('Affichage',()=>{const m=[];document.querySelectorAll('.pane').forEach(x=>{if(x.id!=='ct'&&/(^|[^A-Za-z])(NaN|undefined|Infinity|\[object)/.test(x.textContent))m.push((document.querySelector('.tabs button[data-p="'+x.id+'"]')||{}).textContent||x.id)});
   m.length?err('Affichage','nombre impossible affiché dans : '+m.join(', ')):ok('Affichage','aucun « NaN » ni valeur manquante à l\'écran')});
@@ -3732,6 +3896,192 @@ function ppRender(){const res=PP.res,top=res.filter(x=>x.sc>=2&&!x.news).slice(0
  const sg=$('sg_box');if(sg){const l=document.createElement('button');l.type='button';l.id='pp_ligne';l.className='btn ghost axkeep';l.onclick=()=>{document.querySelector('.tabs button[data-p="cx"]').click()};sg.before(l)}
  ppRender()})();
 /*PP-FIN*/
+/*LG-DEBUT*/
+/* ---------- Lignes de tendance majeures : cassures notées de 0 à 100, règle essayée sur les cours réels ---------- */
+var LG={key:'',res:null,scan:null,scanBusy:false,auto:0,chk:{},risk:.5};
+try{LG.auto=+localStorage.getItem('lgauto')||0;const r=+localStorage.getItem('lgrisk');if(r>0&&r<=5)LG.risk=r}catch(e){}
+var LG_OPT={k:8,minSpan:60,L:600,maxAge:500},LG_SEUIL=55,LG_HOLD=120,LG_TRAIL=3;
+/* Essais : cassures notées 55 ou plus, une seule position à la fois, frais compris, sortie par stop suiveur.
+   Années qui n'ont pas servi à fabriquer la règle (ether : marché jamais utilisé pour la choisir).
+   v : 2 = validée, 1 = validée avec réserve. n = trades, g = % gagnants, R = résultat moyen, cr = pire creux, s = plus longue série de pertes. */
+var LG_VAL={
+ 'BTC/USDT':{'1D':{v:2,p:'2022-2026',n:24,g:33,R:1.52,cr:5,s:7},'4h':{v:2,p:'2022-2026',n:134,g:31,R:1.02,cr:13,s:6},'1h':{v:1,p:'2022-2026',n:537,g:28,R:.23,cr:39,s:12,w:'gain faible, qui disparaît si vos frais sont deux fois plus chers'}},
+ 'XAU/USD':{'1D':{v:2,p:'2019-2026',n:18,g:44,R:1.29,cr:2,s:2},'4h':{v:2,p:'2019-2026',n:120,g:32,R:.64,cr:12,s:6},'1h':{v:2,p:'2019-2026',n:467,g:30,R:.36,cr:31,s:15}},
+ 'ETH/USDT':{'1D':{v:1,p:'2018-2020',n:17,g:59,R:2.03,cr:3,s:2,w:'essayée sur 2018-2020 seulement, des années très favorables'},'4h':{v:1,p:'2017-2020',n:79,g:38,R:1.63,cr:8,s:7,w:'essayée sur 2017-2020 seulement'},'1h':{v:1,p:'2017-2020',n:386,g:30,R:.35,cr:17,s:10,w:'essayée sur 2017-2020 seulement'}}};
+const LG_UT={'1m':'M1','5m':'M5','15m':'M15','1h':'H1','4h':'H4','1D':'jour'};
+const LG_MARCHES=[['BTC/USDT','1D'],['BTC/USDT','4h'],['BTC/USDT','1h'],['XAU/USD','1D'],['XAU/USD','4h'],['XAU/USD','1h'],['ETH/USDT','1D'],['ETH/USDT','4h'],['ETH/USDT','1h']];
+const lgFrais=p=>p.bin?.0015:/^(EUR\/USD|GBP\/USD|USD\/JPY|AUD\/USD|USD\/CAD|USD\/CHF)$/.test(p.s)?.00012:.0002;
+const lgR=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',')+' R';
+function lgVerdict(p,tf){const x=(LG_VAL[p.s]||{})[tf];if(x)return x;
+ if(tf==='1m'||tf==='5m'||tf==='15m')return{v:0,w:'sur les petites unités de temps (M1, M5, M15), les frais mangent le gain : essais perdants'};
+ if(!p.bin&&!p.cat&&!/^XA/.test(p.s))return{v:0,w:'sur le forex (11 paires essayées), cette règle ne gagne pas'};
+ return{v:-1,w:'ce marché n\'a pas été essayé'}}
+/* Note d'une cassure, de 0 à 100 : les critères qui amélioraient les résultats sur les années d'apprentissage. */
+function lgNote(e){return(e.volat<.7?30:e.volat<.9?15:0)+(e.touches>=4?25:e.touches>=3?15:0)+(e.trend>3?20:e.trend>0?10:0)+(e.span>=150?10:0)+(e.body>=.6?10:0)+(e.vol>=2.5?5:0)}
+function lgRaisons(e){const r=[];if(e.volat<.9)r.push('marché calme avant');if(e.touches>=3)r.push(e.touches+' appuis');if(e.trend>0)r.push('sens de la tendance de fond');if(e.span>=150)r.push('ligne ancienne');if(e.body>=.6)r.push('bougie franche');if(e.vol>=2.5)r.push('gros volume');return r.join(' · ')}
+/* C : bougies (la dernière peut être en cours). Lignes et signaux calculés sur les bougies terminées seulement. */
+function lgAnalyse(C,p,tfs,now){let n=C.length;while(n&&C[n-1].t+tfs>now)n--;
+ if(n<600)return{court:true,n};
+ const B={t:[],o:[],h:[],l:[],c:[],v:[]};for(let i=0;i<n;i++){const b=C[i];B.t.push(b.t);B.o.push(b.o);B.h.push(b.h);B.l.push(b.l);B.c.push(b.c);B.v.push(p.bin?b.v||0:0)}
+ const sig=[],r=TLE.detect(B,LG_OPT,e=>{if(e.type!=='cassure'||e.i<500)return;const note=lgNote(e);if(note>=LG_SEUIL)sig.push({e,note})});
+ sig.sort((a,b)=>a.e.i-b.e.i||b.note-a.note);
+ return{n,lines:r.lines,atr:r.atr,ema:r.ema,sig}}
+/* Suit un signal avec la règle essayée : entrée à l'ouverture de la bougie suivante, stop, puis stop suiveur à 3 ATR.
+   A = ATR des bougies terminées ; e = {d: sens, y: valeur de la ligne, a: ATR} à la bougie i du signal. */
+function lgSuivre(C,A,e,i,frais){const d=e.d,N=C.length,nc=A.length,E=i+1<N?C[i+1].o:C[i].c;
+ let sl=d>0?Math.min(e.y-.5*e.a,E-e.a):Math.max(e.y+.5*e.a,E+e.a);if(d*(E-sl)>3*e.a)sl=E-d*3*e.a;
+ const risk=d*(E-sl),t={d,i,e:E,sl0:sl,sl,risk,x:null,j:null,r:null,rv:null,cout:0,attente:i+1>=N};
+ if(!(risk>0)||frais*E>risk){t.refus=true;return t}
+ t.cout=frais*E/risk;
+ for(let j=i+1;j<N&&j<=i+LG_HOLD;j++){const b=C[j];
+  if(j>i+1&&d*(b.o-t.sl)<=0){t.x=b.o;t.j=j;break}
+  if(d*((d>0?b.l:b.h)-t.sl)<=0){t.x=t.sl;t.j=j;break}
+  if(j<nc){t.sl=d>0?Math.max(t.sl,b.c-LG_TRAIL*A[j]):Math.min(t.sl,b.c+LG_TRAIL*A[j]);if(j===i+LG_HOLD){t.x=b.c;t.j=j}}}
+ if(t.x!=null)t.r=d*(t.x-E)/risk-t.cout;else t.rv=d*(C[N-1].c-E)/risk-t.cout;
+ return t}
+/* Comme dans les essais : un signal reçu pendant une position ouverte est ignoré. */
+function lgTrades(C,R,p){const out=[],frais=lgFrais(p);let busy=-1;
+ for(const s of R.sig){if(s.e.i<=busy){out.push({e:s.e,note:s.note,ignore:true});continue}
+  const t=lgSuivre(C,R.atr,{d:s.e.dir,y:s.e.y,a:s.e.atr},s.e.i,frais);
+  if(t.refus){out.push({e:s.e,note:s.note,refus:true});continue}
+  out.push({e:s.e,note:s.note,tr:t});busy=t.j!=null?t.j:1e9}
+ return out}
+/* Lignes à surveiller, les plus proches d'abord, avec la note qu'aurait une cassure maintenant (avant la bougie). */
+function lgVeille(R,C){const px=C[C.length-1].c,k=R.n,A=R.atr[k-1],ema=R.ema[k-1],c0=C[k-1].c;
+ let am=0;const w=Math.min(500,k);for(let i=k-w;i<k;i++)am+=R.atr[i];am/=w;const volat=am?A/am:1;
+ return R.lines.map(g=>{const y=g.y1+g.s*(k-g.x1),d=g.kind,u=d*(y-ema)/A;
+  return{g,y,d,base:(volat<.7?30:volat<.9?15:0)+(g.tch.length>=4?25:g.tch.length>=3?15:0)+(u>3?20:u>0?10:0)+(k-g.x1>=150?10:0),dist:(y-px)/px,franchie:d*(px-y)>0}})
+  .filter(x=>x.d*(x.y-c0)>-.25*A).sort((a,b)=>Math.abs(a.dist)-Math.abs(b.dist))}
+function lgGet(){const C=S.candles,p=S.pair;if(!C||!C.length||(S.mode!=='replay'&&S.ready!==p.s+'|'+S.tf))return null;
+ const tfs=sec(),now=S.mode==='replay'||S.mode==='csv'?Infinity:Date.now()/1000|0;
+ let n=C.length;while(n&&C[n-1].t+tfs>now)n--;
+ const key=[p.s,S.tf,S.mode,n,n?C[n-1].t:0,C[0].t].join('|');
+ if(LG.key!==key){LG.res=lgAnalyse(C,p,tfs,now);LG.key=key}
+ return LG.res}
+/* ---------- Tracé sur le graphique ---------- */
+function drawLG(E){if(!S.ind.lg)return;const R=lgGet();if(!R||R.court)return;
+ const{ctx,X,Y,pW,lo,hi,col}=E,C=S.candles,V=lgVerdict(S.pair,S.tf),valide=V.v>0&&S.mode!=='sim',val=(g,i)=>g.y1+g.s*(i-g.x1);
+ ctx.save();ctx.font='10px '+css('--mono');ctx.textBaseline='alphabetic';
+ const W=lgVeille(R,C);
+ for(const x of W.filter(x=>x.d>0).slice(0,3).concat(W.filter(x=>x.d<0).slice(0,3))){const g=x.g,a=Math.max(g.x1,lo-1),z=R.n+8;if(a>hi)continue;
+  ctx.strokeStyle=ctx.fillStyle=x.d>0?col.dn:col.up;ctx.lineWidth=g.tch.length>=3?2:1.2;ctx.globalAlpha=x.base+15>=LG_SEUIL?.95:.6;
+  ctx.beginPath();ctx.moveTo(X(a),Y(val(g,a)));ctx.lineTo(X(z),Y(val(g,z)));ctx.stroke();ctx.lineWidth=1;
+  for(const i of g.tch){if(i<lo||i>hi)continue;ctx.beginPath();ctx.arc(X(i),Y(val(g,i)),3,0,6.3);ctx.stroke()}
+  const i=Math.max(a,Math.min(hi,R.n-1)-2);ctx.textAlign='right';ctx.fillText(g.tch.length+' appuis',Math.min(X(i),pW-4),Y(val(g,i))+(x.d>0?-5:12))}
+ ctx.globalAlpha=1;
+ for(const s of lgTrades(C,R,S.pair)){const i=s.e.i;if(i<lo||i>hi||s.ignore||s.refus)continue;
+  const d=s.e.dir,g={x1:s.e.x1,y1:s.e.y1,s:s.e.s},c=valide?(d>0?col.up:col.dn):col.mute,x=X(i),y=d>0?Y(C[i].l)+8:Y(C[i].h)-8;
+  ctx.strokeStyle=c;ctx.lineWidth=1.2;ctx.setLineDash([4,3]);const a=Math.max(g.x1,lo-1);ctx.beginPath();ctx.moveTo(X(a),Y(val(g,a)));ctx.lineTo(x,Y(val(g,i)));ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=c;ctx.beginPath();if(d>0){ctx.moveTo(x,y);ctx.lineTo(x-6,y+9);ctx.lineTo(x+6,y+9)}else{ctx.moveTo(x,y);ctx.lineTo(x-6,y-9);ctx.lineTo(x+6,y-9)}ctx.fill();
+  ctx.textAlign='center';ctx.font='700 11px '+css('--mono');ctx.fillText(String(s.note),x,d>0?y+20:y-12);ctx.font='10px '+css('--mono');
+  const t=s.tr;if(t&&t.x==null&&valide){const ys=Y(t.sl);ctx.strokeStyle=col.acc;ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(X(Math.min(hi,i+1)),ys);ctx.lineTo(pW,ys);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=col.acc;ctx.textAlign='right';ctx.fillText('stop suiveur '+fmt(t.sl,S.pair.d),pW-4,ys+(d>0?12:-4))}}
+ ctx.restore()}
+/* ---------- Historique des signaux ---------- */
+function lgNoter(p,tf,s,C){const t=C[s.e.i].t,d=s.e.dir,k=['lg',p.s,tf,t,d].join('|');if(SIG.log.some(x=>x.k===k))return false;
+ sigAdd({k,src:'lg',s:p.s,tf,d,t,e:s.tr.e,sl:s.tr.sl0,tp:null,dist:s.tr.risk,cost:s.tr.cout,y:s.e.y,a:s.e.atr,note:s.note});return true}
+async function sigLgRes(e){const p=mxPair(e.s),tfs=TFS[e.tf],now=Date.now()/1000|0;let end=e.t+(LG_HOLD+5)*tfs;
+ if(!p.bin)for(let u=e.t;u<=end;u+=21600)if(new Date(u*1000).getUTCDay()===6){end+=2*86400;break}
+ const bars=await mxPage(p,e.tf,1000,end<now?end:0),i=bars.findIndex(b=>b.t===e.t);
+ if(i<0){if(bars.length&&bars[0].t>e.t)e.na=1;return}
+ let nc=bars.length;while(nc&&bars[nc-1].t+tfs>now)nc--;
+ const A=TLE.atrArr(bars.map(b=>b.h),bars.map(b=>b.l),bars.map(b=>b.c),14);
+ const t=lgSuivre(bars,A.subarray(0,nc),{d:e.d,y:e.y,a:e.a},i,lgFrais(p));if(t.refus){e.na=1;return}
+ e.e=t.e;e.sl=t.sl0;e.dist=t.risk;e.cost=t.cout;
+ if(t.x!=null){e.r=+t.r.toFixed(3);e.x=t.x;e.tx=bars[t.j].t}else e.now=t.sl}
+/* ---------- Onglet Lignes ---------- */
+function lgPrevenir(p,tf,s,C){if(!lgNoter(p,tf,s,C))return;
+ fire('Lignes : SIGNAL '+(s.e.dir>0?'ACHAT ':'VENTE ')+p.s+' '+LG_UT[tf]+' (note '+s.note+'/100). Entrée '+fmt(s.tr.e,p.d)+', stop '+fmt(s.tr.sl0,p.d)+'.',!LG.auto)}
+function lgBandeau(p,tf,V){const nom=p.s+' '+LG_UT[tf],st=V.n?V.n+' trades essayés ('+V.p+') : '+V.g+' % gagnants, '+lgR(V.R)+' en moyenne par trade, frais compris.':'';
+ const x=V.v===2?['ok','Règle validée sur '+nom,st]:V.v===1?['res','Validée avec réserve : '+nom,V.w+'. '+st]:V.v===0?['no','Ne tradez pas avec ces lignes sur '+nom,V.w+'. Les lignes restent utiles pour lire le graphique.']:['','Pas essayée sur '+nom,V.w+'. Observez seulement.'];
+ return'<div class="lgv '+x[0]+'"><b>'+esc(x[1])+'</b>'+esc(x[2].charAt(0).toUpperCase()+x[2].slice(1))+'</div>'}
+function lgPlan(p,t,px){const f=v=>fmt(v,p.d),cap=Math.max(0,jRisk().eq),risque=cap*LG.risk/100;let h='';
+ h+=row('Entrée','<small>'+(t.attente?'au marché, dès l\'ouverture de la nouvelle bougie':'au marché, à l\'ouverture de la bougie qui suit la cassure')+'</small>',f(t.e));
+ h+=row('Stop de départ','<small>à placer tout de suite chez votre courtier</small>',f(t.sl0),'dn');
+ h+=row('Stop suiveur','<small>à chaque bougie fermée, déplacez votre stop à ce prix. Il ne recule jamais.</small>',f(t.sl));
+ h+=row('Objectif','<small>pas d\'objectif fixe : on sort au stop suiveur, ou après '+LG_HOLD+' bougies</small>','–');
+ if(/(\/USD|\/USDT)$/.test(p.s)&&risque>0){const q=risque/t.risk,xa=p.s==='XAU/USD';
+  const v=x=>x.toFixed(2).replace('.',','),mini=xa&&q<1;
+  h+=row('Quantité','<small>pour perdre au plus '+v(risque)+' $ ('+String(LG.risk).replace('.',',')+' % de '+cap.toFixed(0)+' $, réglable plus bas) ; frais estimés '+v(q*t.e*lgFrais(p))+' $</small>',xa?(mini?'trop petite':(q/100).toFixed(2).replace('.',',')+' lot'):(q>=100?q.toFixed(0):q.toPrecision(3)).replace('.',',')+' '+p.s.split('/')[0],mini?'dn':'');
+  if(mini)h+='<p class="note" style="color:var(--down)"><b>Capital trop petit pour ce trade.</b> Le plus petit lot chez la plupart des courtiers (0,01 lot, 1 once) risquerait '+v(t.risk)+' $, soit '+(t.risk/cap*100).toFixed(0)+' % du capital. Ne le prenez pas, sauf compte « cent » ou micro-lots.</p>';
+  else if(p.bin&&q*t.e>cap)h+='<p class="note" style="color:var(--down)">Cette quantité coûte '+v(q*t.e)+' $, plus que votre capital : réduisez-la.</p>'}
+ if(p.bin&&t.d<0)h+='<p class="note">Vente : au comptant sur Binance, on ne vend que ce qu\'on possède. Sinon il faut les contrats à terme ou un courtier CFD, plus risqués.</p>';
+ return h}
+function lgSignalHtml(p,s,px){const t=s.tr,d=t.d,parti=d*(px-t.e)/t.risk;
+ let h='<div class="rbsig '+(d>0?'buy':'sell')+'"><b>SIGNAL '+(d>0?'ACHAT':'VENTE')+'</b><span>note '+s.note+' / 100</span></div><p class="note">'+esc(lgRaisons(s.e))+'</p>';
+ if(t.x!=null)return h+'<p class="note"><b>Déjà sorti</b> : le stop a été touché depuis la cassure. N\'entrez pas.</p>';
+ if(parti>.5)h+='<p class="note" style="color:var(--down)"><b>Trop tard</b> : le prix a déjà avancé de '+lgR(parti)+' depuis l\'entrée. N\'achetez pas après coup.</p>';
+ return h+'<div class="rows">'+lgPlan(p,t,px)+'</div>'}
+function lgRender(){const box=$('lg_out');if(!box||!$('lgp').classList.contains('on'))return;
+ const p=S.pair,tf=S.tf,V=lgVerdict(p,tf),f=v=>fmt(v,p.d),C=S.candles;
+ let h=lgBandeau(p,tf,V);
+ if(S.mode==='sim'){box.innerHTML=h+'<div class="rbsig"><b>Attendre</b><span>prix simulés</span></div><p class="note">Aucun signal sur des prix inventés. Touchez « Données » en haut : Binance pour les cryptos, clé Twelve Data gratuite pour l\'or.</p>';return}
+ const R=lgGet();
+ if(!R||R.court){box.innerHTML=h+'<p class="note">Il faut au moins 600 bougies terminées pour tracer les grandes lignes (importez un fichier plus long ou utilisez les données en direct).</p>';return}
+ const tr=lgTrades(C,R,p),px=C[C.length-1].c,neuf=tr.filter(x=>x.tr&&x.e.i===R.n-1).pop(),ouvert=tr.filter(x=>x.tr&&x.tr.x==null).pop();
+ const gf=typeof gfRaisons==='function'&&S.mode==='live'?gfRaisons():[];
+ if(neuf&&V.v>0){h+=lgSignalHtml(p,neuf,px);if(gf.length)h+='<p class="note" style="color:var(--down)"><b>Garde-fou : attendez.</b> '+esc(gf.join(' · '))+'</p>';if(S.mode==='live')lgNoter(p,tf,neuf,C)}
+ else if(ouvert&&V.v>0){const t=ouvert.tr;h+='<div class="rbsig '+(t.d>0?'buy':'sell')+'"><b>'+(t.d>0?'ACHAT':'VENTE')+' en cours</b><span>depuis le '+axDM(C[t.i].t+sec())+' · '+lgR(t.rv)+'</span></div><p class="note">Signal déjà passé : n\'entrez pas maintenant. Si vous l\'avez pris, mettez votre stop au prix « stop suiveur ».</p><div class="rows">'+lgPlan(p,t,px)+'</div>'}
+ else h+='<div class="rbsig"><b>Attendre</b><span>'+(neuf?'cassure notée '+neuf.note+', mais marché non validé':'aucune cassure notée '+LG_SEUIL+' ou plus sur la dernière bougie')+'</span></div>';
+ /* lignes à surveiller */
+ const W=lgVeille(R,C),L=W.filter(x=>x.d>0).slice(0,3).reverse().concat(W.filter(x=>x.d<0).slice(0,3));
+ h+='<div class="ph" style="border:0;padding:6px 0 0">Lignes à surveiller</div>'+(L.length?'<div class="rows">'+L.map(x=>row((x.d>0?'Résistance ':'Support ')+f(x.y),'<small>'+x.g.tch.length+' appuis · tracée depuis '+(R.n-x.g.x1)+' bougies · '+(x.base+15>=LG_SEUIL?'note possible à la cassure : '+x.base+' à '+(x.base+15):'trop faible pour un signal (note '+x.base+' à '+(x.base+15)+')')+(x.franchie?' · <b style="display:inline">franchie en cours de bougie : attendez la clôture</b>':'')+'</small>',(x.dist>0?'+':'−')+Math.abs(x.dist*100).toFixed(2).replace('.',',')+' %',x.d>0?'dn':'up')).join('')+'</div>':'<p class="note">Aucune grande ligne proche.</p>')
+  +'<p class="note">'+(V.v>0?'Signal seulement si une bougie <b>ferme</b> de l\'autre côté de la ligne avec une note d\'au moins '+LG_SEUIL+'. Une mèche ne suffit pas. Les rebonds et les fausses cassures perdaient dans les essais : pas de signal dessus.':'Les rebonds et les fausses cassures perdaient dans les essais.')+'</p>';
+ /* derniers signaux du graphique */
+ const D=tr.filter(x=>!x.ignore&&!x.refus).slice(-8).reverse();
+ h+='<div class="ph" style="border:0;padding:6px 0 0">Derniers signaux sur ce graphique</div>'+(D.length?'<div class="rows">'+D.map(x=>{const t=x.tr;return row((t.d>0?'ACHAT':'VENTE')+' · note '+x.note,'<small>'+axDM(C[t.i].t+sec())+' · entrée '+f(t.e)+' · stop '+f(t.sl0)+'</small>',t.x!=null?(t.r>0?'✔ ':'✘ ')+lgR(t.r):'⏳ '+lgR(t.rv),t.x!=null?(t.r>0?'up':'dn'):'')}).join('')+'</div>':'<p class="note">Aucun sur les bougies affichées.</p>')
+  +(V.v>0?'':'<p class="note">Marché non validé : ces résultats sont là pour information, pas pour trader.</p>');
+ box.innerHTML=h}
+function lgScanRender(){const el=$('lg_scan');if(!el)return;const b=$('lg_go');if(b)b.disabled=LG.scanBusy;
+ if(LG.scanBusy&&!LG.scan){el.innerHTML='<p class="note">Recherche en cours…</p>';return}
+ const s=LG.scan;if(!s){el.innerHTML='';return}
+ el.innerHTML='<div class="rows">'+s.out.map(x=>{const p=mxPair(x.s),nom=x.s+' '+LG_UT[x.tf],f=v=>fmt(v,p.d);
+   if(x.st==='cle')return row(nom,'<small>ajoutez votre clé Twelve Data (bouton « Données »)</small>','–');
+   if(x.st==='err')return row(nom,'<small>données indisponibles : '+esc(x.msg)+'</small>','–');
+   if(x.neuf){const t=x.neuf.tr;return row(nom,'<small>entrée '+f(t.e)+' · stop '+f(t.sl0)+' · note '+x.neuf.note+'</small>','SIGNAL '+(t.d>0?'ACHAT':'VENTE'),t.d>0?'up':'dn')}
+   if(x.open){const t=x.open.tr;return row(nom,'<small>'+(t.d>0?'achat':'vente')+' en cours, stop suiveur '+f(t.sl)+' : n\'entrez pas maintenant</small>',lgR(t.rv),t.rv>0?'up':'dn')}
+   const w=x.W&&x.W[0];return row(nom,'<small>'+(w?(w.d>0?'résistance ':'support ')+f(w.y)+' à '+Math.abs(w.dist*100).toFixed(2).replace('.',',')+' %':'pas de grande ligne proche')+'</small>','attendre')}).join('')+'</div><p class="note">Cherché à '+axHm(s.at/1000)+(LG.scanBusy?' · mise à jour…':'')+'.</p>'}
+/* Cherche sur les marchés validés. auto : seulement ceux qui ont une nouvelle bougie terminée. */
+async function lgScan(auto){if(LG.scanBusy)return;LG.scanBusy=true;lgScanRender();
+ const old=LG.scan?LG.scan.out:[],out=[];let charge=0;
+ try{for(const[s,tf]of LG_MARCHES){const p=mxPair(s),cle=s+'|'+tf,tfs=TFS[tf],now=Date.now()/1000|0,fin=Math.floor((now-45)/tfs)*tfs,prev=old.find(x=>x.s===s&&x.tf===tf);
+  if(!mxCanLoad(p)){out.push({s,tf,st:'cle'});continue}
+  if(auto&&(LG.chk[cle]===fin||(!p.bin&&!forexOpen(now)))){if(prev)out.push(prev);continue}
+  try{const C=await mxPage(p,tf,1000,0),R=lgAnalyse(C,p,tfs,Date.now()/1000|0);LG.chk[cle]=fin;charge++;
+   if(R.court){out.push({s,tf,st:'err',msg:'historique trop court'});continue}
+   const tr=lgTrades(C,R,p),neuf=tr.filter(x=>x.tr&&x.tr.x==null&&x.e.i===R.n-1).pop(),open=tr.filter(x=>x.tr&&x.tr.x==null).pop();
+   out.push({s,tf,neuf,open,W:lgVeille(R,C)});if(neuf)lgPrevenir(p,tf,neuf,C)}
+  catch(e){out.push({s,tf,st:'err',msg:String(e.message||e).slice(0,80)})}}
+  LG.scan={at:charge||!LG.scan?Date.now():LG.scan.at,out}}
+ finally{LG.scanBusy=false;lgScanRender()}}
+/* Série fabriquée pour le robot de contrôle : 4 sommets sur une ligne, puis une cassure à la bougie 300. */
+function lgSerieTest(sens){const B={t:[],o:[],h:[],l:[],c:[],v:[]};let prev=null;
+ for(let i=0;i<=300;i++){const line=110-.02*(i-100),dist=4*Math.abs(Math.sin(Math.PI*(i-100)/70)),c=i<300?line-.3-dist:line+1.5,o=prev??c,h=Math.max(o,c)+.3,l=Math.min(o,c)-.3,m=x=>sens>0?x:220-x;
+  B.t.push(i*3600);B.o.push(m(o));B.c.push(m(c));B.h.push(m(sens>0?h:l));B.l.push(m(sens>0?l:h));B.v.push(0);prev=c}
+ return B}
+(function(){const pane=$('lgp');if(!pane)return;
+ const tab=Object.entries(LG_VAL).flatMap(([s,u])=>Object.entries(u).map(([tf,x])=>'<tr><td>'+s+' '+LG_UT[tf]+'</td><td>'+x.n+'</td><td>'+x.g+' %</td><td>'+lgR(x.R)+'</td><td>'+x.cr+' R</td><td>'+x.s+'</td></tr>')).join('');
+ pane.innerHTML='<div class="verdict" style="font-size:16px">Lignes de tendance<small>grandes lignes, cassures notées de 0 à 100</small></div>'
+  +'<label class="rsr"><span>Tracer les lignes sur le graphique</span><input type="checkbox" id="lg_ch"></label>'
+  +'<div id="lg_out" style="display:flex;flex-direction:column;gap:10px"></div>'
+  +'<div class="ph" style="border:0;padding:6px 0 0">Tous les marchés validés</div>'
+  +'<button class="btn" type="button" id="lg_go">Chercher un signal maintenant</button>'
+  +'<label class="rsr"><span>Me prévenir (son et message) tant que le site reste ouvert à l\'écran</span><input type="checkbox" id="lg_au"></label>'
+  +'<div id="lg_scan" style="display:flex;flex-direction:column;gap:8px"></div>'
+  +'<label class="rsr"><span>Risque par trade (% du capital du Journal)</span><input type="number" id="lg_risk" min="0.1" max="5" step="0.1" style="width:70px"></label>'
+  +'<details><summary>Comment l\'utiliser</summary><p class="note">1. Choisissez un marché validé : bitcoin en H4 ou en journalier, or en H1, H4 ou journalier. Ether et bitcoin H1 : avec réserve.<br>2. Attendez qu\'une bougie <b>ferme</b> au-delà d\'une grande ligne avec une note d\'au moins '+LG_SEUIL+'.<br>3. Entrez à l\'ouverture de la bougie suivante. Si le prix est déjà parti loin, laissez passer.<br>4. Placez tout de suite le stop indiqué, avec au plus 0,5 à 1 % du capital en risque.<br>5. À chaque bougie fermée, déplacez votre stop au « stop suiveur ». Ne le reculez jamais, ne fixez pas d\'objectif.<br>6. Une seule position à la fois par marché.</p><p class="note">Environ 1 trade sur 3 gagne. Le gain vient de quelques grandes tendances : des séries de 10 à 15 pertes de suite sont normales, c\'est pourquoi il faut risquer peu.</p></details>'
+  +'<details><summary>La note sur 100</summary><p class="note">Marché calme avant la cassure : 30 (15 si un peu calme). Appuis sur la ligne : 25 pour 4 ou plus, 15 pour 3. Sens de la tendance de fond (moyenne 200) : 20 (10 si faible). Ligne de plus de 150 bougies : 10. Bougie de cassure franche : 10. Gros volume (cryptos) : 5.</p></details>'
+  +'<details><summary>Résultats des essais</summary><div style="overflow-x:auto"><table class="lgt"><tr><th>Marché</th><th>Trades</th><th>Gagnés</th><th>Moyenne</th><th>Pire creux</th><th>Pertes de suite</th></tr>'+tab+'</table></div><p class="note">Sur les prix réels, frais compris, années qui n\'ont pas servi à fabriquer la règle. R = résultat compté en fois la somme risquée. Forex (11 paires) et unités M5 et M15 : perdants. Les résultats passés ne garantissent rien. Le « haute fréquence » des institutions (ordres en quelques millisecondes, serveurs collés aux bourses) est impossible depuis un téléphone.</p></details>';
+ const sync=()=>{$('lg_ch').checked=!!S.ind.lg};
+ $('lg_ch').onchange=()=>{const e=$('i_lg');e.checked=$('lg_ch').checked;e.dispatchEvent(new Event('change'))};
+ $('lg_go').onclick=()=>lgScan(false);
+ $('lg_au').checked=!!LG.auto;$('lg_au').onchange=()=>{LG.auto=$('lg_au').checked?1:0;try{localStorage.setItem('lgauto',LG.auto)}catch(e){}if(LG.auto){try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}catch(e){}lgScan(false)}};
+ $('lg_risk').value=LG.risk;$('lg_risk').onchange=()=>{const v=+$('lg_risk').value;if(v>0&&v<=5){LG.risk=v;try{localStorage.setItem('lgrisk',v)}catch(e){}lgRender()}else $('lg_risk').value=LG.risk};
+ document.querySelector('.tabs button[data-p="lgp"]').addEventListener('click',()=>setTimeout(()=>{sync();lgRender();lgScanRender()},30));
+ $('i_lg').addEventListener('change',sync);sync();
+ setInterval(()=>{try{if(document.hidden)return;const V=lgVerdict(S.pair,S.tf);if(S.mode==='live'&&V.v>0){const R=lgGet();if(R&&!R.court){const n=lgTrades(S.candles,R,S.pair).filter(x=>x.tr&&x.tr.x==null&&x.e.i===R.n-1).pop();if(n)lgPrevenir(S.pair,S.tf,n,S.candles)}}lgRender()}catch(e){console.error(e)}},5000);
+ setInterval(()=>{if(LG.auto&&!document.hidden)lgScan(true).catch(e=>console.error(e))},60000);
+ if(LG.auto)setTimeout(()=>lgScan(false),8000)})();
+/*LG-FIN*/
 /* ===== Garde-fou : ATTENDRE si donnée manquante, périmée ou risquée ===== */
 function gfOfficiel(){const c=pairCurs();return OFF.L.filter(x=>x.devise===c.b||x.devise===c.q).map(({k,num,...x})=>offOk()?x:Object.assign(x,{perime:true}))}
 function gfSourcesHTML(){const L=gfOfficiel();if(!L.length)return'';return'<div class="ph" style="padding:6px 0;border:0">Chiffres officiels (lus le 30/12/2026)'+(offOk()?'':' · PÉRIMÉS')+'</div>'+L.map(x=>'<p class="note">'+esc(x.devise)+' · '+esc(x.indicateur)+' : <b>'+esc(x.valeur)+'</b> ('+esc(x.periode)+') · <a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.source)+', '+esc(x.publie)+'</a></p>').join('')}

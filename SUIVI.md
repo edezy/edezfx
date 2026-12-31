@@ -2,6 +2,37 @@
 
 Sauvegarde avant ces changements : branche `sauvegarde-2026-12-25`.
 
+## Lignes de tendance (31/12/2026) : nouvel onglet « Lignes », à mettre en ligne
+Demande du 30/12 : un vrai indicateur de lignes de tendance avec cassures notées, puis un second indicateur testé, puis la notice par marché et par moment.
+
+FAIT (étape 1) :
+- Onglet « Lignes » et tracé sur le graphique. Grandes lignes (sommets confirmés, au moins 60 bougies d'écart, aucune information future). Cassure = une bougie ferme au-delà de la ligne. Note sur 100 (marché calme avant, nombre d'appuis, tendance de fond, âge de la ligne, bougie franche, volume). Signal à partir de 55.
+- Règle : entrée à l'ouverture de la bougie suivante, stop sous la ligne (entre 1 et 3 ATR), puis stop suiveur à 3 ATR, 120 bougies au plus, pas d'objectif.
+- Aussi : alerte, historique gagné / perdu, recherche sur 9 marchés validés, quantité selon le risque (0,5 % par défaut), vérification par le robot de contrôle.
+
+Essais sur vrais prix, frais compris, sur des années qui n'ont pas servi à choisir la règle (R = fois la somme risquée, une position à la fois) :
+
+| Marché | Années | Trades | Gagnés | Moyenne | Pire creux | Pertes de suite |
+|---|---|---|---|---|---|---|
+| BTC jour | 2022-2026 | 24 | 33 % | +1,52 R | 5 R | 7 |
+| BTC H4 | 2022-2026 | 134 | 31 % | +1,02 R | 13 R | 6 |
+| BTC H1 (réserve) | 2022-2026 | 537 | 28 % | +0,23 R | 39 R | 12 |
+| Or jour | 2019-2026 | 18 | 44 % | +1,29 R | 2 R | 2 |
+| Or H4 | 2019-2026 | 120 | 32 % | +0,64 R | 12 R | 6 |
+| Or H1 | 2019-2026 | 467 | 30 % | +0,36 R | 31 R | 15 |
+| ETH jour (réserve) | 2018-2020 | 17 | 59 % | +2,03 R | 3 R | 2 |
+| ETH H4 (réserve) | 2017-2020 | 79 | 38 % | +1,63 R | 8 R | 7 |
+| ETH H1 (réserve) | 2017-2020 | 386 | 30 % | +0,35 R | 17 R | 10 |
+
+- Réserve BTC H1 : le gain disparaît si les frais sont deux fois plus chers. Réserve ETH : années anciennes et favorables.
+- Perdant : forex (11 paires : jour, H4, H1, M15), BTC M5 et M15 ; or M15 à peu près zéro. Rebonds et fausses cassures : pas fiables, aucun signal dessus.
+- Contrôles : les signaux du site sont identiques à ceux des essais ; l'or refait avec des bougies à l'heure GMT donne les mêmes conclusions ; anciens tests réussis (`node tests/test_site.js` : tout passe).
+- Pas testé : vos clés, votre téléphone, le son.
+
+À FAIRE :
+2. Second indicateur : méthodes publiées pour le court terme, à tester sur vrais prix (s'il ne gagne pas, le dire).
+3. Notice complète : marchés, paires, moments.
+
 ## Garde-fou et 13 corrections (30/12/2026), branche `correction-garde-fou-2026-12-30` : à fusionner par vous
 Export (annonces à venir, Ichimoku, supports, 100 bougies), ATTENDRE (prix > 60 s, annonce forte ±30 min, spread/ATR > 20 % réglable, donnée manquante, fondamental et graphique en désaccord), chiffres macro officiels datés (valables jusqu'au 07/02/2027, à remettre à jour), sources de l'IA retirées, test sur 5000 bougies, valeurs publiées USD via FRED (tâche « calendrier »).
 Tests : `node tests/test_site.js` et `python3 tests/test_reel.py` (données fabriquées).
@@ -21,8 +52,8 @@ FAIT (étape 5, 30/12) : relecture et corrections, avec outils d'analyse (ESLint
 
 FAIT (étape 6, 30/12) : design, sans rien retirer (mêmes boutons et champs dans chaque onglet, comptés avant et après). Onglets en grille de 5, titres lisibles, boutons secondaires plus nets, champs et cases à cocher identiques, choix des actifs en grille, signal des robots en bandeau coloré, tableau macro avec titres de colonnes, listes déroulantes non coupées, « 4 / 8 conditions » remis à sa place, noms des sessions non coupés. Fait par-dessus le « Garde-fou » du 30/12 ; tous les tests passent (les miens, tests/test_site.js). Vu en 360, 412 et 1280 px, thèmes sombre et clair : à confirmer sur le téléphone.
 
-À FAIRE :
-7. Étapes de mise en ligne : envoyer index.html et SUIVI.md sur GitHub (mêmes noms), attendre 2 minutes, recharger le site. Puis, sur le téléphone : clés (Binance sans clé, Twelve Data), « Contrôler maintenant » et « Vérifier que toutes les paires existent » (onglet Contrôle), et essai en compte fictif avant tout argent réel.
+FAIT (étape 7) : mis en ligne le 30/12.
+À faire sur le téléphone : clés (Binance sans clé, Twelve Data), « Contrôler maintenant » et « Vérifier que toutes les paires existent » (onglet Contrôle), et essai en compte fictif avant tout argent réel.
 
 ## Entrée en attente et résultats des alertes (29/12/2026), demande n°7 : à fusionner par vous
 Demande : en plus de « Dessiner quand même », dessiner une entrée qui attend les conditions ; afficher gagné ou perdu sur les alertes ; corriger les erreurs de « Décision ». Réunie avec votre envoi n°6 (Tendance, CVD) : rien retiré.
