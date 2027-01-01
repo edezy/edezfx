@@ -2,7 +2,32 @@
 
 Sauvegarde avant ces changements : branche `sauvegarde-2026-12-25`.
 
-## Lignes de tendance (31/12/2026) : nouvel onglet « Lignes », à mettre en ligne
+## Onglet « Jour » : cassure du jour (1/1/2027), à mettre en ligne
+Demande du 30/12 (étape 2) : un second indicateur, testé sur de vrais prix jusqu'à trouver un résultat positif.
+
+Méthode publiée par Larry Williams (cassure de volatilité). Achat seulement, au plus un trade par jour et par marché :
+- niveau d'achat = ouverture du jour (00 h GMT) + 0,6 × amplitude d'hier (plus haut − plus bas) ; ordre « achat stop » placé à l'avance ;
+- bitcoin et ether : stop à 0,6 × amplitude sous l'entrée, sortie à 23 h GMT ; or : stop à 1 × amplitude, sortie à 21 h GMT.
+
+Essais sur vrais prix, frais compris (bitcoin et ether 0,10 % aller-retour, or 0,02 %), Bitcoin et ether : bougies de 15 min, comme le site. Or : bougies de 1 h, confirmées en 15 min sur 2019-2022 (+0,02 R) et 2026 (+0,07 R). R = fois la somme risquée.
+
+| Marché | Années | Trades | Gagnés | Moyenne | Pire creux | Pertes de suite |
+|---|---|---|---|---|---|---|
+| BTC | 2022-2026 | 609 | 43 % | +0,07 R | 20 R | 11 |
+| BTC (réglage choisi ici) | 2015-2021 | 761 | 52 % | +0,27 R | 13 R | 8 |
+| Or | 2016-2026 | 917 | 46 % | +0,03 R | 18 R | 8 |
+| Or | 2004-2015 | 981 | 51 % | +0,06 R | 19 R | 10 |
+| ETH (réserve : ancien) | 2017-2020 | 342 | 56 % | +0,35 R | 7 R | 5 |
+
+- Gain petit depuis 2022, et incertain. Bitcoin : avec 0,15 % de frais, +0,03 R ; avec 0,20 % (Binance au comptant sans remise BNB), plus rien. 2022 et 2025 un peu perdantes.
+- Forex (11 paires) : perdant. Ventes : à peu près zéro sur bitcoin, plus faibles sur l'or.
+- Autres méthodes essayées et écartées (perdantes ou trop faibles après frais) : cassure des premières heures, suivi du mouvement du jour (zone de bruit), range asiatique, effets d'horaire, VWAP, cassure du plus haut de la veille.
+- Contrôles : calculs du site identiques à mes essais (2 278 trades comparés, 0 écart) ; testé en format téléphone et ordinateur, thèmes sombre et clair, week-end, sans clé, alertes, historique ; anciens tests réussis (`node tests/test_site.js`).
+- Aussi : noms des sessions qui ne se chevauchent plus sur H1 / H4 ; lignes de tendance qui ne débordent plus sur le volume.
+- Pas testé : vos clés, votre téléphone, le son, un ordre réel.
+- Étape 3 faite : la notice (marchés, paires, heures) est dans un document Claude, partagé dans la discussion.
+
+## Lignes de tendance (31/12/2026) : onglet « Lignes », en ligne
 Demande du 30/12 : un vrai indicateur de lignes de tendance avec cassures notées, puis un second indicateur testé, puis la notice par marché et par moment.
 
 FAIT (étape 1) :
@@ -29,9 +54,9 @@ Essais sur vrais prix, frais compris, sur des années qui n'ont pas servi à cho
 - Contrôles : les signaux du site sont identiques à ceux des essais ; l'or refait avec des bougies à l'heure GMT donne les mêmes conclusions ; anciens tests réussis (`node tests/test_site.js` : tout passe).
 - Pas testé : vos clés, votre téléphone, le son.
 
-À FAIRE :
-2. Second indicateur : méthodes publiées pour le court terme, à tester sur vrais prix (s'il ne gagne pas, le dire).
-3. Notice complète : marchés, paires, moments.
+- Achats et ventes séparés (ajout du 1/1) : les achats ont été bien meilleurs. BTC H4 : +1,6 R par achat contre +0,4 R par vente ; BTC jour : +2,7 contre +0,1 ; or H4 : +1,3 contre −0,1 ; or jour : +1,9 contre −0,3 ; or H1 : +0,4 contre +0,3. Période où bitcoin et or ont surtout monté.
+
+Étapes 2 (second indicateur) et 3 (notice) : faites, voir la section du 1/1/2027 ci-dessus.
 
 ## Garde-fou et 13 corrections (30/12/2026), branche `correction-garde-fou-2026-12-30` : à fusionner par vous
 Export (annonces à venir, Ichimoku, supports, 100 bougies), ATTENDRE (prix > 60 s, annonce forte ±30 min, spread/ATR > 20 % réglable, donnée manquante, fondamental et graphique en désaccord), chiffres macro officiels datés (valables jusqu'au 07/02/2027, à remettre à jour), sources de l'IA retirées, test sur 5000 bougies, valeurs publiées USD via FRED (tâche « calendrier »).

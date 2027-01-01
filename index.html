@@ -180,6 +180,8 @@ form.ev{align-items:end}
 .lgv{border:1px solid var(--line);border-left:6px solid var(--mute);border-radius:8px;padding:8px 12px;font-size:12px;line-height:1.45;color:var(--mute);background:var(--panel2)}
 .lgv b{display:block;color:var(--fg);font:700 14px var(--hs);margin-bottom:2px}.lgv.ok{border-left-color:var(--up)}.lgv.res{border-left-color:var(--accent)}.lgv.no{border-left-color:var(--down)}
 .lgt{width:100%;border-collapse:collapse;font:500 11px var(--mono)}.lgt td,.lgt th{padding:4px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.lgt td:first-child,.lgt th:first-child{text-align:left}
+/* Cassure du jour ; 17 onglets : le dernier occupe la ligne entière s'il est seul */
+.tabs button:nth-child(4n+1):last-child{grid-column:1/-1}
 </style>
 <div class="wrap">
 <header>
@@ -206,6 +208,7 @@ form.ev{align-items:end}
    <label class="chk sw"><input type="checkbox" id="i_ich" checked><i style="background:var(--tenkan)"></i>Ichimoku</label>
    <label class="chk sw"><input type="checkbox" id="i_vp" checked><i style="background:var(--accent)"></i>Volume Profile</label>
    <label class="chk sw"><input type="checkbox" id="i_lg" checked><i style="background:var(--down)"></i>Lignes de tendance</label>
+   <label class="chk sw"><input type="checkbox" id="i_jr" checked><i style="background:var(--accent)"></i>Cassure du jour</label>
    <label class="chk sw"><input type="checkbox" id="i_tpo"><i style="background:var(--tenkan)"></i>Market Profile</label>
    <label class="chk"><input type="checkbox" id="i_ema">EMA 20/50</label>
    <label class="chk"><input type="checkbox" id="i_bb">Bollinger</label>
@@ -232,7 +235,7 @@ form.ev{align-items:end}
   <canvas id="cv"></canvas>
  </main>
  <aside class="panel" id="rightp">
-  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="rb">Robot</button><button data-p="cx">Contexte</button><button data-p="p8">IA</button><button data-p="pk">Décision</button><button data-p="pt">Tendance</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="lgp">Lignes</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button><button data-p="ct">Contrôle</button></div>
+  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="rb">Robot</button><button data-p="cx">Contexte</button><button data-p="p8">IA</button><button data-p="pk">Décision</button><button data-p="pt">Tendance</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="lgp">Lignes</button><button data-p="jrp">Jour</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button><button data-p="ct">Contrôle</button></div>
   <section class="pane on" id="p1">
    <div class="verdict" id="verdict"></div>
    <div class="rows" id="rows"></div>
@@ -265,6 +268,7 @@ form.ev{align-items:end}
    <p class="note">Indicateur d'origine « Ichimoku Kinko Hyo » © RickSimpson, d'après Goichi Hosoda, licence CC BY-NC-SA 4.0 (usage non commercial, partage dans les mêmes conditions). Cette adaptation est publiée sous la même licence.</p>
   </section>
   <section class="pane" id="lgp"></section>
+  <section class="pane" id="jrp"></section>
   <section class="pane" id="p6">
    <div class="verdict" style="font-size:16px">Moteurs d'analyse<small>technique + macro + annonces</small></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="eng_go">Analyser maintenant</button></div>
@@ -768,9 +772,9 @@ function draw(){
  const every=Math.max(1,Math.ceil(96/bw));for(let i=lo-lo%every;i<=hi+30;i+=every){const x=Math.round(X(i))+.5;ctx.moveTo(x,0);ctx.lineTo(x,H-tH)}ctx.stroke();
  /* Sessions */
  if(S.ind.ses&&sec()<=14400){const cry=!!S.pair.bin;ctx.font='9px '+css('--mono');
-  SESS.forEach(([n,a,b,color],k)=>{let prev=false;for(let i=Math.max(0,lo-1);i<=hi;i++){const t=C[i].t,o=(cry||forexOpen(t))&&sessOpen(n,a,b,t);
+  SESS.forEach(([n,a,b,color],k)=>{let prev=false,libre=0;for(let i=Math.max(0,lo-1);i<=hi;i++){const t=C[i].t,o=(cry||forexOpen(t))&&sessOpen(n,a,b,t);
    if(o){ctx.globalAlpha=.9;ctx.fillStyle=color;ctx.fillRect(X(i)-bw/2,3+k*5,bw+.5,3);ctx.globalAlpha=.05;ctx.fillRect(X(i)-bw/2,0,bw+.5,mH);ctx.globalAlpha=1;
-    if(!prev){ctx.fillStyle=color;ctx.fillText(n,Math.max(2,X(i)-bw/2+2),32+k*10);ctx.strokeStyle=color;ctx.globalAlpha=.35;ctx.beginPath();ctx.moveTo(Math.round(X(i)-bw/2)+.5,0);ctx.lineTo(Math.round(X(i)-bw/2)+.5,mH);ctx.stroke();ctx.globalAlpha=1}}
+    if(!prev){ctx.fillStyle=color;const tx=Math.max(2,X(i)-bw/2+2);if(tx>=libre){ctx.fillText(n,tx,32+k*10);libre=tx+ctx.measureText(n).width+8}ctx.strokeStyle=color;ctx.globalAlpha=.35;ctx.beginPath();ctx.moveTo(Math.round(X(i)-bw/2)+.5,0);ctx.lineTo(Math.round(X(i)-bw/2)+.5,mH);ctx.stroke();ctx.globalAlpha=1}}
    prev=o}});ctx.font='11px '+css('--mono')}
  /* TPO */
  let tp=null,vp=null;
@@ -827,6 +831,7 @@ function draw(){
  if(typeof drawBT==='function')drawBT({ctx,X,Y,pW,mH,lo,hi,col,N,bw,C});
  if(typeof drawAN==='function'&&S.an)drawAN({ctx,Y,pW,mH,col});
  if(typeof drawLG==='function')try{drawLG({ctx,X,Y,pW,mH,lo,hi,col,N,bw,C})}catch(e){console.error(e)}
+ if(typeof drawJR==='function')try{drawJR({ctx,X,Y,pW,mH,col,C})}catch(e){console.error(e)}
  /* Plan de position */
  {const pp=S.plan[S.pair.s],k=pp?planOut(pp).state:'';if(k!==S._ps){S._ps=k;setTimeout(renderPlan,0)}}
  const pls=(S.pls[S.pair.s]||[]).slice();
@@ -977,7 +982,7 @@ $('t_u').onclick=()=>{const sl=S.shp[S.pair.s]||[],a=S.draw[S.pair.s]||[];if(sl.
 $('t_c').onclick=()=>{const b=$('t_c');if(!b._cf){b._cf=1;b._t0=b.textContent;b.textContent='Confirmer ?';b.style.background='var(--down)';setTimeout(()=>{b._cf=0;b.textContent=b._t0;b.style.background=''},3000);return}
  b._cf=0;b.textContent=b._t0;b.style.background='';S.trash={k:S.pair.s,shp:JSON.stringify(S.shp[S.pair.s]||[]),draw:JSON.stringify(S.draw[S.pair.s]||[]),pls:JSON.stringify(S.pls[S.pair.s]||[])};showUndo();
  S.pls[S.pair.s]=[];S.shp[S.pair.s]=[];S.measure=null;S.sel=null;saveShp();S.draw[S.pair.s]=[];delete S.plan[S.pair.s];save('draw',S.draw);savePl();setTool(null);renderPlan()};
-['ich','vp','tpo','ema','bb','rsi','vol','ses','dlt','fvg','cd','lg'].forEach(k=>{const el=$('i_'+k);S.ind[k]=el.checked?1:0;el.onchange=()=>{S.ind[k]=el.checked?1:0;requestDraw();renderAnalysis()}});
+['ich','vp','tpo','ema','bb','rsi','vol','ses','dlt','fvg','cd','lg','jr'].forEach(k=>{const el=$('i_'+k);S.ind[k]=el.checked?1:0;el.onchange=()=>{S.ind[k]=el.checked?1:0;requestDraw();renderAnalysis()}});
 /* ---------- Plan de position ---------- */
 function tabTo(id){document.querySelector('.tabs button[data-p="'+id+'"]').click()}
 try{const r=JSON.parse(localStorage.getItem('risk')||'{}');if(r.b)$('pl_bal').value=r.b;if(r.r)$('pl_risk').value=r.r;S.plan=JSON.parse(localStorage.getItem('plan')||'{}')}catch(e){}
@@ -2341,7 +2346,7 @@ function cdText(C){if(!C.length||S.mode==='replay')return null;const rem=C[C.len
 function drawCountdown(ctx,E){const {C,yl,pW,axW,col}=E,t=cdText(C);if(t==null)return;const y=yl+19;if(y<0||y>E.mH)return;
  ctx.fillStyle=col.line;ctx.fillRect(pW+1,y-8,axW-1,16);ctx.fillStyle=col.fg;ctx.fillText(t,pW+6,y)}
 /* mémoire des indicateurs + nouvelles cases */
-(function(){const keys=['ich','vp','tpo','ema','bb','rsi','vol','ses','dlt','fvg','cd','lg'];let sv={};try{sv=JSON.parse(localStorage.getItem('ind')||'{}')||{}}catch(e){}
+(function(){const keys=['ich','vp','tpo','ema','bb','rsi','vol','ses','dlt','fvg','cd','lg','jr'];let sv={};try{sv=JSON.parse(localStorage.getItem('ind')||'{}')||{}}catch(e){}
  keys.forEach(k=>{const el=document.getElementById('i_'+k);if(!el)return;if(typeof sv[k]==='number')el.checked=!!sv[k];S.ind[k]=el.checked?1:0;
   el.addEventListener('change',()=>{try{const o={};keys.forEach(q=>{const e=document.getElementById('i_'+q);if(e)o[q]=e.checked?1:0});localStorage.setItem('ind',JSON.stringify(o))}catch(e){}})});
  setInterval(()=>{if(S.ind.cd&&!document.hidden)requestDraw()},1000);requestDraw()})();
@@ -3665,7 +3670,7 @@ async function sigCheck(force){if(SIG.busy)return;SIG.busy=true;if(force)SIG.msg
   for(const s of [...new Set(AX.seen.filter(e=>e.r==null&&!e.na).map(e=>e.s))].sort((a,b)=>vieux('ax'+a,'ax'+b))){const p=mxPair(s);if(!pret(p)||!due('ax'+s,p)||plein(p,6))continue;SIG.chk['ax'+s]=now;n++;if(!p.bin)nf++;
    try{const data=await axLoad(p),X=TRN.prep(data.h4,data.d1),c=axCost(p);AX.seen.filter(e=>e.s===s&&e.r==null&&!e.na).forEach(e=>sigAx(e,X,c));axSave()}catch(x){ko++}}
   for(const e of SIG.log.filter(e=>e.r==null&&!e.na).sort((a,b)=>vieux(a.k,b.k))){const p=mxPair(e.s);if(!pret(p)||!due(e.k,p)||plein(p,12))continue;SIG.chk[e.k]=now;n++;if(!p.bin)nf++;
-   try{await(e.src==='mx'?sigMxRes(e):e.src==='lg'?sigLgRes(e):sigRbRes(e))}catch(x){ko++}}
+   try{await(e.src==='mx'?sigMxRes(e):e.src==='lg'?sigLgRes(e):e.src==='jr'?sigJrRes(e):sigRbRes(e))}catch(x){ko++}}
   sigSave()}finally{if(force){const att=sigAll().filter(x=>x.r==null&&!x.na).length;
    SIG.msg=(ko?ko+' vérification(s) impossible(s) (connexion, clé ou limite Twelve Data) : réessayez plus tard.':'Vérification faite : '+(att?att+' signal(s) toujours en cours.':'aucun signal en attente.'))+(plus?' Appuyez encore dans une minute pour vérifier la suite.':'')+(cle?' Ajoutez votre clé Twelve Data (bouton Données) pour vérifier le forex.':'')}
   SIG.busy=false;sigRender()}}
@@ -3674,7 +3679,7 @@ async function sigCheck(force){if(SIG.busy)return;SIG.busy=true;if(force)SIG.msg
 function sigAll(){const L=[];
  for(const e of AX.seen)L.push({src:'ax',rob:'Adapté H4',s:e.s,d:e.d,t:e.t+14400,e:e.in??e.px,sl:e.stop,tp:null,r:e.r,na:e.na});
  const mxK=new Set();
- for(const e of SIG.log){if(e.src==='mx')mxK.add(e.k.slice(3));L.push({src:e.src,rob:e.src==='mx'?'Multi-unités M15':e.src==='lg'?'Lignes '+e.tf+' (note '+e.note+')':(RB_RULES[e.rule]||'Règle')+' '+e.tf,s:e.s,d:e.d,t:e.t,e:e.e,sl:e.sl,tp:e.tp,r:e.r,na:e.na})}
+ for(const e of SIG.log){if(e.src==='mx')mxK.add(e.k.slice(3));L.push({src:e.src,rob:e.src==='mx'?'Multi-unités M15':e.src==='lg'?'Lignes '+e.tf+' (note '+e.note+')':e.src==='jr'?'Cassure du jour':(RB_RULES[e.rule]||'Règle')+' '+e.tf,s:e.s,d:e.d,t:e.t,e:e.e,sl:e.sl,tp:e.tp,r:e.r,na:e.na})}
  for(const t of [...MX.hist,...MX.open])if(!mxK.has(t.k))L.push({src:'mx',rob:'Multi-unités M15',s:t.s,d:t.d,t:t.at,e:t.e,sl:t.sl,tp:t.tp,r:t.r,na:0});
  /* signaux notés par l'onglet Alertes (Ichimoku, entrée en attente, alerte du robot non déjà notée ici) */
  let AL=[];try{AL=JSON.parse(localStorage.getItem('alsig')||'[]')}catch(e){}
@@ -3707,7 +3712,7 @@ function sigCsv(){const t=['date GMT;robot;paire;sens;entrée;stop;objectif;rés
  const opt=(a)=>a.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('');
  box.innerHTML='<div class="verdict" style="font-size:16px">Historique des signaux<small>chaque signal des robots : gagné, perdu ou en cours</small></div>'
   +'<p class="note">R = résultat compté en nombre de fois la somme risquée : +2 R = gagné deux fois le risque, −1 R = risque perdu. Calculé avec la règle du robot (frais compris) : ce n\'est pas votre compte (vos trades réels sont dans l\'onglet Journal).</p>'
-  +'<label class="rsr"><span>Robot</span><select id="sg_src">'+opt([['tous','Tous'],['ax','Adapté H4'],['mx','Multi-unités M15'],['rb','Règle graphique'],['lg','Lignes de tendance'],['al','Alertes (Ichimoku, en attente)']])+'</select></label>'
+  +'<label class="rsr"><span>Robot</span><select id="sg_src">'+opt([['tous','Tous'],['ax','Adapté H4'],['mx','Multi-unités M15'],['rb','Règle graphique'],['lg','Lignes de tendance'],['jr','Cassure du jour'],['al','Alertes (Ichimoku, en attente)']])+'</select></label>'
   +'<label class="rsr"><span>Liste : période</span><select id="sg_per">'+opt([['tout','Tout'],['jour','Aujourd\'hui'],['semaine','Semaine'],['mois','Mois'],['an','Année']])+'</select></label>'
   +'<button class="btn ghost" type="button" id="sg_go">Vérifier les résultats</button><p class="note" id="sg_msg"></p><div id="sg_out" style="display:flex;flex-direction:column;gap:8px"></div>'
   +'<button class="btn ghost" type="button" id="sg_csv">Télécharger l\'historique (CSV)</button>';
@@ -3798,6 +3803,11 @@ function ctlRun(){const R=[],ok=(n,d)=>R.push({s:'ok',n,d}),warn=(n,d)=>R.push({
   const R=S.mode==='sim'?null:lgGet();if(!R||R.court){ok('Lignes de tendance','moteur vérifié sur une cassure fabriquée (achat et vente)');return}
   const tr=lgTrades(S.candles,R,S.pair).filter(x=>x.tr),faux=tr.filter(x=>{const t=x.tr;return!(x.note>=0&&x.note<=100&&t.d*(t.e-t.sl0)>0&&t.d*(t.sl-t.sl0)>=-1e-9*t.e&&(t.x==null||Math.abs(t.r-(t.d*(t.x-t.e)/t.risk-t.cout))<1e-6))});
   faux.length?err('Lignes de tendance',faux.length+' signal(s) incohérent(s) (stop du mauvais côté ou résultat faux)'):ok('Lignes de tendance','moteur vérifié sur une cassure fabriquée ; '+tr.length+' signal(s) du graphique recalculés : cohérents')});
+ essai('Cassure du jour',()=>{const T=jrSerieTest(),r=jrCalc(T.C,JR_M['BTC/USDT'],T.jour,(T.jour+1)*86400);
+  if(!(r.st==='sorti'&&Math.abs(r.e-111)<1e-9&&Math.abs(r.sl-105)<1e-9&&Math.abs(r.R-(4/6-.001*111/6))<1e-9)){err('Cassure du jour','le calcul d\'essai est faux : ne suivez pas ses niveaux');return}
+  const p=mxPair(S.pair.s),q=JR_M[p.s]?jrEtat(p):null;
+  if(q&&q.up!=null&&!(q.sl<q.up&&q.up>q.o&&q.risk>0)){err('Cassure du jour','niveau ou stop incohérent sur '+p.s);return}
+  ok('Cassure du jour','calcul vérifié sur une journée fabriquée'+(q&&q.up!=null?' ; niveau du jour de '+p.s+' cohérent':''))});
  /* 6. Affichage : un nombre impossible à l'écran trahit une erreur de calcul */
  essai('Affichage',()=>{const m=[];document.querySelectorAll('.pane').forEach(x=>{if(x.id!=='ct'&&/(^|[^A-Za-z])(NaN|undefined|Infinity|\[object)/.test(x.textContent))m.push((document.querySelector('.tabs button[data-p="'+x.id+'"]')||{}).textContent||x.id)});
   m.length?err('Affichage','nombre impossible affiché dans : '+m.join(', ')):ok('Affichage','aucun « NaN » ni valeur manquante à l\'écran')});
@@ -3960,8 +3970,8 @@ function lgGet(){const C=S.candles,p=S.pair;if(!C||!C.length||(S.mode!=='replay'
  return LG.res}
 /* ---------- Tracé sur le graphique ---------- */
 function drawLG(E){if(!S.ind.lg)return;const R=lgGet();if(!R||R.court)return;
- const{ctx,X,Y,pW,lo,hi,col}=E,C=S.candles,V=lgVerdict(S.pair,S.tf),valide=V.v>0&&S.mode!=='sim',val=(g,i)=>g.y1+g.s*(i-g.x1);
- ctx.save();ctx.font='10px '+css('--mono');ctx.textBaseline='alphabetic';
+ const{ctx,X,Y,pW,mH,lo,hi,col}=E,C=S.candles,V=lgVerdict(S.pair,S.tf),valide=V.v>0&&S.mode!=='sim',val=(g,i)=>g.y1+g.s*(i-g.x1);
+ ctx.save();ctx.beginPath();ctx.rect(0,0,pW,mH);ctx.clip();ctx.font='10px '+css('--mono');ctx.textBaseline='alphabetic';
  const W=lgVeille(R,C);
  for(const x of W.filter(x=>x.d>0).slice(0,3).concat(W.filter(x=>x.d<0).slice(0,3))){const g=x.g,a=Math.max(g.x1,lo-1),z=R.n+8;if(a>hi)continue;
   ctx.strokeStyle=ctx.fillStyle=x.d>0?col.dn:col.up;ctx.lineWidth=g.tch.length>=3?2:1.2;ctx.globalAlpha=x.base+15>=LG_SEUIL?.95:.6;
@@ -4068,7 +4078,7 @@ function lgSerieTest(sens){const B={t:[],o:[],h:[],l:[],c:[],v:[]};let prev=null
   +'<label class="rsr"><span>Me prévenir (son et message) tant que le site reste ouvert à l\'écran</span><input type="checkbox" id="lg_au"></label>'
   +'<div id="lg_scan" style="display:flex;flex-direction:column;gap:8px"></div>'
   +'<label class="rsr"><span>Risque par trade (% du capital du Journal)</span><input type="number" id="lg_risk" min="0.1" max="5" step="0.1" style="width:70px"></label>'
-  +'<details><summary>Comment l\'utiliser</summary><p class="note">1. Choisissez un marché validé : bitcoin en H4 ou en journalier, or en H1, H4 ou journalier. Ether et bitcoin H1 : avec réserve.<br>2. Attendez qu\'une bougie <b>ferme</b> au-delà d\'une grande ligne avec une note d\'au moins '+LG_SEUIL+'.<br>3. Entrez à l\'ouverture de la bougie suivante. Si le prix est déjà parti loin, laissez passer.<br>4. Placez tout de suite le stop indiqué, avec au plus 0,5 à 1 % du capital en risque.<br>5. À chaque bougie fermée, déplacez votre stop au « stop suiveur ». Ne le reculez jamais, ne fixez pas d\'objectif.<br>6. Une seule position à la fois par marché.</p><p class="note">Environ 1 trade sur 3 gagne. Le gain vient de quelques grandes tendances : des séries de 10 à 15 pertes de suite sont normales, c\'est pourquoi il faut risquer peu.</p></details>'
+  +'<details><summary>Comment l\'utiliser</summary><p class="note">1. Choisissez un marché validé : bitcoin en H4 ou en journalier, or en H1, H4 ou journalier. Ether et bitcoin H1 : avec réserve.<br>2. Attendez qu\'une bougie <b>ferme</b> au-delà d\'une grande ligne avec une note d\'au moins '+LG_SEUIL+'.<br>3. Entrez à l\'ouverture de la bougie suivante. Si le prix est déjà parti loin, laissez passer.<br>4. Placez tout de suite le stop indiqué, avec au plus 0,5 à 1 % du capital en risque.<br>5. À chaque bougie fermée, déplacez votre stop au « stop suiveur ». Ne le reculez jamais, ne fixez pas d\'objectif.<br>6. Une seule position à la fois par marché.<br>7. Compte au comptant (pas de vente à découvert) : prenez seulement les signaux ACHAT. Dans les essais, ils ont été bien meilleurs que les ventes (bitcoin H4 et jour, or H4 et jour).</p><p class="note">Environ 1 trade sur 3 gagne. Le gain vient de quelques grandes tendances : des séries de 10 à 15 pertes de suite sont normales, c\'est pourquoi il faut risquer peu.</p></details>'
   +'<details><summary>La note sur 100</summary><p class="note">Marché calme avant la cassure : 30 (15 si un peu calme). Appuis sur la ligne : 25 pour 4 ou plus, 15 pour 3. Sens de la tendance de fond (moyenne 200) : 20 (10 si faible). Ligne de plus de 150 bougies : 10. Bougie de cassure franche : 10. Gros volume (cryptos) : 5.</p></details>'
   +'<details><summary>Résultats des essais</summary><div style="overflow-x:auto"><table class="lgt"><tr><th>Marché</th><th>Trades</th><th>Gagnés</th><th>Moyenne</th><th>Pire creux</th><th>Pertes de suite</th></tr>'+tab+'</table></div><p class="note">Sur les prix réels, frais compris, années qui n\'ont pas servi à fabriquer la règle. R = résultat compté en fois la somme risquée. Forex (11 paires) et unités M5 et M15 : perdants. Les résultats passés ne garantissent rien. Le « haute fréquence » des institutions (ordres en quelques millisecondes, serveurs collés aux bourses) est impossible depuis un téléphone.</p></details>';
  const sync=()=>{$('lg_ch').checked=!!S.ind.lg};
@@ -4082,6 +4092,164 @@ function lgSerieTest(sens){const B={t:[],o:[],h:[],l:[],c:[],v:[]};let prev=null
  setInterval(()=>{if(LG.auto&&!document.hidden)lgScan(true).catch(e=>console.error(e))},60000);
  if(LG.auto)setTimeout(()=>lgScan(false),8000)})();
 /*LG-FIN*/
+/*JR-DEBUT*/
+/* ---------- Cassure du jour (méthode publiée de Larry Williams) : un achat au plus par jour, sortie le soir ----------
+   Niveau = ouverture du jour (00 h GMT) + 0,6 x (haut - bas de la veille). Calculs sur bougies de 15 minutes. */
+var JR={d:{},wait:{},auto:0};
+try{JR.auto=+localStorage.getItem('jrauto')||0}catch(e){}
+const JR_K=.6,JR_MINI=40;
+/* stop : en fois l'amplitude d'hier sous l'entrée ; fin : heure GMT de sortie. v : 2 = validée, 1 = avec réserve. */
+const JR_M={
+ 'BTC/USDT':{stop:.6,fin:23,frais:.001,v:1,w:'vos frais aller-retour doivent être de 0,15 % au plus (sinon plus de gain) ; plus faible depuis 2022 (2022 et 2025 un peu perdantes)',p:'2022-2026',n:609,g:43,R:.074},
+ 'XAU/USD':{stop:1,fin:21,frais:.0002,v:2,w:'gain faible, mais présent sur toutes les périodes essayées',p:'2016-2026',n:917,g:46,R:.030},
+ 'ETH/USDT':{stop:.6,fin:23,frais:.001,v:1,w:'essayée sur 2017-2020 seulement, des années très favorables',p:'2017-2020',n:342,g:56,R:.35}};
+const JR_ESSAIS=[['Bitcoin','2022-2026','609','43 %',.074,20,11],['Bitcoin','2015-2021','761','52 %',.274,13,8],['Or','2016-2026','917','46 %',.030,18,8],['Or','2004-2015','981','51 %',.058,19,10],['Or (2e source)','2019-2022','277','46 %',.019,9,7],['Ether','2017-2020','342','56 %',.351,7,5]];
+function jrVerdict(p){const m=JR_M[p.s];if(m)return m;
+ if(!p.bin&&!p.cat&&!/^XA/.test(p.s))return{v:0,w:'sur le forex (11 paires essayées), cette règle ne gagne pas'};
+ return{v:-1,w:'ce marché n\'a pas été essayé'}}
+/* Regroupe les bougies par jour GMT. */
+function jrJours(C){const D=[];for(let i=0;i<C.length;i++){const k=Math.floor(C[i].t/86400);let d=D[D.length-1];
+  if(!d||d.k!==k){d={k,i,j:i,n:0,o:C[i].o,h:-Infinity,l:Infinity};D.push(d)}d.n++;d.j=i+1;if(C[i].h>d.h)d.h=C[i].h;if(C[i].l<d.l)d.l=C[i].l}
+ return D}
+/* Plan et suivi d'un jour (jour = nombre de jours depuis 1970). C : bougies 15 min, la dernière peut être en cours. */
+function jrCalc(C,m,jour,now,feries){
+ if(feries&&[0,6].includes(new Date(jour*864e5).getUTCDay()))return{st:'ferme',k:jour};
+ const D=jrJours(C);let n=D.findIndex(d=>d.k===jour),p=null;
+ for(let x=(n<0?D.length:n)-1;x>0;x--)if(D[x].k<jour&&D[x].n>=JR_MINI){p=D[x];break}
+ if(!p||jour-p.k>5)return{st:'donnees',k:jour};
+ if(n<0)return{st:'avant',k:jour,rng:p.h-p.l};
+ const cur=D[n],rng=p.h-p.l;
+ if(!(m.stop*rng>m.frais*cur.o))return{st:'donnees',k:jour};
+ const up=cur.o+JR_K*rng,finT=jour*86400+m.fin*3600,px=C[cur.j-1].c;
+ const r={k:jour,o:cur.o,rng,up,finT,px,sl:up-m.stop*rng,risk:m.stop*rng};
+ let e=-1;for(let i=cur.i;i<cur.j&&C[i].t<finT;i++)if(C[i].h>=up){e=i;break}
+ if(e<0){r.st=now>=finT?'rien':'attente';return r}
+ const E=Math.max(up,C[e].o),sl=E-m.stop*rng;r.t=C[e].t;r.e=E;r.sl=sl;r.risk=E-sl;r.cout=m.frais*E/r.risk;
+ let x=null,tx=0;
+ if(C[e].l<=sl){x=sl;tx=C[e].t}
+ else for(let i=e+1;i<cur.j&&C[i].t<finT;i++){if(C[i].o<=sl){x=C[i].o;tx=C[i].t;break}if(C[i].l<=sl){x=sl;tx=C[i].t;break}}
+ if(x!=null)r.st='stop';
+ else if(now>=finT){let l=e;for(let i=e;i<cur.j&&C[i].t<finT;i++)l=i;x=C[l].c;tx=C[l].t;r.st='sorti'}
+ else r.st='encours';
+ r.x=x;r.tx=tx;r.R=((x??px)-E)/r.risk-r.cout;
+ return r}
+const jrAuj=()=>Math.floor(Date.now()/86400000);
+const jrNow=()=>Math.floor(Date.now()/1000);
+async function jrLoad(p,maxAge){const s=p.s,x=JR.d[s],age=Date.now()-(x?x.at:0);
+ if(x&&age<(maxAge??(x.err?15e3:p.bin?45e3:6e5)))return x;
+ if(!mxCanLoad(p))return JR.d[s]={err:'cle',at:Date.now()};
+ if(!JR.wait[s])JR.wait[s]=(async()=>{try{const C=await mxPage(p,'15m',500,0);JR.d[s]={C,at:Date.now()}}
+   catch(e){JR.d[s]={err:String(e.message||e).slice(0,80),at:Date.now(),C:x&&x.C}}
+   finally{delete JR.wait[s]}return JR.d[s]})();
+ return JR.wait[s]}
+function jrEtat(p){const x=JR.d[p.s];return x&&x.C?jrCalc(x.C,JR_M[p.s],jrAuj(),jrNow(),!p.bin):null}
+/* ---------- Historique des signaux et alerte ---------- */
+function jrNoter(p,r){const k=['jr',p.s,r.k].join('|');if(SIG.log.some(x=>x.k===k))return false;
+ sigAdd({k,src:'jr',s:p.s,tf:'jour',d:1,t:r.t,e:r.e,sl:r.sl,tp:null,dist:r.risk,cost:r.cout,fin:r.finT});return true}
+function jrSuivi(p){const r=jrEtat(p);if(!r||r.t==null)return;
+ if(jrNoter(p,r)&&r.st==='encours')fire('Cassure du jour : ACHAT '+p.s+' à '+fmt(r.e,p.d)+' (déclenché à '+axHm(r.t)+'), stop '+fmt(r.sl,p.d)+', à fermer à '+JR_M[p.s].fin+' h GMT.',!JR.auto||jrNow()-r.t>3600)}
+async function sigJrRes(e){const p=mxPair(e.s),now=jrNow(),fin=e.fin,bars=await mxPage(p,'15m',200,fin<now?fin:0),i=bars.findIndex(b=>b.t===e.t);
+ if(i<0){if(bars.length&&bars[0].t>e.t)e.na=1;return}
+ let x=null,tx=0;
+ if(bars[i].l<=e.sl){x=e.sl;tx=e.t}
+ else for(let j=i+1;j<bars.length&&bars[j].t<fin;j++){const b=bars[j];if(b.o<=e.sl){x=b.o;tx=b.t;break}if(b.l<=e.sl){x=e.sl;tx=b.t;break}}
+ if(x==null&&now>=fin){let l=i;for(let j=i;j<bars.length&&bars[j].t<fin;j++)l=j;x=bars[l].c;tx=bars[l].t}
+ if(x!=null){e.r=+((x-e.e)/e.dist-e.cost).toFixed(3);e.x=x;e.tx=tx}else e.now=e.sl}
+/* ---------- Onglet Jour ---------- */
+const jrR=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',')+' R';
+const jrPct=v=>(v>0?'+':v<0?'−':'')+Math.abs(v*100).toFixed(2).replace('.',',')+' %';
+function jrBandeau(p){const V=jrVerdict(p),st=V.n?V.n+' trades essayés ('+V.p+') : '+V.g+' % gagnants, '+jrR(V.R)+' en moyenne par trade, frais compris.':'';
+ const x=V.v===2?['ok','Règle validée sur '+p.s,V.w+'. '+st]:V.v===1?['res','Validée avec réserve : '+p.s,V.w+'. '+st]:V.v===0?['no','Ne tradez pas cette règle sur '+p.s,V.w+'.']:['','Pas essayée sur '+p.s,V.w+'.'];
+ return'<div class="lgv '+x[0]+'"><b>'+esc(x[1])+'</b>'+esc(x[2].charAt(0).toUpperCase()+x[2].slice(1))+'</div>'}
+function jrQte(p,r){const cap=Math.max(0,jRisk().eq),risque=cap*LG.risk/100;if(!(risque>0)||!(r.risk>0)||!/(\/USD|\/USDT)$/.test(p.s))return'';
+ const v=x=>x.toFixed(2).replace('.',','),q=risque/r.risk,xa=p.s==='XAU/USD',mini=xa&&q<1,E=r.e??r.up;
+ let h=row('Quantité','<small>pour perdre au plus '+v(risque)+'\u00a0$ ('+String(LG.risk).replace('.',',')+'\u00a0% de '+cap.toFixed(0)+'\u00a0$)\u00a0; frais estimés '+v(q*E*JR_M[p.s].frais)+'\u00a0$</small>',xa?(mini?'trop petite':(q/100).toFixed(2).replace('.',',')+' lot'):(q>=100?q.toFixed(0):q.toPrecision(3)).replace('.',',')+' '+p.s.split('/')[0],mini?'dn':'');
+ if(mini)h+='<p class="note" style="color:var(--down)"><b>Capital trop petit pour l\'or.</b> Le plus petit lot (0,01) risquerait '+v(r.risk)+' $, soit '+(r.risk/cap*100).toFixed(0)+' % du capital. Ne le prenez pas, sauf compte « cent ».</p>';
+ else if(p.bin&&q*E>cap)h+='<p class="note" style="color:var(--down)">Cette quantité coûte '+v(q*E)+' $, plus que votre capital : réduisez-la.</p>';
+ return h}
+function jrLignes(p,r){const f=v=>fmt(v,p.d),m=JR_M[p.s],actif=r.st==='attente'||r.st==='encours';
+ return row(r.t!=null?'Entrée':'Niveau d\'achat','<small>'+(r.t!=null?'déclenchée à '+axHm(r.t):actif?'placez un ordre « achat stop » à ce prix':'pas atteint aujourd\'hui')+'</small>',f(r.e??r.up),'up')
+  +row('Stop','<small>'+(actif?'à placer avec l\'ordre':'celui de la journée')+'</small>',f(r.sl),'dn')
+  +(actif?row('Sortie','<small>fermez à cette heure, gain ou perte</small>',m.fin+' h 00 GMT')+jrQte(p,r):'')}
+function jrBloc(p){const x=JR.d[p.s],m=JR_M[p.s];
+ if(!x)return'<p class="note">Chargement des bougies…</p>';
+ if(x.err==='cle')return'<p class="note">Ajoutez votre clé Twelve Data gratuite (bouton « Données ») pour l\'or.</p>';
+ if(!x.C)return'<p class="note">Données indisponibles : '+esc(x.err||'')+'</p>';
+ const r=jrEtat(p),f=v=>fmt(v,p.d);
+ if(r.st==='ferme')return'<div class="rbsig"><b>Marché fermé</b><span>pas de trade le week-end</span></div>';
+ if(r.st==='donnees'||r.st==='avant')return'<p class="note">Pas de bougies pour aujourd\'hui (jour férié ou début de journée) : réessayez plus tard.</p>';
+ const tete=(c,b,s)=>'<div class="rbsig '+c+'"><b>'+b+'</b><span>'+s+'</span></div>';
+ let h='';
+ if(r.st==='attente')h=tete('','En attente','prix '+f(r.px)+', à '+jrPct((r.up-r.px)/r.px).replace('+','')+' du niveau');
+ else if(r.st==='encours')h=tete('buy','ACHAT en cours',jrR(r.R))+'<p class="note"><b>Pas entré ? N\'achetez pas maintenant.</b> Si votre ordre était placé, gardez la position et son stop jusqu\'à l\'heure de sortie.</p>';
+ else if(r.st==='stop')h=tete('sell','Stop touché',jrR(r.R))+'<p class="note">Fini pour aujourd\'hui sur ce marché.</p>';
+ else if(r.st==='sorti')h=tete(r.R>0?'buy':'sell','Journée terminée',jrR(r.R))+'<p class="note">Sortie à '+f(r.x)+'.</p>';
+ else h=tete('','Pas d\'entrée','le niveau n\'a pas été atteint')+'<p class="note">Annulez l\'ordre s\'il est encore en attente.</p>';
+ h+='<div class="rows">'+jrLignes(p,r)+'</div>';
+ h+='<p class="note">Ouverture du jour '+f(r.o)+' · amplitude d\'hier '+f(r.rng)+' · niveau = ouverture + 0,6 × amplitude.</p>';
+ return h}
+function jrListe(){return'<div class="rows">'+Object.keys(JR_M).map(s=>{const p=mxPair(s),x=JR.d[s],f=v=>fmt(v,p.d);
+  if(!x)return row(s,'<small>chargement…</small>','…');
+  if(x.err==='cle')return row(s,'<small>clé Twelve Data requise</small>','–');
+  if(!x.C)return row(s,'<small>'+esc(x.err||'indisponible')+'</small>','–');
+  const r=jrEtat(p);
+  if(r.up==null)return row(s,'<small>'+(r.st==='ferme'?'marché fermé (week-end)':'en attente des bougies du jour')+'</small>','–');
+  const lib={attente:'en attente',encours:'ACHAT',stop:'stop touché',sorti:'terminé',rien:'pas d\'entrée'}[r.st];
+  return row(s,'<small>achat '+f(r.e??r.up)+' · stop '+f(r.sl)+' · '+(r.t!=null?jrR(r.R):'à '+jrPct((r.up-r.px)/r.px).replace('+',''))+'</small>',lib,r.st==='encours'?'up':r.st==='stop'?'dn':'')}).join('')+'</div>'}
+function jrRender(){const box=$('cj_out');if(!box||!$('jrp').classList.contains('on'))return;
+ const p=S.pair,m=JR_M[p.s];let h=jrBandeau(p);
+ if(m){h+=jrBloc(p);const x=JR.d[p.s],r=jrEtat(p),L=x&&x.C&&x.C[x.C.length-1];
+  if(L&&r&&(r.st==='attente'||r.st==='encours')&&jrNow()-L.t>1800)h+='<p class="note" style="color:var(--down)"><b>Bougies en retard.</b> Appuyez sur « Actualiser » avant d\'agir.</p>'}
+ else h+='<p class="note">Choisissez bitcoin, ether ou l\'or dans la liste des paires.</p>';
+ box.innerHTML=h;const l=$('cj_liste');if(l)l.innerHTML=jrListe()}
+/* Charge les marchés utiles (gratuit pour les cryptos ; l'or au plus toutes les 10 minutes, marché ouvert). */
+async function jrMaj(force){const ss=new Set(Object.keys(JR_M));
+ for(const s of ss){const p=mxPair(s);if(!p)continue;const x=JR.d[s];
+  if(!p.bin&&x&&x.C&&!forexOpen(jrNow()))continue;
+  try{await jrLoad(p,force?0:undefined)}catch(e){}
+  try{jrSuivi(p)}catch(e){console.error(e)}
+  jrRender()}
+ if(S.mode==='live')requestDraw()}
+/* ---------- Tracé sur le graphique ---------- */
+function drawJR(E){if(!S.ind.jr||S.mode!=='live'||S.ready!==S.pair.s+'|'+S.tf)return;const p=S.pair;if(!JR_M[p.s])return;
+ const r=jrEtat(p);if(r&&(r.st==='ferme'||r.st==='rien'))return;
+ if(!r||r.up==null){const x=JR.d[p.s];if(!x||Date.now()-x.at>6e5)jrLoad(p).then(()=>requestDraw()).catch(()=>{});return}
+ const{ctx,X,Y,pW,mH,col,C}=E;let a=C.length-1;while(a>0&&C[a-1].t>=r.k*86400)a--;
+ const x0=Math.max(0,Math.min(pW-60,X(a)));
+ ctx.save();ctx.beginPath();ctx.rect(0,0,pW,mH);ctx.clip();ctx.font='700 10px '+css('--mono');ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.lineWidth=1.3;
+ const trait=(y,c,t)=>{const yy=Y(y);ctx.strokeStyle=ctx.fillStyle=c;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(x0,yy);ctx.lineTo(pW,yy);ctx.stroke();ctx.setLineDash([]);ctx.fillText(t+' '+fmt(y,p.d),x0+4,yy-4)};
+ trait(r.e??r.up,col.acc,r.t!=null?'Entrée du jour':'Achat du jour');trait(r.sl,col.dn,'Stop du jour');ctx.restore()}
+/* Essai fabriqué pour le robot de contrôle : amplitude d'hier 10, ouverture 105, achat à 111, sortie à 115. */
+function jrSerieTest(){const C=[],j0=20000,b=(t,o,h,l,c)=>C.push({t,o,h,l,c,v:1});
+ for(let d=0;d<3;d++)for(let i=0;i<96;i++){const t=(j0+d)*86400+i*900;
+  if(d<2)b(t,105,i===10?110:105.5,i===20?100:104.5,105);
+  else if(i<40)b(t,105,105.5,104.8,105);else if(i===40)b(t,105,112,105.2,111.5);else b(t,111.5,115.2,110,115)}
+ return{C,jour:j0+2}}
+(function(){const pane=$('jrp');if(!pane)return;
+ const tab=JR_ESSAIS.map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1]+'</td><td>'+x[2]+'</td><td>'+x[3]+'</td><td>'+jrR(x[4])+'</td><td>'+x[5]+' R</td><td>'+x[6]+'</td></tr>').join('');
+ pane.innerHTML='<div class="verdict" style="font-size:16px">Cassure du jour<small>un achat au plus par jour, sortie le soir</small></div>'
+  +'<label class="rsr"><span>Tracer le niveau sur le graphique</span><input type="checkbox" id="cj_ch"></label>'
+  +'<div id="cj_out" style="display:flex;flex-direction:column;gap:10px"></div>'
+  +'<div class="ph" style="border:0;padding:6px 0 0">Aujourd\'hui sur les marchés essayés</div>'
+  +'<div id="cj_liste" style="display:flex;flex-direction:column;gap:8px"></div>'
+  +'<button class="btn" type="button" id="cj_go">Actualiser</button>'
+  +'<label class="rsr"><span>Me prévenir (son et message) tant que le site reste ouvert à l\'écran</span><input type="checkbox" id="cj_au"></label>'
+  +'<label class="rsr"><span>Risque par trade (% du capital du Journal)</span><input type="number" id="cj_risk" min="0.1" max="5" step="0.1" style="width:70px"></label>'
+  +'<details open><summary>Comment l\'utiliser</summary><p class="note">1. Le matin (après 00 h 00 GMT), lisez le niveau d\'achat et le stop.<br>2. Placez chez votre courtier un ordre « achat stop » à ce niveau, avec son stop. Vous n\'avez pas besoin de surveiller.<br>3. Bitcoin et ether : à 23 h 00 GMT, fermez la position (gagnante ou perdante) ou annulez l\'ordre.<br>4. Or : faites de même à 21 h 00 GMT (avant la fermeture du marché).<br>5. Jamais de vente avec cette règle, et un seul achat par jour et par marché.<br>6. Risquez 0,5 à 1 % du capital par trade.<br>7. Bitcoin : il faut des frais aller-retour de 0,15 % au plus. Sur Binance au comptant, activez le paiement des frais en BNB : sans cela ils sont de 0,20 % et la règle n\'y gagne rien.</p></details>'
+  +'<details><summary>Résultats des essais</summary><div style="overflow-x:auto"><table class="lgt"><tr><th>Marché</th><th>Années</th><th>Trades</th><th>Gagnés</th><th>Moyenne</th><th>Pire creux</th><th>Pertes de suite</th></tr>'+tab+'</table></div><p class="note">Prix réels, frais compris ; R = résultat en fois la somme risquée. Méthode publiée par Larry Williams. Réglage (0,6) choisi sur les premières années ; les années récentes servent de contrôle. Ne gagne pas sur le forex (11 paires essayées). Gain moyen petit : avec 1 % de risque, le bitcoin a fait environ +0,7 % par mois depuis 2022, avec des baisses jusqu\'à 20 %. Rien n\'est garanti.</p></details>';
+ const sync=()=>{$('cj_ch').checked=!!S.ind.jr;$('cj_risk').value=LG.risk};
+ $('cj_ch').onchange=()=>{const e=$('i_jr');e.checked=$('cj_ch').checked;e.dispatchEvent(new Event('change'))};
+ $('i_jr').addEventListener('change',sync);
+ $('cj_risk').onchange=()=>{const v=+$('cj_risk').value;if(v>0&&v<=5){LG.risk=v;try{localStorage.setItem('lgrisk',v)}catch(e){}const o=$('lg_risk');if(o)o.value=v;jrRender()}else $('cj_risk').value=LG.risk};
+ $('cj_go').onclick=()=>jrMaj(true).catch(e=>console.error(e));
+ $('cj_au').checked=!!JR.auto;$('cj_au').onchange=()=>{JR.auto=$('cj_au').checked?1:0;try{localStorage.setItem('jrauto',JR.auto)}catch(e){}if(JR.auto){try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}catch(e){}jrMaj(false)}};
+ document.querySelector('.tabs button[data-p="jrp"]').addEventListener('click',()=>setTimeout(()=>{sync();jrRender();jrMaj(false).catch(e=>console.error(e))},30));
+ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.wi'))setTimeout(jrRender,300)});
+ sync();
+ setInterval(()=>{if(document.hidden)return;const vu=$('jrp').classList.contains('on');if(vu||JR.auto)jrMaj(false).catch(e=>console.error(e))},60000);
+ setInterval(()=>{if(!document.hidden)jrRender()},5000);
+ if(JR.auto)setTimeout(()=>jrMaj(false),9000)})();
+/*JR-FIN*/
 /* ===== Garde-fou : ATTENDRE si donnée manquante, périmée ou risquée ===== */
 function gfOfficiel(){const c=pairCurs();return OFF.L.filter(x=>x.devise===c.b||x.devise===c.q).map(({k,num,...x})=>offOk()?x:Object.assign(x,{perime:true}))}
 function gfSourcesHTML(){const L=gfOfficiel();if(!L.length)return'';return'<div class="ph" style="padding:6px 0;border:0">Chiffres officiels (lus le 30/12/2026)'+(offOk()?'':' · PÉRIMÉS')+'</div>'+L.map(x=>'<p class="note">'+esc(x.devise)+' · '+esc(x.indicateur)+' : <b>'+esc(x.valeur)+'</b> ('+esc(x.periode)+') · <a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.source)+', '+esc(x.publie)+'</a></p>').join('')}
