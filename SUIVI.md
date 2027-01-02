@@ -2,7 +2,12 @@
 
 Sauvegarde avant ces changements : branche `sauvegarde-2026-12-25`.
 
-## Calculs corrigés et écran « Propre » (2/1/2027), branche `calculs-ecran-2027-01-02`, à fusionner
+## Mes frais par paire (2/1/2027), branche `frais-par-paire-2027-01-02`, à fusionner
+- Nouvel onglet « Frais » (aussi « Mes frais par paire » sous Position) : une case par paire, virgule acceptée, case vide = valeur supposée.
+- Utilisés par la taille de lot, « Frais / ATR », les robots, les tests qui utilisent les frais automatiques, les onglets Lignes et Jour. Même réglage que les cases déjà présentes dans Robot.
+- Inchangés : les tableaux d'essais écrits à l'avance, le test CVD de l'onglet Tendance, et Backtest / Replay quand on saisit ses propres frais à la main.
+
+## Calculs corrigés et écran « Propre » (2/1/2027), fusionné (demande n°16)
 - Forex : les taux officiels des 8 devises sont dans le site (lus le 2/1/2027, périmés le 8/2/2027). Le moteur « Moteurs » peut de nouveau dire ACHAT ou VENTE. Attention : pour GBP, JPY, CHF, AUD, CAD, NZD il n'y a que le taux ; avec les seuls chiffres officiels, la comparaison ne porte que sur les taux (EUR/USD : vente seulement).
 - Métaux : le taux du dollar seul ne suffit pas ; il faut le tableau macro (Banque mondiale) ou l'IA.
 - Position et robot adapté : la taille du lot compte les frais ; le risque affiché est celui du lot arrondi. Les robots MX et « repli / cassure » ne sont pas changés.
