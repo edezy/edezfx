@@ -174,7 +174,7 @@ form.ev{align-items:end}
 .pane input:disabled,.pane select:disabled{opacity:.45}
 .mhead{display:grid;grid-template-columns:34px repeat(4,minmax(0,1fr)) 46px;gap:4px;font:600 11px var(--bs);color:var(--mute)}.mhead em{font-style:normal;text-align:right}
 /* Bandeau ATTENDRE (garde-fou) */
-#gbar{background:var(--panel);background:color-mix(in srgb,var(--down) 14%,var(--panel));color:var(--fg);border:1px solid var(--down);border-left-width:6px}
+#gbar{margin:4px 10px;padding:6px 10px;border:1px solid var(--line);border-left:8px solid var(--accent);border-radius:8px;background:var(--panel);color:var(--fg);font-size:13px;display:flex;flex-direction:column;gap:3px}#gbar[data-v=ACHAT]{border-color:var(--up)}#gbar[data-v=VENTE]{border-color:var(--down)}#gbar .cu_t{display:flex;align-items:center;gap:2px 6px;flex-wrap:wrap}#gbar .cu_t i{margin-left:auto}#gbar .cu_t b{font-size:18px}#gbar[data-v=ACHAT] .cu_t b{color:var(--up)}#gbar[data-v=VENTE] .cu_t b{color:var(--down)}#gbar .cu_t span,#gbar .cu_p{color:var(--mute);font-size:12px}#gbar .cu_n{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}#gbar .btn{align-self:flex-start}#gbar .cu_t .btn{align-self:center;padding:2px 8px;font-size:12px;min-height:0}#p1::before,#rb::before,#pk::before,#p6::before,#p8::before,#pt::before,#jrp::before{content:'Information seulement : la décision est dans la case en haut.';display:block;font-size:12px;color:var(--mute);padding:6px 0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* Lignes de tendance */
 .lgv{border:1px solid var(--line);border-left:6px solid var(--mute);border-radius:8px;padding:8px 12px;font-size:12px;line-height:1.45;color:var(--mute);background:var(--panel2)}
@@ -4045,16 +4045,20 @@ function lgPrevenir(p,tf,s,C){if(!lgNoter(p,tf,s,C))return;
 function lgBandeau(p,tf,V){const nom=p.s+' '+LG_UT[tf],st=V.n?V.n+' trades essayés ('+V.p+') : '+V.g+' % gagnants, '+lgR(V.R)+' en moyenne par trade, frais compris.':'';
  const x=V.v===2?['ok','Règle validée sur '+nom,st]:V.v===1?['res','Validée avec réserve : '+nom,V.w+'. '+st]:V.v===0?['no','Ne tradez pas avec ces lignes sur '+nom,V.w+'. Les lignes restent utiles pour lire le graphique.']:['','Pas essayée sur '+nom,V.w+'. Observez seulement.'];
  return'<div class="lgv '+x[0]+'"><b>'+esc(x[1])+'</b>'+esc(x[2].charAt(0).toUpperCase()+x[2].slice(1))+'</div>'}
+/* Quantité pour perdre au plus le risque choisi, frais compris. */
+function lgQte(p,t){if(!/(\/USD|\/USDT)$/.test(p.s))return null;const cap=Math.max(0,jRisk().eq),risque=cap*LG.risk/100,frais=lgFrais(p,t.e)*t.e,q=risque/(t.risk+frais),xa=p.s==='XAU/USD';
+ if(!(q>0))return null;const petit=xa&&q<1;
+ return{q,risque,frais:q*frais,petit,cher:!!p.bin&&q*t.e>cap,perteMin:t.risk+frais,txt:xa?(petit?'trop petite':(Math.floor(q)/100).toFixed(2).replace('.',',')+' lot'):(q>=100?q.toFixed(0):q.toPrecision(3)).replace('.',',')+' '+p.s.split('/')[0]}}
 function lgPlan(p,t,px){const f=v=>fmt(v,p.d),cap=Math.max(0,jRisk().eq),risque=cap*LG.risk/100;let h='';
  h+=row('Entrée','<small>'+(t.attente?'au marché, dès l\'ouverture de la nouvelle bougie':'au marché, à l\'ouverture de la bougie qui suit la cassure')+'</small>',f(t.e));
  h+=row('Stop de départ','<small>à placer tout de suite chez votre courtier</small>',f(t.sl0),'dn');
  h+=row('Stop suiveur','<small>à chaque bougie fermée, déplacez votre stop à ce prix. Il ne recule jamais.</small>',f(t.sl));
  h+=row('Objectif','<small>pas d\'objectif fixe : on sort au stop suiveur, ou après '+LG_HOLD+' bougies</small>','–');
- if(/(\/USD|\/USDT)$/.test(p.s)&&risque>0){const q=risque/t.risk,xa=p.s==='XAU/USD';
-  const v=x=>x.toFixed(2).replace('.',','),mini=xa&&q<1;
-  h+=row('Quantité','<small>pour perdre au plus '+v(risque)+' $ ('+String(LG.risk).replace('.',',')+' % de '+cap.toFixed(0)+' $, réglable plus bas) ; frais estimés '+v(q*t.e*lgFrais(p,t.e))+' $</small>',xa?(mini?'trop petite':(q/100).toFixed(2).replace('.',',')+' lot'):(q>=100?q.toFixed(0):q.toPrecision(3)).replace('.',',')+' '+p.s.split('/')[0],mini?'dn':'');
-  if(mini)h+='<p class="note" style="color:var(--down)"><b>Capital trop petit pour ce trade.</b> Le plus petit lot chez la plupart des courtiers (0,01 lot, 1 once) risquerait '+v(t.risk)+' $, soit '+(t.risk/cap*100).toFixed(0)+' % du capital. Ne le prenez pas, sauf compte « cent » ou micro-lots.</p>';
-  else if(p.bin&&q*t.e>cap)h+='<p class="note" style="color:var(--down)">Cette quantité coûte '+v(q*t.e)+' $, plus que votre capital : réduisez-la.</p>'}
+ const Q=lgQte(p,t);
+ if(Q){const v=x=>x.toFixed(2).replace('.',',');
+  h+=row('Quantité','<small>pour perdre au plus '+v(risque)+' $, frais compris ('+String(LG.risk).replace('.',',')+' % de '+cap.toFixed(0)+' $, réglable plus bas) ; dont frais '+v(Q.frais)+' $</small>',Q.txt);
+  if(Q.petit)h+='<p class="note" style="color:var(--down)"><b>Capital trop petit pour ce trade.</b> Le plus petit lot chez la plupart des courtiers (0,01 lot, 1 once) risquerait '+v(Q.perteMin)+' $, soit '+(Q.perteMin/cap*100).toFixed(0)+' % du capital. Ne le prenez pas, sauf compte « cent » ou micro-lots.</p>';
+  else if(Q.cher)h+='<p class="note" style="color:var(--down)">Cette quantité coûte '+v(Q.q*t.e)+' $, plus que votre capital : réduisez-la.</p>'}
  if(p.bin&&t.d<0)h+='<p class="note">Vente : au comptant sur Binance, on ne vend que ce qu\'on possède. Sinon il faut les contrats à terme ou un courtier CFD, plus risqués.</p>';
  return h}
 function lgSignalHtml(p,s,px){const t=s.tr,d=t.d,parti=d*(px-t.e)/t.risk;
@@ -4204,9 +4208,9 @@ function jrBandeau(p){const V=jrVerdict(p),st=V.n?V.n+' trades essayés ('+V.p+'
  const x=V.v===2?['ok','Règle validée sur '+p.s,V.w+'. '+st]:V.v===1?['res','Validée avec réserve : '+p.s,V.w+'. '+st]:V.v===0?['no','Ne tradez pas cette règle sur '+p.s,V.w+'.']:['','Pas essayée sur '+p.s,V.w+'.'];
  return'<div class="lgv '+x[0]+'"><b>'+esc(x[1])+'</b>'+esc(x[2].charAt(0).toUpperCase()+x[2].slice(1))+'</div>'}
 function jrQte(p,r){const cap=Math.max(0,jRisk().eq),risque=cap*LG.risk/100;if(!(risque>0)||!(r.risk>0)||!/(\/USD|\/USDT)$/.test(p.s))return'';
- const v=x=>x.toFixed(2).replace('.',','),q=risque/r.risk,xa=p.s==='XAU/USD',mini=xa&&q<1,E=r.e??r.up;
- let h=row('Quantité','<small>pour perdre au plus '+v(risque)+'\u00a0$ ('+String(LG.risk).replace('.',',')+'\u00a0% de '+cap.toFixed(0)+'\u00a0$)\u00a0; frais estimés '+v(q*E*jrM(p,E).frais)+'\u00a0$</small>',xa?(mini?'trop petite':(q/100).toFixed(2).replace('.',',')+' lot'):(q>=100?q.toFixed(0):q.toPrecision(3)).replace('.',',')+' '+p.s.split('/')[0],mini?'dn':'');
- if(mini)h+='<p class="note" style="color:var(--down)"><b>Capital trop petit pour l\'or.</b> Le plus petit lot (0,01) risquerait '+v(r.risk)+' $, soit '+(r.risk/cap*100).toFixed(0)+' % du capital. Ne le prenez pas, sauf compte « cent ».</p>';
+ const v=x=>x.toFixed(2).replace('.',','),E=r.e??r.up,frais=jrM(p,E).frais*E,q=risque/(r.risk+frais),xa=p.s==='XAU/USD',mini=xa&&q<1;
+ let h=row('Quantité','<small>pour perdre au plus '+v(risque)+'\u00a0$, frais compris ('+String(LG.risk).replace('.',',')+'\u00a0% de '+cap.toFixed(0)+'\u00a0$)\u00a0; dont frais '+v(q*frais)+'\u00a0$</small>',xa?(mini?'trop petite':(Math.floor(q)/100).toFixed(2).replace('.',',')+' lot'):(q>=100?q.toFixed(0):q.toPrecision(3)).replace('.',',')+' '+p.s.split('/')[0],mini?'dn':'');
+ if(mini)h+='<p class="note" style="color:var(--down)"><b>Capital trop petit pour l\'or.</b> Le plus petit lot (0,01) risquerait '+v(r.risk+frais)+' $, soit '+((r.risk+frais)/cap*100).toFixed(0)+' % du capital. Ne le prenez pas, sauf compte « cent ».</p>';
  else if(p.bin&&q*E>cap)h+='<p class="note" style="color:var(--down)">Cette quantité coûte '+v(q*E)+' $, plus que votre capital : réduisez-la.</p>';
  return h}
 function jrLignes(p,r){const f=v=>fmt(v,p.d),m=JR_M[p.s],actif=r.st==='attente'||r.st==='encours';
@@ -4378,10 +4382,51 @@ async function gfHisto(){const p=S.pair,tf=S.tf;
  $('gf_max').value=S.gfr;$('gf_max').onchange=()=>{const v=+$('gf_max').value;if(v>0&&v<=100){S.gfr=v;try{localStorage.setItem('gfr',v)}catch(e){}}else $('gf_max').value=S.gfr};
  $('gf_long').onclick=async()=>{const o=$('gf_res'),cle=gfCle();o.textContent='Chargement de l\'historique…';try{const C=await gfHisto();if(cle!==gfCle())return;const r=gfTest(C);S.bl[cle]={at:Date.now(),r};
    o.textContent=S.pair.s+' '+S.tf+' · '+r.du+' → '+r.au+' · '+r.bougies+' bougies · '+r.trades+' trades terminés · résultat moyen '+(r.resultat_moyen_R==null?'–':r.resultat_moyen_R+' R')+' par trade, frais inclus.'+(r.trades<30?' Moins de 30 trades : rien à conclure.':r.resultat_moyen_R<=0?' La règle n\'a pas gagné sur cette période.':'')}catch(e){o.textContent='Test impossible : '+e.message}}})();
-(function(){const bar=document.createElement('div');bar.id='gbar';bar.className='warn';bar.hidden=true;$('nbar').after(bar);
- const maj=()=>{try{const g=gfRaisons();bar.hidden=!g.length;const t=g.length?'ATTENDRE · '+g.join(' · '):'';if(bar.textContent!==t)bar.textContent=t;
-  if(S.mode==='live'){const old=!(gfAge()<=60);$('mode').textContent=(old?'Prix périmé':'En direct')+' · '+S.pair.s;$('dot').className='dot '+(old?'sim':'live')}}catch(e){}};
- setInterval(maj,1000)})();
+/* ===== La case unique : ACHAT, VENTE ou ATTENDRE =====
+   Elle n'écoute que les lignes de tendance en 4 h sur bitcoin, ether et or (seules règles retrouvées gagnantes sur le passé).
+   Les autres onglets donnent de l'information. */
+const CU_MARCHES=['BTC/USDT','ETH/USDT','XAU/USD'],CU_TF='4h';
+/* Règle pure (testée). blocs = raisons du garde-fou ; sig = signal sur la dernière bougie fermée ; cours = signal plus ancien encore ouvert. */
+function cuJuger(x){const non=(r,plus)=>({v:'ATTENDRE',raisons:[r,...(plus||[]),...x.blocs.filter(b=>b!==r)]});
+ if(x.mode==='replay')return{v:'ATTENDRE',raisons:['Replay : entraînement, pas de décision réelle']};
+ if(!CU_MARCHES.includes(x.paire))return non(x.forex?'Aucune méthode gagnante trouvée pour le forex':'Pas de méthode vérifiée ici. Marchés couverts : bitcoin, ether et or en 4 h');
+ if(x.tf!==CU_TF)return non('Cette case ne décide qu\'en 4 heures');
+ if(x.mode!=='live')return non(x.blocs[0]||'Pas de prix en direct');
+ if(x.etat==='charge')return non('Chargement du graphique…');
+ if(x.etat==='court')return non('Historique trop court pour tracer les lignes');
+ if(!x.sig)return non(x.cours?'Un signal '+(x.cours>0?'d\'achat':'de vente')+' plus ancien est encore en cours : n\'entrez pas en retard':'Pas de cassure de ligne sur la dernière bougie de 4 h');
+ const nom='Signal '+(x.sig.d>0?'d\'achat':'de vente')+' présent, mais : ',r=[];
+ if(x.sig.parti>.5)r.push('trop tard, le prix a déjà avancé');
+ if(x.fond&&x.fond.d!==x.sig.d)r.push(x.fond.why||'le fondamental va dans l\'autre sens');
+ if(x.sig.petit)r.push('capital trop petit pour le plus petit lot');
+ r.push(...x.blocs);
+ return r.length?{v:'ATTENDRE',raisons:[nom+r[0],...r.slice(1)]}:{v:x.sig.d>0?'ACHAT':'VENTE',raisons:['Cassure d\'une ligne de tendance en 4 h']}}
+function cuLire(){const p=S.pair,x={paire:p.s,tf:S.tf,mode:S.mode,forex:!p.bin&&/^[A-Z]{3}\/[A-Z]{3}$/.test(p.s)&&!/^XA/.test(p.s),blocs:gfRaisons(),etat:'pret',sig:null,cours:0,fond:null,plan:null};
+ const k=jRisk();if(k.hitLoss)x.blocs.push('Limite de perte du jour atteinte (Journal)');if(k.hitN)x.blocs.push('Nombre de trades du jour atteint (Journal)');
+ if(!CU_MARCHES.includes(p.s)||S.tf!==CU_TF||S.mode!=='live')return x;
+ const R=lgGet();if(!R){x.etat='charge';return x}if(R.court){x.etat='court';return x}
+ const C=S.candles,tr=lgTrades(C,R,p).filter(y=>y.tr&&y.tr.x==null),neuf=tr.filter(y=>y.e.i===R.n-1).pop();
+ if(!neuf){const o=tr.pop();if(o)x.cours=o.tr.d;return x}
+ const t=neuf.tr,qte=lgQte(p,t);x.plan={t,qte,note:neuf.note};x.sig={d:t.d,parti:t.d*(C[C.length-1].c-t.e)/t.risk,petit:!!qte&&qte.petit};
+ if(!p.bin)x.fond=gfFond();return x}
+function cuHtml(x,r){const p=S.pair,f=v=>fmt(v,p.d),V=lgVerdict(p,S.tf);
+ const voir4=r.v==='ATTENDRE'&&CU_MARCHES.includes(p.s)&&S.tf!==CU_TF&&S.mode!=='replay';
+ let h='<div class="cu_t"><b>'+r.v+'</b><span>'+esc(p.s)+' · '+S.tf+'</span>'+'<i></i>'+(voir4?'<button class="btn ghost" type="button" data-cu="4h">Voir en 4 h</button>':'')+(r.raisons.length>1?'<button class="btn ghost" type="button" data-cu="plus" aria-expanded="false">+'+(r.raisons.length-1)+' raison'+(r.raisons.length>2?'s':'')+'</button>':'')+'</div><div>'+esc(r.raisons[0])+'</div>';
+ if(r.v!=='ATTENDRE'){const t=x.plan.t,q=x.plan.qte,cap=Math.max(0,jRisk().eq);
+  h+='<div class="cu_n"><span>Entrée <b>'+f(t.e)+'</b></span><span>Stop <b>'+f(t.sl0)+'</b></span>'+(q?'<span>Quantité <b>'+q.txt+'</b></span>':'')+'</div>'
+   +'<div class="cu_p">Pas d\'objectif fixe : le stop suit le prix. Calculé pour '+cap.toFixed(0)+' $ de capital (Journal) et '+String(LG.risk).replace('.',',')+' % de risque.'+(V.g?' Sur le passé : '+V.g+' % de trades gagnants.':'')+'</div>'
+   +(q&&q.cher?'<div class="cu_p"><b>Cette quantité coûte plus que votre capital : réduisez-la.</b></div>':'')
+   +(p.bin&&t.d<0?'<div class="cu_p">Vente : au comptant, on ne vend que ce qu\'on possède.</div>':'')
+   +'<button class="btn" type="button" data-cu="lgp">Voir le détail et le stop suiveur</button>'}
+ if(r.raisons.length>1)h+='<div class="cu_plus">'+r.raisons.slice(1).map(y=>'<div class="cu_p">'+esc(y)+'</div>').join('')+'</div>';
+ return h}
+(function(){const bar=document.createElement('div');bar.id='gbar';$('nbar').after(bar);let vu='',ouvert=false;
+ const plus=()=>{const l=bar.querySelector('.cu_plus'),b=bar.querySelector('[data-cu="plus"]');if(l)l.hidden=!ouvert;if(b)b.setAttribute('aria-expanded',ouvert)};
+ bar.onclick=e=>{const b=e.target.closest('button[data-cu]');if(!b)return;if(b.dataset.cu==='plus'){ouvert=!ouvert;plus()}else if(b.dataset.cu==='lgp'){tabTo('lgp');$('lgp').scrollIntoView({block:'start'})}else{const t=document.querySelector('#tfs button[data-tf="4h"]');if(t)t.click()}};
+ const maj=()=>{try{const x=cuLire(),r=cuJuger(x),h=cuHtml(x,r);bar.dataset.v=r.v;
+   if(h!==vu){bar.innerHTML=h;vu=h;plus()}
+  if(S.mode==='live'){const old=!(gfAge()<=60);$('mode').textContent=(old?'Prix périmé':'En direct')+' · '+S.pair.s;$('dot').className='dot '+(old?'sim':'live')}}catch(e){console.error(e)}};
+ window.cuMaj=maj;setInterval(maj,1000);setTimeout(maj,50)})();
 /* ---------- Démarrage ---------- */
 buildDrawer();showSty();renderRSInfo();setInterval(simTick,800);loadData();loadNews();
 

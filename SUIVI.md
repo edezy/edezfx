@@ -195,3 +195,16 @@ Non testé : prix réels en direct avec vos clés (le réseau d'ici les bloque),
 ## Limites
 - Alertes et analyse seulement quand le site est ouvert.
 - Indices et pétrole : jeton OANDA nécessaire.
+
+## 2027-01-02 : étape 3, la case unique ACHAT / VENTE / ATTENDRE
+
+Fait :
+- La barre d'attente en haut devient une case toujours visible : décision, raison, autres raisons à la demande.
+- ACHAT ou VENTE seulement si : bitcoin, ether ou or en H4, cassure de ligne sur la dernière bougie fermée, prix pas déjà parti (plus de la moitié du risque), lot possible, garde-fou sans blocage, limites du Journal non atteintes, et pour l'or fondamental d'accord. Sinon ATTENDRE avec la raison.
+- Avec ACHAT ou VENTE : entrée, stop, quantité (frais compris, capital et risque du Journal).
+- « Lignes » et « Jour » : la quantité oubliait les frais, corrigé (même calcul que la case).
+- Onglets Analyse, Robot, IA, Décision, Tendance, Moteurs, Jour : mention « information seulement ». Rien retiré.
+
+Testé : tests 21 et 22 (données fabriquées), tous les anciens tests, écran de téléphone simulé 390×844.
+
+Pas vérifié : un vrai signal en direct, le téléphone réel, l'or avec une vraie clé. La rentabilité future reste non prouvée.
