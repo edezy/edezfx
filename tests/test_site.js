@@ -34,7 +34,7 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
   });
   await test('5. chiffres officiels datés, liés, et ignorés une fois périmés', async () => {
     const r = await ev(() => ({ l: OFF.L, v: macVal('USD', 'infl'), apres: (() => { const n = Date.now; Date.now = () => OFF.fin + 1; const x = macVal('USD', 'infl'); Date.now = n; return x; })() }));
-    assert.ok(r.l.every(x => /^https:\/\/www\.(federalreserve\.gov|bls\.gov|bea\.gov|ecb\.europa\.eu)\//.test(x.url) && x.publie && x.source));
+    assert.ok(r.l.every(x => /^https:\/\/www\.(federalreserve\.gov|bls\.gov|bea\.gov|ecb\.europa\.eu|bankofengland\.co\.uk|boj\.or\.jp|snb\.ch|rba\.gov\.au|bankofcanada\.ca|rbnz\.govt\.nz)\//.test(x.url) && x.publie && x.source));
     assert.strictEqual(r.v, 3.7); assert.notStrictEqual(r.apres, 3.7);
   });
   await test('6. aucune source écrite par l\'IA n\'est affichée', async () => {
@@ -52,7 +52,7 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
     const r = await ev(() => gfZones([{ lo: 1.06727, hi: 1.06749 }, { lo: 1.06749, hi: 1.0676 }], [{ p: 1.05954 }, { p: 1.05958 }], 1.06023, .0005, 5));
     assert.deepStrictEqual(r, [{ type: 'support', bas: 1.05954, haut: 1.05958 }, { type: 'resistance', bas: 1.06727, haut: 1.0676 }]);
   });
-  await test('10. spread / ATR au-dessus du seuil réglable : refus', async () => {
+  await test('10. frais / ATR au-dessus du seuil réglable : refus', async () => {
     assert.ok((await juger('{atr:5,spread:1.5}'))[0].includes('30 %')); assert.strictEqual((await juger('{atr:5,spread:1.5,max:35}')).length, 0);
   });
   await test('11. test long : nombre de trades et R moyen, frais inclus, réglages rétablis', async () => {
@@ -69,6 +69,36 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
     assert.deepStrictEqual(r, [0, 1, 0, -1, 0]);
     const e = await ev(() => { const x = engAnalyze(); return { dir: x.dir, n: x.raisons.length }; });
     assert.ok(e.dir === 0 && e.n > 0);
+  });
+  await test('14. forex : fondamental calculé avec les taux officiels, métal non noté sur le seul taux', async () => {
+    const r = await ev(() => { const avant = S.pair, mac = JSON.stringify(S.mac); CURS.forEach(c => S.mac[c] = { rate: '', infl: '', gdp: '', unemp: '' });
+      const f = s => { S.pair = PAIRS.find(p => p.s === s); S.ai.fund[s] = null; return { m: macPaire(macScore()), f: gfFond() }; };
+      const out = { eu: f('EUR/USD'), uj: f('USD/JPY'), gu: f('GBP/USD'), or: f('XAU/USD') };
+      CURS.forEach((c, i) => S.mac[c].unemp = String(3 + i / 2)); out.or2 = f('XAU/USD'); S.mac = JSON.parse(mac); S.pair = avant; return out; });
+    assert.strictEqual(r.eu.f.d, -1); assert.strictEqual(r.uj.f.d, 1); assert.strictEqual(r.gu.f.d, 0); assert.strictEqual(r.gu.f.why, 'Fondamental neutre');
+    assert.strictEqual(r.or.m, null); assert.ok(r.or.f.why.startsWith('Métal')); assert.ok(r.or2.m !== null);
+  });
+  await test('15. taille : la perte au stop, frais compris, ne dépasse pas le risque choisi', async () => {
+    const r = await ev(() => { const avant = S.pair, out = {};
+      const f = (s, px, d) => { S.pair = PAIRS.find(p => p.s === s); $('pl_bal').value = 1000; $('pl_risk').value = 1;
+        const c = planCalc({ side: 'long', entry: px, sl: px - d, tp: px + 2 * d }); return { c, frais: axCost(S.pair).cost(px) }; };
+      out.eu = f('EUR/USD', 1.14, .0007); out.btc = f('BTC/USDT', 60000, 200);
+      const cap = S.jc.cap; S.jc.cap = 100000; const p = PAIRS.find(x => x.s === 'BTC/USDT'), a = axSize(p, 60000, 600, 1), m = mxMeta(p); S.jc.cap = cap;
+      out.robot = { perte: a.q * m.contract * (600 + axCost(p).cost(60000)), cash: a.cash, q: a.q }; S.pair = avant; return out; });
+    assert.strictEqual(r.eu.c.size, '0.11 lot'); assert.ok(parseFloat(r.eu.c.size) * 1e5 * (.0007 + r.eu.frais) <= 10);
+    assert.ok(Math.abs(parseFloat(r.btc.c.size) * (200 + r.btc.frais) - 10) < .05);
+    assert.ok(r.robot.q > 0 && r.robot.perte <= r.robot.cash + 1e-9, JSON.stringify(r.robot));
+  });
+  await test('16. le blocage s\'appelle « Frais / ATR », pas « Spread / ATR »', async () => {
+    assert.ok((await juger('{atr:5,spread:1.5}'))[0].startsWith('Frais / ATR = '));
+  });
+  await test('17. « 0.00 lot » expliqué, avec ou sans objectif', async () => {
+    for (const tp of ['px+.004', 'null']) {
+      const m = await ev(`(()=>{const avant=S.pair;S.pair=PAIRS.find(p=>p.s==='EUR/USD');const px=1.14;$('pl_bal').value=20;$('pl_risk').value=1;
+        S.plan[S.pair.s]={side:'long',t:S.candles.at(-1).t,entry:px,sl:px-.002,tp:${tp}};renderPlan();const o=$('pl_msg').textContent+' '+$('pl_cons').textContent;
+        delete S.plan[S.pair.s];$('pl_bal').value=1000;S.pair=avant;renderPlan();return o})()`);
+      assert.ok(m.includes('0,01'), tp + ' : ' + m);
+    }
   });
   await test('export et onglets : aucune erreur, rien de retiré', async () => {
     const t = await ev(() => aiCopyText().t), j = JSON.parse(t.slice(t.indexOf('{"paire"')));
