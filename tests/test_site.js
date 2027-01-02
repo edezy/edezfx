@@ -122,6 +122,23 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
     await p.setViewportSize({ width: 1280, height: 720 }); await p.waitForTimeout(600);
     assert.strictEqual(await ev(() => $('cv').style.height), '');
   });
+  await test('20. mes frais : la case de chaque paire change le lot, Lignes et Jour ; vide = valeur supposée', async () => {
+    await ev(() => tabTo('fr'));
+    assert.strictEqual(await ev(() => document.querySelectorAll('#fr_tout input').length), await ev(() => PAIRS.length));
+    const saisir = (s, v) => p.evaluate(([s, v]) => { const i = document.querySelector('#fr_tout label[data-s="' + s + '"] input'); i.focus(); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }, [s, v]);
+    const lire = () => ev(() => { const avant = S.pair, f = s => PAIRS.find(p => p.s === s); S.pair = f('EUR/USD'); $('pl_bal').value = 1000; $('pl_risk').value = 1;
+      const o = { lot: planCalc({ side: 'long', entry: 1.14, sl: 1.1388, tp: 1.1424 }).size, frais: axCost(S.pair).cost(1.14), lg: lgFrais(S.pair, 1.14), jr: jrM(f('BTC/USDT'), 60000).frais, gbp: axCost(f('GBP/USD')).cost(1.3) }; S.pair = avant; return o; });
+    const a = await lire();
+    await saisir('EUR/USD', '3,5'); await saisir('BTC/USDT', '0,2');
+    const b = await lire();
+    assert.ok(Math.abs(b.frais - .00035) < 1e-12); assert.strictEqual(a.lot, '0.07 lot'); assert.strictEqual(b.lot, '0.06 lot');
+    assert.ok(Math.abs(b.lg - .00035 / 1.14) < 1e-12); assert.ok(Math.abs(b.jr - .0022) < 1e-12); assert.strictEqual(b.gbp, a.gbp);
+    assert.strictEqual(await ev(() => JSON.parse(localStorage.getItem('rob')).cost['EUR/USD']), 3.5);
+    await saisir('EUR/USD', 'abc'); assert.strictEqual(await ev(() => S.rb.cost['EUR/USD']), 3.5);
+    await saisir('EUR/USD', '19'); assert.ok((await ev(() => document.querySelector('#fr_tout label[data-s="EUR/USD"] .fr_m').textContent)).startsWith('⚠'));
+    await saisir('EUR/USD', ''); await saisir('BTC/USDT', '');
+    assert.deepStrictEqual(await lire(), a);
+  });
   await test('export et onglets : aucune erreur, rien de retiré', async () => {
     const t = await ev(() => aiCopyText().t), j = JSON.parse(t.slice(t.indexOf('{"paire"')));
     assert.ok(j.ichimoku && j.decision_site.decision === 'ATTENDRE' && j.dernieres_bougies.length === 100);

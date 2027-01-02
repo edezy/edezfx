@@ -94,7 +94,7 @@ form.ev label{display:flex;flex-direction:column;gap:3px}form.ev label.full{grid
 .btg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.btg div{border:1px solid var(--line);border-radius:6px;padding:6px 8px}.btg small{display:block;color:var(--mute);font-size:10px}.btg b{font:600 14px var(--hs)}
 .rbsig{border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:#fff}.rbsig b{font:700 18px var(--hs)}.rbsig span{font:500 12px var(--mono)}.rbsig.buy{background:var(--up)}.rbsig.sell{background:var(--down)}
 .rbv{font-size:13px;font-weight:600;padding:8px 10px;border-radius:6px;background:var(--panel2)}.rbv.up{color:var(--up)}.rbv.dn{color:var(--down)}
-#rb_cost{margin-left:auto}#rb .rsr #rb_rule{width:auto;max-width:62%}
+#rb_cost{margin-left:auto}#fr label[data-s]{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}#fr label[hidden],#fr .fr_g[hidden]{display:none}#fr label small{display:block}#fr label input{width:90px;flex:none;font-size:16px;text-align:right}#fr_q{width:100%;font-size:16px}#rb .rsr #rb_rule{width:auto;max-width:62%}
 #bt_eq{width:100%;display:block;margin-top:8px}
 .btl{display:flex;flex-direction:column;max-height:260px;overflow:auto}.btl button{display:grid;grid-template-columns:auto 1fr auto;gap:0 8px;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 2px;text-align:left;cursor:pointer;font:12px var(--mono);color:var(--fg)}.btl button:hover{background:var(--panel2)}.btl em{font-style:normal}.btl small{grid-column:1/-1;color:var(--mute)}
 #mac_tab{display:flex;flex-direction:column;gap:4px}.mrow{display:grid;grid-template-columns:34px repeat(4,minmax(0,1fr)) 46px;gap:4px;align-items:center;font-size:12px}.mrow input{width:100%;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:3px 4px;font:11px var(--mono)}.mrow em{font-style:normal;font:11px var(--mono);text-align:right}
@@ -236,7 +236,7 @@ form.ev{align-items:end}
   <canvas id="cv"></canvas>
  </main>
  <aside class="panel" id="rightp">
-  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="rb">Robot</button><button data-p="cx">Contexte</button><button data-p="p8">IA</button><button data-p="pk">Décision</button><button data-p="pt">Tendance</button><button data-p="p3">Position</button><button data-p="p4">Indicateur</button><button data-p="lgp">Lignes</button><button data-p="jrp">Jour</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button><button data-p="ct">Contrôle</button></div>
+  <div class="tabs"><button class="on" data-p="p1">Analyse</button><button data-p="rb">Robot</button><button data-p="cx">Contexte</button><button data-p="p8">IA</button><button data-p="pk">Décision</button><button data-p="pt">Tendance</button><button data-p="p3">Position</button><button data-p="fr">Frais</button><button data-p="p4">Indicateur</button><button data-p="lgp">Lignes</button><button data-p="jrp">Jour</button><button data-p="p6">Moteurs</button><button data-p="p7">Replay</button><button data-p="p5">Backtest</button><button data-p="pj">Journal</button><button data-p="pa">Alertes</button><button data-p="p2">Actualités</button><button data-p="ct">Contrôle</button></div>
   <section class="pane on" id="p1">
    <div class="verdict" id="verdict"></div>
    <div class="rows" id="rows"></div>
@@ -3957,7 +3957,10 @@ var LG_VAL={
  'ETH/USDT':{'1D':{v:1,p:'2018-2020',n:17,g:59,R:2.03,cr:3,s:2,w:'essayée sur 2018-2020 seulement, des années très favorables'},'4h':{v:1,p:'2017-2020',n:79,g:38,R:1.63,cr:8,s:7,w:'essayée sur 2017-2020 seulement'},'1h':{v:1,p:'2017-2020',n:386,g:30,R:.35,cr:17,s:10,w:'essayée sur 2017-2020 seulement'}}};
 const LG_UT={'1m':'M1','5m':'M5','15m':'M15','1h':'H1','4h':'H4','1D':'jour'};
 const LG_MARCHES=[['BTC/USDT','1D'],['BTC/USDT','4h'],['BTC/USDT','1h'],['XAU/USD','1D'],['XAU/USD','4h'],['XAU/USD','1h'],['ETH/USDT','1D'],['ETH/USDT','4h'],['ETH/USDT','1h']];
-const lgFrais=p=>p.bin?.0015:/^(EUR\/USD|GBP\/USD|USD\/JPY|AUD\/USD|USD\/CAD|USD\/CHF)$/.test(p.s)?.00012:.0002;
+/* Vos frais (onglet Frais) s'ils sont saisis, sinon la valeur des essais. Résultat en part du prix. */
+const monFrais=p=>!!S.rb&&typeof S.rb.cost[p.s]==='number';
+const lgFrais=(p,px)=>monFrais(p)&&px>0?axCost(p).cost(px)/px:lgFraisDef(p);
+const lgFraisDef=p=>p.bin?.0015:/^(EUR\/USD|GBP\/USD|USD\/JPY|AUD\/USD|USD\/CAD|USD\/CHF)$/.test(p.s)?.00012:.0002;
 const lgR=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',')+' R';
 function lgVerdict(p,tf){const x=(LG_VAL[p.s]||{})[tf];if(x)return x;
  if(tf==='1m'||tf==='5m'||tf==='15m')return{v:0,w:'sur les petites unités de temps (M1, M5, M15), les frais mangent le gain : essais perdants'};
@@ -3987,7 +3990,7 @@ function lgSuivre(C,A,e,i,frais){const d=e.d,N=C.length,nc=A.length,E=i+1<N?C[i+
  if(t.x!=null)t.r=d*(t.x-E)/risk-t.cout;else t.rv=d*(C[N-1].c-E)/risk-t.cout;
  return t}
 /* Comme dans les essais : un signal reçu pendant une position ouverte est ignoré. */
-function lgTrades(C,R,p){const out=[],frais=lgFrais(p);let busy=-1;
+function lgTrades(C,R,p){const out=[],frais=lgFrais(p,C.length?C[C.length-1].c:0);let busy=-1;
  for(const s of R.sig){if(s.e.i<=busy){out.push({e:s.e,note:s.note,ignore:true});continue}
   const t=lgSuivre(C,R.atr,{d:s.e.dir,y:s.e.y,a:s.e.atr},s.e.i,frais);
   if(t.refus){out.push({e:s.e,note:s.note,refus:true});continue}
@@ -4033,7 +4036,7 @@ async function sigLgRes(e){const p=mxPair(e.s),tfs=TFS[e.tf],now=Date.now()/1000
  if(i<0){if(bars.length&&bars[0].t>e.t)e.na=1;return}
  let nc=bars.length;while(nc&&bars[nc-1].t+tfs>now)nc--;
  const A=TLE.atrArr(bars.map(b=>b.h),bars.map(b=>b.l),bars.map(b=>b.c),14);
- const t=lgSuivre(bars,A.subarray(0,nc),{d:e.d,y:e.y,a:e.a},i,lgFrais(p));if(t.refus){e.na=1;return}
+ const t=lgSuivre(bars,A.subarray(0,nc),{d:e.d,y:e.y,a:e.a},i,lgFrais(p,bars[bars.length-1].c));if(t.refus){e.na=1;return}
  e.e=t.e;e.sl=t.sl0;e.dist=t.risk;e.cost=t.cout;
  if(t.x!=null){e.r=+t.r.toFixed(3);e.x=t.x;e.tx=bars[t.j].t}else e.now=t.sl}
 /* ---------- Onglet Lignes ---------- */
@@ -4049,7 +4052,7 @@ function lgPlan(p,t,px){const f=v=>fmt(v,p.d),cap=Math.max(0,jRisk().eq),risque=
  h+=row('Objectif','<small>pas d\'objectif fixe : on sort au stop suiveur, ou après '+LG_HOLD+' bougies</small>','–');
  if(/(\/USD|\/USDT)$/.test(p.s)&&risque>0){const q=risque/t.risk,xa=p.s==='XAU/USD';
   const v=x=>x.toFixed(2).replace('.',','),mini=xa&&q<1;
-  h+=row('Quantité','<small>pour perdre au plus '+v(risque)+' $ ('+String(LG.risk).replace('.',',')+' % de '+cap.toFixed(0)+' $, réglable plus bas) ; frais estimés '+v(q*t.e*lgFrais(p))+' $</small>',xa?(mini?'trop petite':(q/100).toFixed(2).replace('.',',')+' lot'):(q>=100?q.toFixed(0):q.toPrecision(3)).replace('.',',')+' '+p.s.split('/')[0],mini?'dn':'');
+  h+=row('Quantité','<small>pour perdre au plus '+v(risque)+' $ ('+String(LG.risk).replace('.',',')+' % de '+cap.toFixed(0)+' $, réglable plus bas) ; frais estimés '+v(q*t.e*lgFrais(p,t.e))+' $</small>',xa?(mini?'trop petite':(q/100).toFixed(2).replace('.',',')+' lot'):(q>=100?q.toFixed(0):q.toPrecision(3)).replace('.',',')+' '+p.s.split('/')[0],mini?'dn':'');
   if(mini)h+='<p class="note" style="color:var(--down)"><b>Capital trop petit pour ce trade.</b> Le plus petit lot chez la plupart des courtiers (0,01 lot, 1 once) risquerait '+v(t.risk)+' $, soit '+(t.risk/cap*100).toFixed(0)+' % du capital. Ne le prenez pas, sauf compte « cent » ou micro-lots.</p>';
   else if(p.bin&&q*t.e>cap)h+='<p class="note" style="color:var(--down)">Cette quantité coûte '+v(q*t.e)+' $, plus que votre capital : réduisez-la.</p>'}
  if(p.bin&&t.d<0)h+='<p class="note">Vente : au comptant sur Binance, on ne vend que ce qu\'on possède. Sinon il faut les contrats à terme ou un courtier CFD, plus risqués.</p>';
@@ -4142,6 +4145,7 @@ const JR_M={
  'XAU/USD':{stop:1,fin:21,frais:.0002,v:2,w:'gain faible, mais présent sur toutes les périodes essayées',p:'2016-2026',n:917,g:46,R:.030},
  'ETH/USDT':{stop:.6,fin:23,frais:.001,v:1,w:'essayée sur 2017-2020 seulement, des années très favorables',p:'2017-2020',n:342,g:56,R:.35}};
 const JR_ESSAIS=[['Bitcoin','2022-2026','609','43 %',.074,20,11],['Bitcoin','2015-2021','761','52 %',.274,13,8],['Or','2016-2026','917','46 %',.030,18,8],['Or','2004-2015','981','51 %',.058,19,10],['Or (2e source)','2019-2022','277','46 %',.019,9,7],['Ether','2017-2020','342','56 %',.351,7,5]];
+const jrM=(p,px)=>{const m=JR_M[p.s];return m&&monFrais(p)&&px>0?{...m,frais:axCost(p).cost(px)/px}:m};
 function jrVerdict(p){const m=JR_M[p.s];if(m)return m;
  if(!p.bin&&!p.cat&&!/^XA/.test(p.s))return{v:0,w:'sur le forex (11 paires essayées), cette règle ne gagne pas'};
  return{v:-1,w:'ce marché n\'a pas été essayé'}}
@@ -4180,7 +4184,7 @@ async function jrLoad(p,maxAge){const s=p.s,x=JR.d[s],age=Date.now()-(x?x.at:0);
    catch(e){JR.d[s]={err:String(e.message||e).slice(0,80),at:Date.now(),C:x&&x.C}}
    finally{delete JR.wait[s]}return JR.d[s]})();
  return JR.wait[s]}
-function jrEtat(p){const x=JR.d[p.s];return x&&x.C?jrCalc(x.C,JR_M[p.s],jrAuj(),jrNow(),!p.bin):null}
+function jrEtat(p){const x=JR.d[p.s];return x&&x.C?jrCalc(x.C,jrM(p,x.C.at(-1).c),jrAuj(),jrNow(),!p.bin):null}
 /* ---------- Historique des signaux et alerte ---------- */
 function jrNoter(p,r){const k=['jr',p.s,r.k].join('|');if(SIG.log.some(x=>x.k===k))return false;
  sigAdd({k,src:'jr',s:p.s,tf:'jour',d:1,t:r.t,e:r.e,sl:r.sl,tp:null,dist:r.risk,cost:r.cout,fin:r.finT});return true}
@@ -4201,7 +4205,7 @@ function jrBandeau(p){const V=jrVerdict(p),st=V.n?V.n+' trades essayés ('+V.p+'
  return'<div class="lgv '+x[0]+'"><b>'+esc(x[1])+'</b>'+esc(x[2].charAt(0).toUpperCase()+x[2].slice(1))+'</div>'}
 function jrQte(p,r){const cap=Math.max(0,jRisk().eq),risque=cap*LG.risk/100;if(!(risque>0)||!(r.risk>0)||!/(\/USD|\/USDT)$/.test(p.s))return'';
  const v=x=>x.toFixed(2).replace('.',','),q=risque/r.risk,xa=p.s==='XAU/USD',mini=xa&&q<1,E=r.e??r.up;
- let h=row('Quantité','<small>pour perdre au plus '+v(risque)+'\u00a0$ ('+String(LG.risk).replace('.',',')+'\u00a0% de '+cap.toFixed(0)+'\u00a0$)\u00a0; frais estimés '+v(q*E*JR_M[p.s].frais)+'\u00a0$</small>',xa?(mini?'trop petite':(q/100).toFixed(2).replace('.',',')+' lot'):(q>=100?q.toFixed(0):q.toPrecision(3)).replace('.',',')+' '+p.s.split('/')[0],mini?'dn':'');
+ let h=row('Quantité','<small>pour perdre au plus '+v(risque)+'\u00a0$ ('+String(LG.risk).replace('.',',')+'\u00a0% de '+cap.toFixed(0)+'\u00a0$)\u00a0; frais estimés '+v(q*E*jrM(p,E).frais)+'\u00a0$</small>',xa?(mini?'trop petite':(q/100).toFixed(2).replace('.',',')+' lot'):(q>=100?q.toFixed(0):q.toPrecision(3)).replace('.',',')+' '+p.s.split('/')[0],mini?'dn':'');
  if(mini)h+='<p class="note" style="color:var(--down)"><b>Capital trop petit pour l\'or.</b> Le plus petit lot (0,01) risquerait '+v(r.risk)+' $, soit '+(r.risk/cap*100).toFixed(0)+' % du capital. Ne le prenez pas, sauf compte « cent ».</p>';
  else if(p.bin&&q*E>cap)h+='<p class="note" style="color:var(--down)">Cette quantité coûte '+v(q*E)+' $, plus que votre capital : réduisez-la.</p>';
  return h}
@@ -4258,6 +4262,37 @@ function drawJR(E){if(!S.ind.jr||S.mode!=='live'||S.ready!==S.pair.s+'|'+S.tf)re
  const trait=(y,c,t)=>{const yy=Y(y);ctx.strokeStyle=ctx.fillStyle=c;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(x0,yy);ctx.lineTo(pW,yy);ctx.stroke();ctx.setLineDash([]);ctx.fillText(t+' '+fmt(y,p.d),x0+4,yy-4)};
  trait(r.e??r.up,col.acc,r.t!=null?'Entrée du jour':'Achat du jour');trait(r.sl,col.dn,'Stop du jour');ctx.restore()}
 /* Essai fabriqué pour le robot de contrôle : amplitude d'hier 10, ouverture 105, achat à 111, sortie à 115. */
+/* ---------- Mes frais : une case par paire, utilisée par tous les calculs du site ---------- */
+const frTexte=v=>String(v).replace('.',',');
+function frUnite(p){if(p.bin)return'en % du prix (le site ajoute 0,02 % de glissement)';const pas=pipSize(p);return p.cat?'en points':'en pips · 1 pip = '+frTexte(pas)}
+/* Rend '' si la saisie est acceptée, sinon le message à afficher. */
+function frEcrire(p,txt){const t=String(txt).trim().replace(/\s/g,'').replace(',','.');
+ if(t==='')delete S.rb.cost[p.s];else{const v=Number(t);if(!isFinite(v)||v<0)return'Écrivez un nombre, par exemple 1,9';S.rb.cost[p.s]=v}
+ rbSave();renderPlan();requestDraw();
+ if(p===S.pair){rbRender();if(S.rb.rule==='auto'&&S.mode==='live')axRun([p])}
+ return''}
+const frDoute=p=>monFrais(p)&&S.rb.cost[p.s]>rbCostDef(p)*5?'⚠ Très élevé. Vérifiez l\'unité : sur MT5, 12 points = 1,2 pip.':'';
+(function(){const s=document.createElement('section');s.className='pane';s.id='fr';
+ const ligne=(p,id)=>'<label class="rsr" data-s="'+p.s+'"><span><b>'+p.s+'</b><small class="fr_u">'+frUnite(p)+'</small><small class="fr_m dn"></small></span><input '+(id?'id="'+id+'" ':'')+'type="text" inputmode="decimal" autocomplete="off" aria-label="Frais '+p.s+'"></label>';
+ const groupes=[['Forex',p=>!p.bin&&!p.cat&&!/^XA/.test(p.s)],['Métaux',p=>/^XA/.test(p.s)],['Crypto',p=>!!p.bin],['Indices et pétrole',p=>!!p.cat]];
+ s.innerHTML='<div class="verdict" style="font-size:16px">Mes frais<small>ce que votre courtier prend par trade</small></div>'+
+  '<p class="note">Écrivez pour chaque paire le spread plus la commission (aller-retour). La case vide garde la valeur supposée, écrite en gris. Le site calcule avec vos chiffres et les garde sur cet appareil.</p>'+
+  '<div class="rows" style="gap:8px"><div class="ph" style="border:0;padding:0">Paire affichée</div><div id="fr_ici"></div>'+
+  '<input id="fr_q" type="search" placeholder="Chercher une paire" aria-label="Chercher une paire">'+
+  '<div id="fr_tout">'+groupes.map(([n,f])=>'<div class="fr_g"><div class="ph" style="border:0;padding:8px 0">'+n+'</div>'+PAIRS.filter(f).map(p=>ligne(p)).join('')+'</div>').join('')+'</div></div>';
+ $('p3').after(s);
+ let ici='';
+ const maj=()=>{if(ici!==S.pair.s){ici=S.pair.s;$('fr_ici').innerHTML=ligne(S.pair,'fr_paire')}
+  s.querySelectorAll('label[data-s]').forEach(l=>{const p=PAIRS.find(x=>x.s===l.dataset.s),i=l.querySelector('input');i.placeholder=frTexte(rbCostDef(p));
+   if(document.activeElement!==i){i.value=monFrais(p)?frTexte(S.rb.cost[p.s]):'';l.querySelector('.fr_m').textContent=frDoute(p)}})};
+ s.addEventListener('change',e=>{const l=e.target.closest('label[data-s]');if(!l)return;const p=PAIRS.find(x=>x.s===l.dataset.s),err=frEcrire(p,e.target.value);
+  if(err){l.querySelector('.fr_m').textContent=err;return}e.target.blur();maj()});
+ $('fr_q').oninput=()=>{const q=$('fr_q').value.trim().toUpperCase().replace('/','');
+  s.querySelectorAll('.fr_g').forEach(g=>{let n=0;g.querySelectorAll('label').forEach(l=>{const ok=l.dataset.s.replace('/','').includes(q);l.hidden=!ok;n+=ok});g.hidden=!n})};
+ document.querySelector('.tabs button[data-p="fr"]').addEventListener('click',maj);
+ setInterval(()=>{if(s.classList.contains('on')&&!document.hidden)maj()},1000);
+ const b=document.createElement('button');b.type='button';b.className='btn ghost';b.id='fr_aller';b.textContent='Mes frais par paire';b.onclick=()=>tabTo('fr');$('p3').appendChild(b);
+ maj()})();
 function jrSerieTest(){const C=[],j0=20000,b=(t,o,h,l,c)=>C.push({t,o,h,l,c,v:1});
  for(let d=0;d<3;d++)for(let i=0;i<96;i++){const t=(j0+d)*86400+i*900;
   if(d<2)b(t,105,i===10?110:105.5,i===20?100:104.5,105);
