@@ -89,6 +89,11 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
     assert.ok(Math.abs(parseFloat(r.btc.c.size) * (200 + r.btc.frais) - 10) < .05);
     assert.ok(r.robot.q > 0 && r.robot.perte <= r.robot.cash + 1e-9, JSON.stringify(r.robot));
   });
+  await test('15 bis. le risque affiché est celui du lot arrondi, jamais plus que le risque choisi', async () => {
+    const r = await ev(() => { const avant = S.pair; S.pair = PAIRS.find(p => p.s === 'EUR/USD'); $('pl_bal').value = 1000; $('pl_risk').value = 1;
+      const c = planCalc({ side: 'long', entry: 1.14, sl: 1.1388, tp: 1.1424 }); S.pair = avant; return c; });
+    assert.strictEqual(r.size, '0.07 lot'); assert.ok(Math.abs(r.perte - .07 * 1e5 * (.0012 + r.frais)) < 1e-6 && r.perte <= 10);
+  });
   await test('16. le blocage s\'appelle « Frais / ATR », pas « Spread / ATR »', async () => {
     assert.ok((await juger('{atr:5,spread:1.5}'))[0].startsWith('Frais / ATR = '));
   });
@@ -99,6 +104,23 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
         delete S.plan[S.pair.s];$('pl_bal').value=1000;S.pair=avant;renderPlan();return o})()`);
       assert.ok(m.includes('0,01'), tp + ' : ' + m);
     }
+  });
+  await test('18. vues : Propre par défaut, toutes les cases restent, « Mes choix » se garde', async () => {
+    const lire = () => ev(() => ({ vue: $('vue').value, clean: S.clean, on: VUE_K.filter(k => $('i_' + k).checked), cases: VUE_K.filter(k => $('i_' + k)).length }));
+    let r = await lire(); assert.deepStrictEqual([r.vue, r.clean, r.on.sort(), r.cases], ['propre', true, ['cd', 'lg'], 13]);
+    await p.selectOption('#vue', 'tout'); assert.strictEqual((await lire()).on.length, 13);
+    await p.selectOption('#vue', 'analyse'); assert.ok((await lire()).on.includes('ich'));
+    await ev(() => { const e = $('i_ema'); e.checked = true; e.dispatchEvent(new Event('change')); });
+    r = await lire(); assert.strictEqual(r.vue, 'perso'); assert.ok(r.on.includes('ema') && !r.clean);
+    await p.selectOption('#vue', 'propre'); await p.selectOption('#vue', 'perso'); assert.ok((await lire()).on.includes('ema'));
+    await ev(() => { localStorage.removeItem('ind'); vueAppliquer('propre'); });
+  });
+  await test('19. téléphone : le graphique tient en entier dans l\'écran', async () => {
+    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(600);
+    const r = await ev(() => { scrollTo(0, 0); const b = $('cv').getBoundingClientRect(); return { bas: b.bottom, h: b.height, vh: innerHeight }; });
+    assert.ok(r.bas <= r.vh && r.h >= 300, JSON.stringify(r));
+    await p.setViewportSize({ width: 1280, height: 720 }); await p.waitForTimeout(600);
+    assert.strictEqual(await ev(() => $('cv').style.height), '');
   });
   await test('export et onglets : aucune erreur, rien de retiré', async () => {
     const t = await ev(() => aiCopyText().t), j = JSON.parse(t.slice(t.indexOf('{"paire"')));

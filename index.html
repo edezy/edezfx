@@ -220,6 +220,7 @@ form.ev{align-items:end}
    <label class="chk"><input type="checkbox" id="i_cd" checked>Compte à rebours</label>
   </div>
   <div class="tools" style="gap:4px">
+   <select class="tool" id="vue" aria-label="Vue du graphique" title="Choisir ce qui est dessiné sur le graphique"><option value="propre">Vue : Propre</option><option value="analyse">Vue : Analyse</option><option value="tout">Vue : Tout</option><option value="perso">Vue : Mes choix</option></select>
    <button class="tool" id="t_h" title="Ligne de support ou de résistance">― Support / Résistance</button>
    <button class="tool" id="t_z">▭ Zone</button>
    <button class="tool" id="t_t">⟋ Tendance</button>
@@ -1038,17 +1039,17 @@ function planSur(pl,C,s){const N=C.length,r={state:'wait',ie:-1,fe:-1};const lon
   if(sl){r.state='loss';r.fe=j;break}if(tp){r.state='win';r.fe=j;break}r.fe=j}
  return r}
 function planCalc(pl){const long=pl.side==='long',nt=pl.tp==null,ds=Math.abs(pl.entry-pl.sl),dt=nt?0:Math.abs(pl.tp-pl.entry),rr=ds?dt/ds:0,pip=pipSize(S.pair),sym=S.pair.s;
- const bal=Math.max(0,+$('pl_bal').value||0),rp=Math.max(0,+$('pl_risk').value||0),risk=bal*rp/100;let size='',lots=null,frais=0;
+ const bal=Math.max(0,+$('pl_bal').value||0),rp=Math.max(0,+$('pl_risk').value||0),risk=bal*rp/100;let size='',lots=null,frais=0,perte=risk;
  /* La perte au stop comprend le spread, la commission et le glissement : la taille est calculée sur le tout. */
  try{frais=axCost(S.pair).cost(pl.entry)||0}catch(e){}const dsf=ds+frais;
  if(S.pair.bin){const u=ds?risk/dsf:0;size=u.toFixed(sym.startsWith('BTC')?4:3)+' '+sym.split('/')[0]}
- else{const x=pertePar1Lot(S.pair,dsf,pl.entry);lots=x&&ds?Math.floor(risk/x*100)/100:0;size=x==null?'taux de change réel inconnu':lots.toFixed(2)+' lot'}
- return{long,nt,ds,dt,rr,pip,risk,size,frais,dsf,ok:long?(pl.sl<pl.entry&&(nt||pl.tp>pl.entry)):(pl.sl>pl.entry&&(nt||pl.tp<pl.entry))}}
+ else{const x=pertePar1Lot(S.pair,dsf,pl.entry);lots=x&&ds?Math.floor(risk/x*100)/100:0;size=x==null?'taux de change réel inconnu':lots.toFixed(2)+' lot';if(lots>0)perte=lots*x}
+ return{long,nt,ds,dt,rr,pip,risk,perte,size,frais,dsf,ok:long?(pl.sl<pl.entry&&(nt||pl.tp>pl.entry)):(pl.sl>pl.entry&&(nt||pl.tp<pl.entry))}}
 function renderPlan(){const pl=S.plan[S.pair.s],box=$('pl_box');$('pl_none').hidden=!!pl;box.hidden=!pl;if(!pl)return;
  const d=pd(),c=planCalc(pl),ae=document.activeElement;
  $('pl_side').innerHTML=`<span class="${c.long?'up':'dn'}">${c.long?'ACHAT':'VENTE'} ${S.pair.s}</span><small>${c.nt?'stop suiveur':'RR 1:'+c.rr.toFixed(2)}</small>`;
  [['pl_e','entry'],['pl_s','sl'],['pl_t','tp']].forEach(([id,k])=>{const el=$(id);if(ae!==el)el.value=fmt(pl[k],d)});
- $('pl_rows').innerHTML=row('Stop loss','Distance',ecart(c.ds,c.pip,1)+'','dn')+(c.nt?row('Take profit','Aucun objectif : le stop suit le prix','suiveur'):row('Take profit','Distance',ecart(c.dt,c.pip,1)+'','up'))+row('Risque','Perte si le stop est touché, frais compris','−'+c.risk.toFixed(2)+' $','dn')+(c.nt?'':row('Gain visé','Si le take profit est touché, frais déduits',(c.dt>=c.frais?'+':'−')+(c.dsf?c.risk*Math.abs(c.dt-c.frais)/c.dsf:0).toFixed(2)+' $',c.dt>c.frais?'up':'dn'))+row('Taille de position',(pl.bot?'selon Capital et Risque ci-dessus':'Pour respecter le risque')+', frais de '+ecart(c.frais,c.pip,1)+' compris',c.size);
+ $('pl_rows').innerHTML=row('Stop loss','Distance',ecart(c.ds,c.pip,1)+'','dn')+(c.nt?row('Take profit','Aucun objectif : le stop suit le prix','suiveur'):row('Take profit','Distance',ecart(c.dt,c.pip,1)+'','up'))+row('Risque','Perte si le stop est touché, frais compris','−'+c.perte.toFixed(2)+' $','dn')+(c.nt?'':row('Gain visé','Si le take profit est touché, frais déduits',(c.dt>=c.frais?'+':'−')+(c.dsf?c.perte*Math.abs(c.dt-c.frais)/c.dsf:0).toFixed(2)+' $',c.dt>c.frais?'up':'dn'))+row('Taille de position',(pl.bot?'selon Capital et Risque ci-dessus':'Pour respecter le risque')+', frais de '+ecart(c.frais,c.pip,1)+' compris',c.size);
  if(pl.bot){const same=pl.entry===pl.bot.e&&pl.sl===pl.bot.sl;$('pl_rows').innerHTML+=pl.bot.q&&same?row('Taille du robot','celle à prendre (capital du Journal) ; risque '+pl.bot.r.toFixed(2)+' $',pl.bot.q,'up'):row('Taille du robot',pl.bot.q?'plan modifié : sa taille ne vaut plus':'signal refusé ou fictif : ne pas prendre','aucune','dn')}
  {const o=planOut(pl),el=$('pl_res');if(el){el.textContent=c.nt?'Statut : plan à stop suiveur, sans objectif (le robot le suit dans l\'onglet Robot)':pl.w&&pl.w.st==='off'?'Statut : ANNULÉ — '+pl.w.why:pl.w&&pl.w.st==='wait'?'Statut : en attente des conditions, valable jusqu\'au '+jjhh(pl.w.exp)+'. Surveillé quand le site affiche '+S.pair.s+' '+tfNom(pl.w.tf)+'.'+(pl.w.note?' Dernière fois : '+pl.w.note+'.':''):o.unk?'Statut : à vérifier — affichez le graphique '+tfNom(planTf(pl))+' (prix pas encore chargés)':o.state==='wait'?'Statut : en attente (le prix n\'a pas encore touché l\'entrée)':o.state==='run'?'Statut : en cours (entrée touchée)':o.state==='win'?'Statut : GAGNÉ — TP atteint (+'+ecart(c.dt,c.pip,1)+')':'Statut : PERDU — SL touché (−'+ecart(c.ds,c.pip,1)+')'}}
  $('pl_msg').textContent=c.ok?(c.risk>0?'':'Saisissez un capital et un risque supérieurs à 0 pour calculer la taille.'):'Le stop loss ou le take profit est du mauvais côté de l\'entrée.'}
@@ -1056,7 +1057,7 @@ function renderPlan(){const pl=S.plan[S.pair.s],box=$('pl_box');$('pl_none').hid
 ['pl_bal','pl_risk'].forEach(id=>$(id).oninput=()=>{save('risk',{b:+$('pl_bal').value,r:+$('pl_risk').value});renderPlan()});
 $('pl_del').onclick=()=>{const o=S.plan[S.pair.s];if(o)delPlan(o)};
 $('pl_copy').onclick=async()=>{const pl=S.plan[S.pair.s];if(!pl)return;const c=planCalc(pl),d=pd(),sym=S.pair.s.replace('/','');
- const txt=`${c.long?'ACHAT':'VENTE'} ${sym} | Entrée ${fmt(pl.entry,d)} | SL ${fmt(pl.sl,d)} | TP ${c.nt?'aucun (stop suiveur)':fmt(pl.tp,d)+' | RR 1:'+c.rr.toFixed(2)} | ${pl.bot&&pl.bot.q&&pl.entry===pl.bot.e&&pl.sl===pl.bot.sl?'Taille '+pl.bot.q+' | Risque '+pl.bot.r.toFixed(2)+' $':'Taille '+c.size+' | Risque '+c.risk.toFixed(2)+' $'}`;
+ const txt=`${c.long?'ACHAT':'VENTE'} ${sym} | Entrée ${fmt(pl.entry,d)} | SL ${fmt(pl.sl,d)} | TP ${c.nt?'aucun (stop suiveur)':fmt(pl.tp,d)+' | RR 1:'+c.rr.toFixed(2)} | ${pl.bot&&pl.bot.q&&pl.entry===pl.bot.e&&pl.sl===pl.bot.sl?'Taille '+pl.bot.q+' | Risque '+pl.bot.r.toFixed(2)+' $':'Taille '+c.size+' | Risque '+c.perte.toFixed(2)+' $'}`;
  try{await navigator.clipboard.writeText(txt);$('pl_msg').textContent='Copié : '+txt}catch(e){$('pl_msg').textContent=txt}};
 /* ---------- Analyse automatique ---------- */
 function row(label,sub,val,cls){return`<div class="row"><span><b>${label}</b>${sub}</span><em class="${cls||''}">${val}</em></div>`}
@@ -1251,23 +1252,24 @@ function drawRS(e){
  const {ctx,X,Y,pW,mH,lo,hi,col,N,d,R}=e,o=S.rs,C=S.candles;if(!R||!o.on)return;
  const live=S.mode!=='csv';ctx.font='10px '+css('--mono');ctx.textBaseline='alphabetic';
  /* boîtes TK-Range */
- if(o.tkr)R.boxes.forEach(b=>{if(b.b<lo-1||b.a>hi+1)return;const x1=X(b.a)-e.bw/2,x2=X(b.b)+e.bw/2,y1=Y(b.hi),y2=Y(b.lo);
+ if(o.tkr&&!S.clean)R.boxes.forEach(b=>{if(b.b<lo-1||b.a>hi+1)return;const x1=X(b.a)-e.bw/2,x2=X(b.b)+e.bw/2,y1=Y(b.hi),y2=Y(b.lo);
   ctx.globalAlpha=.12;ctx.fillStyle=b.dir>0?col.up:b.dir<0?col.dn:col.mute;ctx.fillRect(x1,y1,x2-x1,y2-y1);ctx.globalAlpha=.6;ctx.strokeStyle=ctx.fillStyle;ctx.strokeRect(x1,y1,x2-x1,y2-y1);ctx.globalAlpha=1;
   ctx.fillStyle=col.mute;ctx.fillText('Range'+(b.dir>0?' ↑':b.dir<0?' ↓':''),x1+3,y1-3)});
  /* zones support / résistance */
- let Z=R.zones;if(o.sr&&o.srShow!=='all'){const px=C[N-1].c,act=Z.filter(z=>z.end==null).map(z=>({z,m:(z.lo+z.hi)/2}));
-  const keep=new Set([...act.filter(a=>a.m>=px).sort((a,b)=>a.m-b.m).slice(0,3),...act.filter(a=>a.m<px).sort((a,b)=>b.m-a.m).slice(0,3)].map(a=>a.z));Z=Z.filter(z=>z.end!=null||keep.has(z))}
+ let Z=R.zones;if(o.sr&&(o.srShow!=='all'||S.clean)){const nb=S.clean?2:3;const px=C[N-1].c,act=Z.filter(z=>z.end==null).map(z=>({z,m:(z.lo+z.hi)/2}));
+  const keep=new Set([...act.filter(a=>a.m>=px).sort((a,b)=>a.m-b.m).slice(0,nb),...act.filter(a=>a.m<px).sort((a,b)=>b.m-a.m).slice(0,nb)].map(a=>a.z));Z=Z.filter(z=>(z.end!=null&&!S.clean)||keep.has(z))}
  if(o.sr)Z.forEach(z=>{const end=z.end==null?N-1+60:z.end;if(end<lo||z.a>hi)return;const x1=Math.max(X(z.a),0),x2=z.end==null?pW:Math.min(X(z.end),pW),c=z.s>0?col.up:col.dn,y1=Y(z.hi),y2=Y(z.lo);
   ctx.globalAlpha=z.end==null?1:.35;
   if(z.hi-z.lo>0){ctx.globalAlpha*=.16;ctx.fillStyle=c;ctx.fillRect(x1,y1,x2-x1,Math.max(1,y2-y1));ctx.globalAlpha=z.end==null?1:.35}
   ctx.strokeStyle=c;ctx.setLineDash(z.end==null?[]:[2,3]);ctx.beginPath();const ya=z.s>0?y1:y2;ctx.moveTo(x1,Math.round(ya)+.5);ctx.lineTo(x2,Math.round(ya)+.5);ctx.stroke();ctx.setLineDash([]);
   if(z.end==null){ctx.fillStyle=c;ctx.fillText((z.s>0?'S':'R')+(z.rt?' ×'+z.rt:'')+(z.fl?' ⇄':''),x1+3,ya+(z.s>0?11:-3))}ctx.globalAlpha=1});
  /* marqueurs de signal */
- if(o.sig){const ar=Math.max(4,Math.min(7,e.bw*.5));for(let i=lo;i<=hi;i++){const s=R.sig[i];if(!s||R.reg[i]===R.reg[i-1])continue;const x=X(i),prov=live&&i===N-1,a=R.a14[i]||0;
+ if(o.sig&&!S.clean){const ar=Math.max(4,Math.min(7,e.bw*.5));for(let i=lo;i<=hi;i++){const s=R.sig[i];if(!s||R.reg[i]===R.reg[i-1])continue;const x=X(i),prov=live&&i===N-1,a=R.a14[i]||0;
    ctx.fillStyle=ctx.strokeStyle=s>0?col.up:col.dn;ctx.beginPath();
    if(s>0){const y=Y(C[i].l-a*.6);ctx.moveTo(x,y-ar*1.6);ctx.lineTo(x-ar,y+ar*.4);ctx.lineTo(x+ar,y+ar*.4)}else{const y=Y(C[i].h+a*.6);ctx.moveTo(x,y+ar*1.6);ctx.lineTo(x-ar,y-ar*.4);ctx.lineTo(x+ar,y-ar*.4)}
    ctx.closePath();prov?ctx.stroke():ctx.fill()}}
  /* vagues */
+ if(S.clean)return;
  if(o.wave&&R.wave){const pts=R.wave.pts;ctx.strokeStyle=col.acc;ctx.lineWidth=1.6;ctx.beginPath();pts.forEach((p,k)=>k?ctx.lineTo(X(p.i),Y(p.p)):ctx.moveTo(X(p.i),Y(p.p)));ctx.stroke();ctx.lineWidth=1;
   ctx.fillStyle=col.acc;pts.forEach((p,k)=>ctx.fillText('ABCDE'[k],X(p.i)-3,Y(p.p)+(p.t==='H'?-6:14)));
   const l=pts[pts.length-1];ctx.font='bold 11px '+css('--mono');ctx.fillText('Vague '+R.wave.t,Math.min(X(l.i)+8,pW-70),Y(l.p)+(l.t==='H'?-18:26));ctx.font='10px '+css('--mono')}
@@ -1677,7 +1679,7 @@ function renderEng(){const box=$('eng_out'),r=S.eng.res;if(!r){box.innerHTML='<p
    +row('Objectif 2','Prochaine zone ou pivot (ratio 1:'+p.rr2.toFixed(1)+')',f(p.tp2)+pp(p.tp2),'up')
    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" id="eng_plan">Envoyer vers Position</button></div>'}
  else h+='<p class="note">Aucun niveau proposé : '+(r.raisons.length?'voir les raisons d\'attendre ci-dessus.':'les moteurs ne s\'accordent pas assez.')+' Attendre est une décision valable.</p>';
- const hi=r.hist;h+='<div class="ph" style="padding:8px 0;border:0">Fiabilité passée de la règle technique</div>'+(hi?row('Sur '+hi.bars+' bougies de '+S.tf,hi.n+' trades · stop 1,5 ATR, objectif 2R, spread inclus',(hi.wr*100).toFixed(0)+' % gagnants')+row('Espérance par trade','Positive = la règle a gagné de l\'argent dans le passé',hi.exp.toFixed(2)+' R',hi.exp>0?'up':'dn')+row('Facteur de profit','Plus de 1 = gains supérieurs aux pertes',isFinite(hi.pf)?hi.pf.toFixed(2):'∞',hi.pf>=1?'up':'dn')+(hi.n<30?'<p class="note">Moins de 30 trades : échantillon trop faible pour s\'y fier.</p>':'')+(S.mode==='sim'?'<p class="note" style="color:var(--accent)">Données simulées : cette fiabilité ne veut rien dire.</p>':''):'<p class="note">Pas assez de trades pour mesurer.</p>');
+ const hi=r.hist;h+='<div class="ph" style="padding:8px 0;border:0">Fiabilité passée de la règle technique</div>'+(hi?row('Sur '+hi.bars+' bougies de '+S.tf,hi.n+' trades · stop 1,5 ATR, objectif 2R, frais inclus',(hi.wr*100).toFixed(0)+' % gagnants')+row('Espérance par trade','Positive = la règle a gagné de l\'argent dans le passé',hi.exp.toFixed(2)+' R',hi.exp>0?'up':'dn')+row('Facteur de profit','Plus de 1 = gains supérieurs aux pertes',isFinite(hi.pf)?hi.pf.toFixed(2):'∞',hi.pf>=1?'up':'dn')+(hi.n<30?'<p class="note">Moins de 30 trades : échantillon trop faible pour s\'y fier.</p>':'')+(S.mode==='sim'?'<p class="note" style="color:var(--accent)">Données simulées : cette fiabilité ne veut rien dire.</p>':''):'<p class="note">Pas assez de trades pour mesurer.</p>');
  h+='<div class="ph" style="padding:8px 0;border:0">Détails techniques</div>'+row('Prix / EMA 20 / 50 / 200','',fmt(r.c,d)+' / '+fmt(r.e20,d)+' / '+fmt(r.e50,d)+' / '+fmt(r.e200,d))+row('RSI 14 · ATR 14','',fmt(r.rs,1)+' · '+fmt(r.atr,d))+row('Force de tendance (ADX)','Sous 20 : le score est réduit',fmt(r.R.adx[S.candles.length-1],1));
  box.innerHTML=h;const b=$('eng_plan');if(b)b.onclick=()=>{const p=r.plan;addPlan({side:p.dir>0?'long':'short',t:S.candles[S.candles.length-1].t,entry:p.entry,sl:p.sl,tp:p.tp2});save('plan',S.plan);renderPlan();requestDraw();tabTo('p3')}}
 function engRun(){S.eng.res=engAnalyze();renderEng();renderMac()}
@@ -2369,6 +2371,22 @@ function drawCountdown(ctx,E){const {C,yl,pW,axW,col}=E,t=cdText(C);if(t==null)r
  keys.forEach(k=>{const el=document.getElementById('i_'+k);if(!el)return;if(typeof sv[k]==='number')el.checked=!!sv[k];S.ind[k]=el.checked?1:0;
   el.addEventListener('change',()=>{try{const o={};keys.forEach(q=>{const e=document.getElementById('i_'+q);if(e)o[q]=e.checked?1:0});localStorage.setItem('ind',JSON.stringify(o))}catch(e){}})});
  setInterval(()=>{if(S.ind.cd&&!document.hidden)requestDraw()},1000);requestDraw()})();
+/* ---------- Vues du graphique : Propre (par défaut), Analyse, Tout, Mes choix. Rien n'est supprimé. ---------- */
+const VUE_K=['ich','vp','tpo','ema','bb','rsi','vol','ses','dlt','fvg','cd','lg','jr'];
+const VUES={propre:['cd','lg'],analyse:['ich','vp','vol','ses','fvg','cd','lg','jr'],tout:VUE_K};
+function vueAppliquer(v){if(!VUES[v]&&v!=='perso')v='propre';S.vue=v;S.clean=v==='propre';
+ let mien=null;if(v==='perso')try{mien=JSON.parse(localStorage.getItem('ind')||'null')}catch(e){}
+ VUE_K.forEach(k=>{const el=$('i_'+k);if(!el)return;if(VUES[v])el.checked=VUES[v].includes(k);else if(mien&&typeof mien[k]==='number')el.checked=!!mien[k];S.ind[k]=el.checked?1:0});
+ for(const[id,k]of[['lg_ch','lg'],['cj_ch','jr']]){const el=$(id);if(el)el.checked=!!S.ind[k]}
+ $('vue').value=v;try{localStorage.setItem('vue',v)}catch(e){}requestDraw()}
+(function(){let v=null;try{v=localStorage.getItem('vue')}catch(e){}
+ /* toucher une case passe en « Mes choix » */
+ VUE_K.forEach(k=>{const el=$('i_'+k);if(el)el.addEventListener('change',()=>{S.vue='perso';S.clean=false;$('vue').value='perso';try{localStorage.setItem('vue','perso')}catch(e){}requestDraw()})});
+ $('vue').onchange=()=>vueAppliquer($('vue').value);vueAppliquer(v||'propre')})();
+/* ---------- Sur téléphone, le graphique tient en entier sur l'écran ---------- */
+(function(){const cv=$('cv');const ajuster=()=>{let h='';if(innerWidth<=820&&!document.body.classList.contains('fs')){const haut=cv.getBoundingClientRect().top+scrollY;h=Math.max(300,Math.round(innerHeight-haut-8))+'px'}
+  if(cv.style.height!==h){cv.style.height=h;requestDraw()}};
+ addEventListener('resize',ajuster);try{new ResizeObserver(()=>requestAnimationFrame(ajuster)).observe(document.body)}catch(e){}ajuster()})();
 
 /* ===== Logo #eDeZ, jours de fête (liquidité) ===== */
 function holidayInfo(t){const d=new Date(t*1000),m=d.getUTCMonth()+1,j=d.getUTCDate();
@@ -3992,13 +4010,14 @@ function drawLG(E){if(!S.ind.lg)return;const R=lgGet();if(!R||R.court)return;
  const{ctx,X,Y,pW,mH,lo,hi,col}=E,C=S.candles,V=lgVerdict(S.pair,S.tf),valide=V.v>0&&S.mode!=='sim',val=(g,i)=>g.y1+g.s*(i-g.x1);
  ctx.save();ctx.beginPath();ctx.rect(0,0,pW,mH);ctx.clip();ctx.font='10px '+css('--mono');ctx.textBaseline='alphabetic';
  const W=lgVeille(R,C);
- for(const x of W.filter(x=>x.d>0).slice(0,3).concat(W.filter(x=>x.d<0).slice(0,3))){const g=x.g,a=Math.max(g.x1,lo-1),z=R.n+8;if(a>hi)continue;
+ const nl=S.clean?1:3;
+ for(const x of W.filter(x=>x.d>0).slice(0,nl).concat(W.filter(x=>x.d<0).slice(0,nl))){const g=x.g,a=Math.max(g.x1,lo-1),z=R.n+8;if(a>hi)continue;
   ctx.strokeStyle=ctx.fillStyle=x.d>0?col.dn:col.up;ctx.lineWidth=g.tch.length>=3?2:1.2;ctx.globalAlpha=x.base+15>=LG_SEUIL?.95:.6;
   ctx.beginPath();ctx.moveTo(X(a),Y(val(g,a)));ctx.lineTo(X(z),Y(val(g,z)));ctx.stroke();ctx.lineWidth=1;
   for(const i of g.tch){if(i<lo||i>hi)continue;ctx.beginPath();ctx.arc(X(i),Y(val(g,i)),3,0,6.3);ctx.stroke()}
   const i=Math.max(a,Math.min(hi,R.n-1)-2);ctx.textAlign='right';ctx.fillText(g.tch.length+' appuis',Math.min(X(i),pW-4),Y(val(g,i))+(x.d>0?-5:12))}
  ctx.globalAlpha=1;
- for(const s of lgTrades(C,R,S.pair)){const i=s.e.i;if(i<lo||i>hi||s.ignore||s.refus)continue;
+ for(const s of lgTrades(C,R,S.pair)){const i=s.e.i;if(i<lo||i>hi||s.ignore||s.refus||(S.clean&&!(s.tr&&s.tr.x==null)))continue;
   const d=s.e.dir,g={x1:s.e.x1,y1:s.e.y1,s:s.e.s},c=valide?(d>0?col.up:col.dn):col.mute,x=X(i),y=d>0?Y(C[i].l)+8:Y(C[i].h)-8;
   ctx.strokeStyle=c;ctx.lineWidth=1.2;ctx.setLineDash([4,3]);const a=Math.max(g.x1,lo-1);ctx.beginPath();ctx.moveTo(X(a),Y(val(g,a)));ctx.lineTo(x,Y(val(g,i)));ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle=c;ctx.beginPath();if(d>0){ctx.moveTo(x,y);ctx.lineTo(x-6,y+9);ctx.lineTo(x+6,y+9)}else{ctx.moveTo(x,y);ctx.lineTo(x-6,y-9);ctx.lineTo(x+6,y-9)}ctx.fill();

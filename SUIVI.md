@@ -2,6 +2,14 @@
 
 Sauvegarde avant ces changements : branche `sauvegarde-2026-12-25`.
 
+## Calculs corrigés et écran « Propre » (2/1/2027), branche `calculs-ecran-2027-01-02`, à fusionner
+- Forex : les taux officiels des 8 devises sont dans le site (lus le 2/1/2027, périmés le 8/2/2027). Le moteur « Moteurs » peut de nouveau dire ACHAT ou VENTE. Attention : pour GBP, JPY, CHF, AUD, CAD, NZD il n'y a que le taux ; avec les seuls chiffres officiels, la comparaison ne porte que sur les taux (EUR/USD : vente seulement).
+- Métaux : le taux du dollar seul ne suffit pas ; il faut le tableau macro (Banque mondiale) ou l'IA.
+- Position et robot adapté : la taille du lot compte les frais ; le risque affiché est celui du lot arrondi. Les robots MX et « repli / cassure » ne sont pas changés.
+- « Spread / ATR » s'appelle « Frais / ATR ». « 0.00 lot » expliqué aussi pour un plan sans objectif.
+- Vues du graphique : Propre (par défaut), Analyse (l'ancien écran), Tout, Mes choix (vos anciennes cases). Sur téléphone, le graphique tient dans l'écran.
+- Pas testé : votre téléphone, vos clés, votre courtier.
+
 ## Onglet « Jour » : cassure du jour (1/1/2027), à mettre en ligne
 Demande du 30/12 (étape 2) : un second indicateur, testé sur de vrais prix jusqu'à trouver un résultat positif.
 
