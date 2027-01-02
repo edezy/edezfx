@@ -220,6 +220,7 @@ form.ev{align-items:end}
    <label class="chk"><input type="checkbox" id="i_cd" checked>Compte à rebours</label>
   </div>
   <div class="tools" style="gap:4px">
+   <select class="tool" id="vue" aria-label="Vue du graphique" title="Choisir ce qui est dessiné sur le graphique"><option value="propre">Vue : Propre</option><option value="analyse">Vue : Analyse</option><option value="tout">Vue : Tout</option><option value="perso">Vue : Mes choix</option></select>
    <button class="tool" id="t_h" title="Ligne de support ou de résistance">― Support / Résistance</button>
    <button class="tool" id="t_z">▭ Zone</button>
    <button class="tool" id="t_t">⟋ Tendance</button>
@@ -277,7 +278,7 @@ form.ev{align-items:end}
    <div id="mac_tab" class="mtab"></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="mac_wb">Remplir avec la Banque mondiale</button></div>
    <p class="note" id="mac_msg"></p>
-   <p class="note">Colonnes : taux directeur, inflation, croissance, chômage. Le score de chaque devise compare les 8 économies entre elles (taux : poids fort, croissance : moyen, chômage : négatif, inflation : faible). Les chiffres de la Banque mondiale sont annuels et en retard : ils donnent un biais de fond, pas un signal d'entrée. Saisissez les taux et mettez les chiffres à jour vous-même après chaque publication.</p>
+   <p class="note">Colonnes : taux directeur, inflation, croissance, chômage. Le score de chaque devise compare les 8 économies entre elles (taux : poids fort, croissance : moyen, chômage : négatif, inflation : faible). Les chiffres de la Banque mondiale sont annuels et en retard : ils donnent un biais de fond, pas un signal d'entrée. Les taux directeurs des 8 devises (et l'inflation et le chômage USD et EUR) sont des chiffres officiels déjà remplis, en gris ; ils cessent de compter le 08/02/2027. Les autres cases sont à remplir.</p>
    <p class="note"><b>Limites honnêtes :</b> ces moteurs appliquent des règles fixes et affichées. Ils ne prédisent pas l'avenir, ne connaissent pas les décisions des banques centrales avant leur annonce et ne remplacent pas votre jugement. Vérifiez toujours la fiabilité passée, puis testez sur compte démo avant de risquer de l'argent.</p>
   </section>
   <section class="pane" id="pk"><div id="pk_body"></div></section>
@@ -1038,15 +1039,17 @@ function planSur(pl,C,s){const N=C.length,r={state:'wait',ie:-1,fe:-1};const lon
   if(sl){r.state='loss';r.fe=j;break}if(tp){r.state='win';r.fe=j;break}r.fe=j}
  return r}
 function planCalc(pl){const long=pl.side==='long',nt=pl.tp==null,ds=Math.abs(pl.entry-pl.sl),dt=nt?0:Math.abs(pl.tp-pl.entry),rr=ds?dt/ds:0,pip=pipSize(S.pair),sym=S.pair.s;
- const bal=Math.max(0,+$('pl_bal').value||0),rp=Math.max(0,+$('pl_risk').value||0),risk=bal*rp/100;let size='',lots=null;
- if(S.pair.bin){const u=ds?risk/ds:0;size=u.toFixed(sym.startsWith('BTC')?4:3)+' '+sym.split('/')[0]}
- else{const x=pertePar1Lot(S.pair,ds,pl.entry);lots=x?Math.floor(risk/x*100)/100:0;size=x==null?'taux de change réel inconnu':lots.toFixed(2)+' lot'}
- return{long,nt,ds,dt,rr,pip,risk,size,ok:long?(pl.sl<pl.entry&&(nt||pl.tp>pl.entry)):(pl.sl>pl.entry&&(nt||pl.tp<pl.entry))}}
+ const bal=Math.max(0,+$('pl_bal').value||0),rp=Math.max(0,+$('pl_risk').value||0),risk=bal*rp/100;let size='',lots=null,frais=0,perte=risk;
+ /* La perte au stop comprend le spread, la commission et le glissement : la taille est calculée sur le tout. */
+ try{frais=axCost(S.pair).cost(pl.entry)||0}catch(e){}const dsf=ds+frais;
+ if(S.pair.bin){const u=ds?risk/dsf:0;size=u.toFixed(sym.startsWith('BTC')?4:3)+' '+sym.split('/')[0]}
+ else{const x=pertePar1Lot(S.pair,dsf,pl.entry);lots=x&&ds?Math.floor(risk/x*100)/100:0;size=x==null?'taux de change réel inconnu':lots.toFixed(2)+' lot';if(lots>0)perte=lots*x}
+ return{long,nt,ds,dt,rr,pip,risk,perte,size,frais,dsf,ok:long?(pl.sl<pl.entry&&(nt||pl.tp>pl.entry)):(pl.sl>pl.entry&&(nt||pl.tp<pl.entry))}}
 function renderPlan(){const pl=S.plan[S.pair.s],box=$('pl_box');$('pl_none').hidden=!!pl;box.hidden=!pl;if(!pl)return;
  const d=pd(),c=planCalc(pl),ae=document.activeElement;
  $('pl_side').innerHTML=`<span class="${c.long?'up':'dn'}">${c.long?'ACHAT':'VENTE'} ${S.pair.s}</span><small>${c.nt?'stop suiveur':'RR 1:'+c.rr.toFixed(2)}</small>`;
  [['pl_e','entry'],['pl_s','sl'],['pl_t','tp']].forEach(([id,k])=>{const el=$(id);if(ae!==el)el.value=fmt(pl[k],d)});
- $('pl_rows').innerHTML=row('Stop loss','Distance',ecart(c.ds,c.pip,1)+'','dn')+(c.nt?row('Take profit','Aucun objectif : le stop suit le prix','suiveur'):row('Take profit','Distance',ecart(c.dt,c.pip,1)+'','up'))+row('Risque','Perte si le stop est touché','−'+c.risk.toFixed(2)+' $','dn')+(c.nt?'':row('Gain visé','Si le take profit est touché','+'+(c.risk*c.rr).toFixed(2)+' $','up'))+row('Taille de position',pl.bot?'selon Capital et Risque ci-dessus':'Pour respecter le risque',c.size);
+ $('pl_rows').innerHTML=row('Stop loss','Distance',ecart(c.ds,c.pip,1)+'','dn')+(c.nt?row('Take profit','Aucun objectif : le stop suit le prix','suiveur'):row('Take profit','Distance',ecart(c.dt,c.pip,1)+'','up'))+row('Risque','Perte si le stop est touché, frais compris','−'+c.perte.toFixed(2)+' $','dn')+(c.nt?'':row('Gain visé','Si le take profit est touché, frais déduits',(c.dt>=c.frais?'+':'−')+(c.dsf?c.perte*Math.abs(c.dt-c.frais)/c.dsf:0).toFixed(2)+' $',c.dt>c.frais?'up':'dn'))+row('Taille de position',(pl.bot?'selon Capital et Risque ci-dessus':'Pour respecter le risque')+', frais de '+ecart(c.frais,c.pip,1)+' compris',c.size);
  if(pl.bot){const same=pl.entry===pl.bot.e&&pl.sl===pl.bot.sl;$('pl_rows').innerHTML+=pl.bot.q&&same?row('Taille du robot','celle à prendre (capital du Journal) ; risque '+pl.bot.r.toFixed(2)+' $',pl.bot.q,'up'):row('Taille du robot',pl.bot.q?'plan modifié : sa taille ne vaut plus':'signal refusé ou fictif : ne pas prendre','aucune','dn')}
  {const o=planOut(pl),el=$('pl_res');if(el){el.textContent=c.nt?'Statut : plan à stop suiveur, sans objectif (le robot le suit dans l\'onglet Robot)':pl.w&&pl.w.st==='off'?'Statut : ANNULÉ — '+pl.w.why:pl.w&&pl.w.st==='wait'?'Statut : en attente des conditions, valable jusqu\'au '+jjhh(pl.w.exp)+'. Surveillé quand le site affiche '+S.pair.s+' '+tfNom(pl.w.tf)+'.'+(pl.w.note?' Dernière fois : '+pl.w.note+'.':''):o.unk?'Statut : à vérifier — affichez le graphique '+tfNom(planTf(pl))+' (prix pas encore chargés)':o.state==='wait'?'Statut : en attente (le prix n\'a pas encore touché l\'entrée)':o.state==='run'?'Statut : en cours (entrée touchée)':o.state==='win'?'Statut : GAGNÉ — TP atteint (+'+ecart(c.dt,c.pip,1)+')':'Statut : PERDU — SL touché (−'+ecart(c.ds,c.pip,1)+')'}}
  $('pl_msg').textContent=c.ok?(c.risk>0?'':'Saisissez un capital et un risque supérieurs à 0 pour calculer la taille.'):'Le stop loss ou le take profit est du mauvais côté de l\'entrée.'}
@@ -1054,7 +1057,7 @@ function renderPlan(){const pl=S.plan[S.pair.s],box=$('pl_box');$('pl_none').hid
 ['pl_bal','pl_risk'].forEach(id=>$(id).oninput=()=>{save('risk',{b:+$('pl_bal').value,r:+$('pl_risk').value});renderPlan()});
 $('pl_del').onclick=()=>{const o=S.plan[S.pair.s];if(o)delPlan(o)};
 $('pl_copy').onclick=async()=>{const pl=S.plan[S.pair.s];if(!pl)return;const c=planCalc(pl),d=pd(),sym=S.pair.s.replace('/','');
- const txt=`${c.long?'ACHAT':'VENTE'} ${sym} | Entrée ${fmt(pl.entry,d)} | SL ${fmt(pl.sl,d)} | TP ${c.nt?'aucun (stop suiveur)':fmt(pl.tp,d)+' | RR 1:'+c.rr.toFixed(2)} | ${pl.bot&&pl.bot.q&&pl.entry===pl.bot.e&&pl.sl===pl.bot.sl?'Taille '+pl.bot.q+' | Risque '+pl.bot.r.toFixed(2)+' $':'Taille '+c.size+' | Risque '+c.risk.toFixed(2)+' $'}`;
+ const txt=`${c.long?'ACHAT':'VENTE'} ${sym} | Entrée ${fmt(pl.entry,d)} | SL ${fmt(pl.sl,d)} | TP ${c.nt?'aucun (stop suiveur)':fmt(pl.tp,d)+' | RR 1:'+c.rr.toFixed(2)} | ${pl.bot&&pl.bot.q&&pl.entry===pl.bot.e&&pl.sl===pl.bot.sl?'Taille '+pl.bot.q+' | Risque '+pl.bot.r.toFixed(2)+' $':'Taille '+c.size+' | Risque '+c.perte.toFixed(2)+' $'}`;
  try{await navigator.clipboard.writeText(txt);$('pl_msg').textContent='Copié : '+txt}catch(e){$('pl_msg').textContent=txt}};
 /* ---------- Analyse automatique ---------- */
 function row(label,sub,val,cls){return`<div class="row"><span><b>${label}</b>${sub}</span><em class="${cls||''}">${val}</em></div>`}
@@ -1249,23 +1252,24 @@ function drawRS(e){
  const {ctx,X,Y,pW,mH,lo,hi,col,N,d,R}=e,o=S.rs,C=S.candles;if(!R||!o.on)return;
  const live=S.mode!=='csv';ctx.font='10px '+css('--mono');ctx.textBaseline='alphabetic';
  /* boîtes TK-Range */
- if(o.tkr)R.boxes.forEach(b=>{if(b.b<lo-1||b.a>hi+1)return;const x1=X(b.a)-e.bw/2,x2=X(b.b)+e.bw/2,y1=Y(b.hi),y2=Y(b.lo);
+ if(o.tkr&&!S.clean)R.boxes.forEach(b=>{if(b.b<lo-1||b.a>hi+1)return;const x1=X(b.a)-e.bw/2,x2=X(b.b)+e.bw/2,y1=Y(b.hi),y2=Y(b.lo);
   ctx.globalAlpha=.12;ctx.fillStyle=b.dir>0?col.up:b.dir<0?col.dn:col.mute;ctx.fillRect(x1,y1,x2-x1,y2-y1);ctx.globalAlpha=.6;ctx.strokeStyle=ctx.fillStyle;ctx.strokeRect(x1,y1,x2-x1,y2-y1);ctx.globalAlpha=1;
   ctx.fillStyle=col.mute;ctx.fillText('Range'+(b.dir>0?' ↑':b.dir<0?' ↓':''),x1+3,y1-3)});
  /* zones support / résistance */
- let Z=R.zones;if(o.sr&&o.srShow!=='all'){const px=C[N-1].c,act=Z.filter(z=>z.end==null).map(z=>({z,m:(z.lo+z.hi)/2}));
-  const keep=new Set([...act.filter(a=>a.m>=px).sort((a,b)=>a.m-b.m).slice(0,3),...act.filter(a=>a.m<px).sort((a,b)=>b.m-a.m).slice(0,3)].map(a=>a.z));Z=Z.filter(z=>z.end!=null||keep.has(z))}
+ let Z=R.zones;if(o.sr&&(o.srShow!=='all'||S.clean)){const nb=S.clean?2:3;const px=C[N-1].c,act=Z.filter(z=>z.end==null).map(z=>({z,m:(z.lo+z.hi)/2}));
+  const keep=new Set([...act.filter(a=>a.m>=px).sort((a,b)=>a.m-b.m).slice(0,nb),...act.filter(a=>a.m<px).sort((a,b)=>b.m-a.m).slice(0,nb)].map(a=>a.z));Z=Z.filter(z=>(z.end!=null&&!S.clean)||keep.has(z))}
  if(o.sr)Z.forEach(z=>{const end=z.end==null?N-1+60:z.end;if(end<lo||z.a>hi)return;const x1=Math.max(X(z.a),0),x2=z.end==null?pW:Math.min(X(z.end),pW),c=z.s>0?col.up:col.dn,y1=Y(z.hi),y2=Y(z.lo);
   ctx.globalAlpha=z.end==null?1:.35;
   if(z.hi-z.lo>0){ctx.globalAlpha*=.16;ctx.fillStyle=c;ctx.fillRect(x1,y1,x2-x1,Math.max(1,y2-y1));ctx.globalAlpha=z.end==null?1:.35}
   ctx.strokeStyle=c;ctx.setLineDash(z.end==null?[]:[2,3]);ctx.beginPath();const ya=z.s>0?y1:y2;ctx.moveTo(x1,Math.round(ya)+.5);ctx.lineTo(x2,Math.round(ya)+.5);ctx.stroke();ctx.setLineDash([]);
   if(z.end==null){ctx.fillStyle=c;ctx.fillText((z.s>0?'S':'R')+(z.rt?' ×'+z.rt:'')+(z.fl?' ⇄':''),x1+3,ya+(z.s>0?11:-3))}ctx.globalAlpha=1});
  /* marqueurs de signal */
- if(o.sig){const ar=Math.max(4,Math.min(7,e.bw*.5));for(let i=lo;i<=hi;i++){const s=R.sig[i];if(!s||R.reg[i]===R.reg[i-1])continue;const x=X(i),prov=live&&i===N-1,a=R.a14[i]||0;
+ if(o.sig&&!S.clean){const ar=Math.max(4,Math.min(7,e.bw*.5));for(let i=lo;i<=hi;i++){const s=R.sig[i];if(!s||R.reg[i]===R.reg[i-1])continue;const x=X(i),prov=live&&i===N-1,a=R.a14[i]||0;
    ctx.fillStyle=ctx.strokeStyle=s>0?col.up:col.dn;ctx.beginPath();
    if(s>0){const y=Y(C[i].l-a*.6);ctx.moveTo(x,y-ar*1.6);ctx.lineTo(x-ar,y+ar*.4);ctx.lineTo(x+ar,y+ar*.4)}else{const y=Y(C[i].h+a*.6);ctx.moveTo(x,y+ar*1.6);ctx.lineTo(x-ar,y-ar*.4);ctx.lineTo(x+ar,y-ar*.4)}
    ctx.closePath();prov?ctx.stroke():ctx.fill()}}
  /* vagues */
+ if(S.clean)return;
  if(o.wave&&R.wave){const pts=R.wave.pts;ctx.strokeStyle=col.acc;ctx.lineWidth=1.6;ctx.beginPath();pts.forEach((p,k)=>k?ctx.lineTo(X(p.i),Y(p.p)):ctx.moveTo(X(p.i),Y(p.p)));ctx.stroke();ctx.lineWidth=1;
   ctx.fillStyle=col.acc;pts.forEach((p,k)=>ctx.fillText('ABCDE'[k],X(p.i)-3,Y(p.p)+(p.t==='H'?-6:14)));
   const l=pts[pts.length-1];ctx.font='bold 11px '+css('--mono');ctx.fillText('Vague '+R.wave.t,Math.min(X(l.i)+8,pW-70),Y(l.p)+(l.t==='H'?-18:26));ctx.font='10px '+css('--mono')}
@@ -1592,20 +1596,34 @@ function engScores(C,R){const N=C.length,cl=C.map(c=>c.c),e20=ema(cl,20),e50=ema
  return out}
 /* --- Analyse complète de la paire affichée --- */
 function pairCurs(){if(S.pair.cur)return{b:S.pair.cur,q:S.pair.cur};const [b,q]=S.pair.s.split('/');return{b,q:q==='USDT'?'USD':q}}
-/* Valeurs lues le 30/12/2026 sur les pages officielles liées. Au-delà de « fin », elles ne comptent plus. */
-const OFF={releve:'2026-12-30',fin:Date.parse('2027-02-08T00:00:00Z'),L:(()=>{const F='https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm',C='https://www.bls.gov/news.release/cpi.nr0.htm',E='https://www.bls.gov/news.release/empsit.htm',B='https://www.bea.gov/news/2026/gdp-third-estimate-industries-corporate-profits-state-gdp-and-state-personal-income-3rd',D='https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html',S_='https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is261217~6ec8abb070.en.html';
+/* Valeurs lues le 30/12/2026 (USD, EUR) et le 02/01/2027 (taux des 6 autres devises) sur les pages officielles liées. Au-delà de « fin », elles ne comptent plus. */
+const OFF={releve:'2027-01-02',fin:Date.parse('2027-02-08T00:00:00Z'),L:(()=>{const F='https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm',C='https://www.bls.gov/news.release/cpi.nr0.htm',E='https://www.bls.gov/news.release/empsit.htm',B='https://www.bea.gov/news/2026/gdp-third-estimate-industries-corporate-profits-state-gdp-and-state-personal-income-3rd',D='https://www.ecb.europa.eu//press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html',S_='https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is261217~6ec8abb070.en.html';
  const o=(c,k,lib,v,num,periode,date,source,url)=>({devise:c,k,indicateur:lib,valeur:v,num,periode,publie:date,source,url});
  return[o('USD','rate','Taux directeur (fourchette)','4,00 – 4,25 %',4.125,'depuis décembre 2026','2026-12-09','Réserve fédérale',F),
   o('USD','infl','Inflation totale sur un an','3,7 %',3.7,'novembre 2026','2026-12-10','BLS',C),o('USD','core','Inflation sous-jacente sur un an','2,9 %',2.9,'novembre 2026','2026-12-10','BLS',C),
   o('USD','unemp','Chômage','4,0 %',4,'novembre 2026','2026-12-04','BLS',E),o('USD','gdp','PIB, rythme annualisé','4,3 %',null,'3e trimestre 2026','2026-12-23','BEA',B),
   o('EUR','rate','Taux de dépôt (en vigueur le 23/12)','2,75 %',2.75,'décision de décembre 2026','2026-12-17','BCE',D),
   o('EUR','infl','Inflation totale sur un an','3,7 %',3.7,'novembre 2026','2026-12-17','BCE',S_),o('EUR','core','Inflation hors énergie et alimentation','2,4 %',2.4,'novembre 2026','2026-12-17','BCE',S_),
-  o('EUR','unemp','Chômage','6,6 %',6.6,'octobre 2026','2026-12-17','BCE',S_),o('EUR','gdp','PIB sur un trimestre (corrigé de l\'Irlande)','0,2 %',null,'3e trimestre 2026','2026-12-17','BCE',S_)]})()};
+  o('EUR','unemp','Chômage','6,6 %',6.6,'octobre 2026','2026-12-17','BCE',S_),o('EUR','gdp','PIB sur un trimestre (corrigé de l\'Irlande)','0,2 %',null,'3e trimestre 2026','2026-12-17','BCE',S_),
+  o('GBP','rate','Taux directeur (Bank Rate)','4,00 %',4,'décision de décembre 2026','2026-12-17','Banque d\'Angleterre','https://www.bankofengland.co.uk/monetary-policy-summary-and-minutes/2026/december-2026'),
+  o('JPY','rate','Taux directeur (au jour le jour)','environ 1,5 %',1.5,'depuis le 21 décembre 2026','2026-12-18','Banque du Japon','https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf'),
+  o('CHF','rate','Taux directeur','0,00 %',0,'décision de décembre 2026','2026-12-10','BNS','https://www.snb.ch/en/publications/communication/press-releases-restricted/pre_20261210'),
+  o('AUD','rate','Taux directeur (cash rate)','4,85 %',4.85,'décision de décembre 2026','2026-12-08','Banque d\'Australie','https://www.rba.gov.au/media-releases/2026/mr-26-33.html'),
+  o('CAD','rate','Taux directeur','2,75 %',2.75,'décision de décembre 2026','2026-12-09','Banque du Canada','https://www.bankofcanada.ca/2026/12/fad-press-release-2026-12-09/'),
+  o('NZD','rate','Taux directeur (OCR)','3,00 %',3,'décision de décembre 2026','2026-12-09','Banque de Nouvelle-Zélande','https://www.rbnz.govt.nz/news-and-events/news/2026/12/ocr-increased-by-25-basis-points-to-3-percent')]})()};
 const offOk=()=>Date.now()<OFF.fin;
 function macVal(c,k){const x=offOk()&&OFF.L.find(y=>y.devise===c&&y.k===k&&y.num!=null);return x?x.num:S.mac[c][k]}
 function macScore(){const out={},keys=[['rate',2],['gdp',1],['unemp',-1],['infl',.5]],z={};
  keys.forEach(([k])=>{const v=CURS.map(c=>parseFloat(macVal(c,k))).filter(x=>!isNaN(x));if(v.length<3)return;const m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;z[k]={m,sd}});
  CURS.forEach(c=>{let s=0,w=0;keys.forEach(([k,wt])=>{const x=parseFloat(macVal(c,k));if(z[k]&&!isNaN(x)){s+=wt*Math.max(-2,Math.min(2,(x-z[k].m)/z[k].sd));w+=Math.abs(wt)}});out[c]=w?s/w/2:null});return out}
+/* Quels chiffres comparent vraiment la devise c : il en faut au moins 3 devises pour noter. */
+function macKeys(c){return['rate','gdp','unemp','infl'].filter(k=>!isNaN(parseFloat(macVal(c,k)))&&CURS.filter(x=>!isNaN(parseFloat(macVal(x,k)))).length>=3)}
+const MAC_NOM={rate:'taux directeurs',gdp:'croissance',unemp:'chômage',infl:'inflation'};
+/* Score macro de la paire affichée. Métaux : le taux du dollar seul ne permettrait qu'un seul sens, il en faut au moins deux chiffres. */
+function macPaire(ms){const{b,q}=pairCurs();if(/^XA/.test(S.pair.s))return ms.USD!=null&&macKeys('USD').length>=2?-ms.USD:null;
+ return ms[b]!=null&&ms[q]!=null?Math.max(-1,Math.min(1,(ms[b]-ms[q])/2)):null}
+function macUtilise(){const{b,q}=pairCurs(),a=macKeys(/^XA/.test(S.pair.s)?'USD':b),z=macKeys(/^XA/.test(S.pair.s)?'USD':q),k=a.filter(x=>z.includes(x));
+ return k.length?'Comparé : '+k.map(x=>MAC_NOM[x]).join(', ')+(k.length===1&&k[0]==='rate'?' seulement':''):'Pas de chiffres à comparer'}
 function newsImpulse(){const now=Date.now(),imp={};(typeof EV!=='undefined'?EV:[]).forEach(ev=>{if(ev.a==null||ev.f==null||isNaN(ev.a)||isNaN(ev.f)||ev.ts>now||now-ev.ts>48*36e5)return;
   const sp=(ev.a-ev.f)/(Math.abs(ev.f)||Math.abs(ev.a)||1),dir=Math.sign(sp)*(ev.g||1),mag=Math.min(1,Math.abs(sp)*5),w=(ev.i||2)/3,dec=Math.exp(-((now-ev.ts)/36e5)/8);
   imp[ev.c]=(imp[ev.c]||0)+dir*mag*w*dec});return imp}
@@ -1613,7 +1631,7 @@ function engAnalyze(){const C=S.candles,N=C.length;if(N<250)return{err:'Pas asse
  const R=rsGet(),sc=engScores(C,R),i=N-1,tech=sc[i],c=C[i].c,atr=R.a14[i],{b,q}=pairCurs(),cr=!!S.pair.bin,d=pd();
  const cl=C.map(x=>x.c),e20=ema(cl,20)[i],e50=ema(cl,50)[i],e200=ema(cl,200)[i],rs=rsi(cl,14)[i];
  /* macro */
- const ms=macScore();let mac=null;if(!cr){if(S.pair.s.startsWith('XA')){mac=ms.USD==null?null:-ms.USD}else if(ms[b]!=null&&ms[q]!=null)mac=Math.max(-1,Math.min(1,(ms[b]-ms[q])/2))}
+ const ms=macScore(),mac=cr?null:macPaire(ms);
  /* annonces */
  const imp=newsImpulse();let news=0,newsOn=false;if(!cr){const ib=S.pair.s.startsWith('XA')?(imp[b]||0):(imp[b]||0),iq=imp[q]||0;news=Math.max(-1,Math.min(1,S.pair.s.startsWith('XA')?-iq:ib-iq));newsOn=Object.keys(imp).some(k=>k===b||k===q)}
  const now=Date.now(),soon=(typeof EV!=='undefined'?EV:[]).filter(ev=>!cr&&(ev.c===b||ev.c===q)&&ev.i>=2&&ev.ts>now-15*60e3&&ev.ts<now+60*60e3);
@@ -1641,6 +1659,7 @@ function engAnalyze(){const C=S.candles,N=C.length;if(N<250)return{err:'Pas asse
  return{R,tech,mac,news,newsOn,fin,dir,brut,raisons,agree,tot,plan,soon,hist:h&&!h.err?h:null,atr,c,d,rs,e20,e50,e200,b,q,ms,imp}}
 /* --- Affichage --- */
 const pc=v=>v==null?'–':(v>=0?'+':'')+Math.round(v*100)+' %',clsOf=v=>v==null?'':v>.15?'up':v<-.15?'dn':'';
+const macSous=()=>S.pair.bin?'Non utilisé pour les cryptos':macUtilise();
 function renderEng(){const box=$('eng_out'),r=S.eng.res;if(!r){box.innerHTML='<p class="note">Appuyez sur « Analyser maintenant ».</p>';return}
  if(r.err){box.innerHTML='<p class="note">'+esc(r.err)+'</p>';return}
  const d=r.d,sideTxt=r.dir>0?'ACHAT':r.dir<0?'VENTE':'ATTENDRE',cls=r.dir>0?'up':r.dir<0?'dn':'';
@@ -1649,7 +1668,7 @@ function renderEng(){const box=$('eng_out'),r=S.eng.res;if(!r){box.innerHTML='<p
  if(r.raisons.length)h+='<div class="warn" style="margin:0"><b>ATTENDRE</b> : '+r.raisons.map(esc).join(' · ')+'</div>';
  if(r.soon.length)h+='<div class="warn" style="margin:0">Annonce importante imminente ou en cours : '+r.soon.map(e=>esc(e.c)+' '+esc(e.t)).join(', ')+'. Évitez d\'ouvrir une position avant 15 minutes après la publication.</div>';
  h+=row('Moteur technique','Ichimoku RS, nuage, moyennes, RSI, force de tendance',pc(r.tech),clsOf(r.tech))
-  +row('Moteur macro','Taux, croissance, chômage, inflation (tableau ci-dessous)',r.mac==null?'Données manquantes':pc(r.mac),clsOf(r.mac))
+  +row('Moteur macro',macSous(),r.mac==null?'Données manquantes':pc(r.mac),clsOf(r.mac))
   +row('Annonces récentes','48 dernières heures, réel contre prévu',r.newsOn?pc(r.news):'Aucune',clsOf(r.newsOn?r.news:null))
   +row('Accord entre les moteurs',r.dir?'Ceux qui pointent dans la même direction':'Pas de direction nette',r.dir?r.agree+' sur '+r.tot:'–');
  if(r.plan){const p=r.plan,pip=pipSize(S.pair),f=v=>fmt(v,d),pp=v=>S.pair.bin?'':' · '+ecart(Math.abs(v-p.entry),pip,1)+'';
@@ -1660,7 +1679,7 @@ function renderEng(){const box=$('eng_out'),r=S.eng.res;if(!r){box.innerHTML='<p
    +row('Objectif 2','Prochaine zone ou pivot (ratio 1:'+p.rr2.toFixed(1)+')',f(p.tp2)+pp(p.tp2),'up')
    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" id="eng_plan">Envoyer vers Position</button></div>'}
  else h+='<p class="note">Aucun niveau proposé : '+(r.raisons.length?'voir les raisons d\'attendre ci-dessus.':'les moteurs ne s\'accordent pas assez.')+' Attendre est une décision valable.</p>';
- const hi=r.hist;h+='<div class="ph" style="padding:8px 0;border:0">Fiabilité passée de la règle technique</div>'+(hi?row('Sur '+hi.bars+' bougies de '+S.tf,hi.n+' trades · stop 1,5 ATR, objectif 2R, spread inclus',(hi.wr*100).toFixed(0)+' % gagnants')+row('Espérance par trade','Positive = la règle a gagné de l\'argent dans le passé',hi.exp.toFixed(2)+' R',hi.exp>0?'up':'dn')+row('Facteur de profit','Plus de 1 = gains supérieurs aux pertes',isFinite(hi.pf)?hi.pf.toFixed(2):'∞',hi.pf>=1?'up':'dn')+(hi.n<30?'<p class="note">Moins de 30 trades : échantillon trop faible pour s\'y fier.</p>':'')+(S.mode==='sim'?'<p class="note" style="color:var(--accent)">Données simulées : cette fiabilité ne veut rien dire.</p>':''):'<p class="note">Pas assez de trades pour mesurer.</p>');
+ const hi=r.hist;h+='<div class="ph" style="padding:8px 0;border:0">Fiabilité passée de la règle technique</div>'+(hi?row('Sur '+hi.bars+' bougies de '+S.tf,hi.n+' trades · stop 1,5 ATR, objectif 2R, frais inclus',(hi.wr*100).toFixed(0)+' % gagnants')+row('Espérance par trade','Positive = la règle a gagné de l\'argent dans le passé',hi.exp.toFixed(2)+' R',hi.exp>0?'up':'dn')+row('Facteur de profit','Plus de 1 = gains supérieurs aux pertes',isFinite(hi.pf)?hi.pf.toFixed(2):'∞',hi.pf>=1?'up':'dn')+(hi.n<30?'<p class="note">Moins de 30 trades : échantillon trop faible pour s\'y fier.</p>':'')+(S.mode==='sim'?'<p class="note" style="color:var(--accent)">Données simulées : cette fiabilité ne veut rien dire.</p>':''):'<p class="note">Pas assez de trades pour mesurer.</p>');
  h+='<div class="ph" style="padding:8px 0;border:0">Détails techniques</div>'+row('Prix / EMA 20 / 50 / 200','',fmt(r.c,d)+' / '+fmt(r.e20,d)+' / '+fmt(r.e50,d)+' / '+fmt(r.e200,d))+row('RSI 14 · ATR 14','',fmt(r.rs,1)+' · '+fmt(r.atr,d))+row('Force de tendance (ADX)','Sous 20 : le score est réduit',fmt(r.R.adx[S.candles.length-1],1));
  box.innerHTML=h;const b=$('eng_plan');if(b)b.onclick=()=>{const p=r.plan;addPlan({side:p.dir>0?'long':'short',t:S.candles[S.candles.length-1].t,entry:p.entry,sl:p.sl,tp:p.tp2});save('plan',S.plan);renderPlan();requestDraw();tabTo('p3')}}
 function engRun(){S.eng.res=engAnalyze();renderEng();renderMac()}
@@ -1668,12 +1687,12 @@ function engRun(){S.eng.res=engAnalyze();renderEng();renderMac()}
 const MAC_F=[['rate','Taux directeur (%)'],['infl','Inflation (%)'],['gdp','Croissance PIB (%)'],['unemp','Chômage (%)']];
 function renderMac(){const box=$('mac_tab'),ms=macScore();
  box.replaceChildren(...CURS.map(c=>{const w=document.createElement('div');w.className='mrow';const t=document.createElement('b');t.textContent=c;w.append(t);
-  MAC_F.forEach(([k,l])=>{const i=document.createElement('input');i.type='number';i.step='any';i.title=l;i.setAttribute('aria-label',c+' '+l);i.value=S.mac[c][k];i.onchange=()=>{S.mac[c][k]=i.value;try{localStorage.setItem('mac',JSON.stringify(S.mac))}catch(e){}engRun()};w.append(i)});
+  MAC_F.forEach(([k,l])=>{const i=document.createElement('input');i.type='number';i.step='any';i.title=l;i.setAttribute('aria-label',c+' '+l);i.value=S.mac[c][k];if(offOk()){const o=OFF.L.find(y=>y.devise===c&&y.k===k&&y.num!=null);if(o){i.value='';i.placeholder=o.num;i.title=l+' : chiffre officiel du '+o.publie;i.readOnly=true}}i.onchange=()=>{S.mac[c][k]=i.value;try{localStorage.setItem('mac',JSON.stringify(S.mac))}catch(e){}engRun()};w.append(i)});
   const s=document.createElement('em');s.textContent=ms[c]==null?'–':pc(ms[c]);s.className=clsOf(ms[c]);w.append(s);return w}));
  const h=document.createElement('div');h.className='mhead';h.innerHTML='<b></b><span>Taux</span><span>Inflation</span><span>Croiss.</span><span>Chômage</span><em>Score</em>';box.prepend(h)}
 async function wbFill(){const WB={USD:'USA',EUR:'EMU',GBP:'GBR',JPY:'JPN',CHF:'CHE',AUD:'AUS',CAD:'CAN',NZD:'NZL'},msg=$('mac_msg');msg.textContent='Chargement Banque mondiale…';let ok=0,ko=0;
  await Promise.all(CURS.flatMap(c=>[['infl','FP.CPI.TOTL.ZG'],['gdp','NY.GDP.MKTP.KD.ZG'],['unemp','SL.UEM.TOTL.ZS']].map(async([k,code])=>{try{const j=await (await ftimeout(`https://api.worldbank.org/v2/country/${WB[c]}/indicator/${code}?format=json&mrnev=1`,9000)).json(),x=j&&j[1]&&j[1][0];if(x&&x.value!=null){S.mac[c][k]=(+x.value).toFixed(1);ok++}else ko++}catch(e){ko++}})));
- try{localStorage.setItem('mac',JSON.stringify(S.mac))}catch(e){}msg.textContent=ok?ok+' valeurs chargées (dernières données annuelles disponibles, avec du retard). Les taux directeurs sont à saisir à la main.':'Banque mondiale inaccessible depuis cette page : saisissez les valeurs à la main.';engRun()}
+ try{localStorage.setItem('mac',JSON.stringify(S.mac))}catch(e){}msg.textContent=ok?ok+' valeurs chargées (dernières données annuelles disponibles, avec du retard). Les taux directeurs officiels sont déjà remplis.':'Banque mondiale inaccessible depuis cette page : saisissez les valeurs à la main.';engRun()}
 $('eng_go').onclick=engRun;$('mac_wb').onclick=wbFill;renderMac();renderEng();
 
 /* ======================= Replay : test en conditions réelles, bougie par bougie ======================= */
@@ -2232,7 +2251,7 @@ function pkNote(){try{if(axProf(S.pair).f>0)return ''}catch(e){return ''}
  const fx=!(S.pair.bin||S.pair.cat||/^XA/.test(S.pair.s));return '<p class="note dn" id="pk_nv">⚠ '+(fx?'Forex : aucune méthode testée n\'a gagné après frais':'Actif non validé par les essais')+'. Cette proposition n\'est pas un signal prouvé : à essayer en fictif.</p>'}
 /* La taille suit le capital de l'onglet Position : signaler s'il diffère du Journal, ou si le plus petit lot risque trop. */
 function capAvert(pl,c){let h='';const bal=Math.max(0,+$('pl_bal').value||0);
- if(!S.pair.bin&&c.size==='0.00 lot'){const x=pertePar1Lot(S.pair,c.ds,pl.entry);if(x)h+='<p class="note dn">Capital trop petit : même 0,01 lot risquerait '+(x/100).toFixed(2)+' $'+(bal?' ('+Math.round(x/bal)+' % de '+bal+' $)':'')+'. Ne pas prendre ce trade.</p>'}
+ if(!S.pair.bin&&c.size==='0.00 lot'){const x=pertePar1Lot(S.pair,c.dsf,pl.entry);if(x)h+='<p class="note dn">Capital trop petit : même 0,01 lot risquerait '+(x/100).toFixed(2)+' $'+(bal?' ('+Math.round(x/bal)+' % de '+bal+' $)':'')+'. Ne pas prendre ce trade.</p>'}
  let j=null;try{if(localStorage.getItem('jrc'))j=jRisk().eq}catch(e){}
  if(j>0&&Math.abs(j-bal)>.01*j){const v=+j.toFixed(2);h+='<p class="note dn">⚠ Taille calculée pour '+bal+' $ (onglet Position), mais votre Journal indique '+v+' $. <button class="btn ghost" type="button" id="pk_cap" data-v="'+v+'">Calculer avec '+v+' $</button></p>'}
  return h}
@@ -2264,15 +2283,17 @@ window.renderPlan=function(){rp2();try{const pl=S.plan[S.pair.s],m=$('pl_msg');i
 /* Repères du stop : distance en ATR de l'unité du plan, gain visé, risque, plus petit lot, stop éloigné. */
 const rp3=window.renderPlan;
 window.renderPlan=function(){rp3();try{let el=$('pl_cons');if(!el){el=document.createElement('p');el.id='pl_cons';el.className='note';el.style.whiteSpace='pre-line';$('pl_msg').after(el)}el.textContent='';
- const pl=S.plan[S.pair.s];if(!pl||pl.tp==null)return;const c=planCalc(pl);if(!c.ok)return;const at=planAt(pl),L=[];
+ const pl=S.plan[S.pair.s];if(!pl)return;const c=planCalc(pl);if(!c.ok)return;
+ if(pl.tp==null){if(!S.pair.bin&&c.size==='0.00 lot'){const x=pertePar1Lot(S.pair,c.dsf,pl.entry),b=Math.max(0,+$('pl_bal').value||0);if(x)el.textContent='⚠ Capital trop petit : même 0,01 lot coûterait '+(x/100).toFixed(2).replace('.',',')+' $ au stop, frais compris'+(b?' ('+Math.round(x/b)+' % du capital)':'')+', plus que le risque choisi. Ne pas prendre ce trade.'}return}
+ const at=planAt(pl),L=[];
  const bal=Math.max(0,+$('pl_bal').value||0),pc=Math.max(0,+$('pl_risk').value||0),n=v=>v.toFixed(2).replace('.',',');
  if(at&&c.ds>=at*.9&&c.ds<at*1.49)L.push('⚠ Stop un peu juste : '+n(c.ds/at)+' ATR. Repère : au moins 1,5 ATR.');
  if(at&&c.ds>at*3.5)L.push('⚠ Stop trop éloigné : '+n(c.ds/at)+' ATR. Mieux vaut ne pas prendre ce trade.');
  if(c.rr<1.49)L.push('⚠ Gain visé trop faible : moins de 1,5 fois le risque.');
  if(pc>2)L.push('⚠ Risque de '+String(pc).replace('.',',')+' % par trade. Repère : environ 1 %.');
  const petit=(q,perte,nom)=>L.push('⚠ '+nom+' : ce stop coûterait '+n(perte)+' $'+(bal?' ('+Math.round(perte/bal*100)+' % du capital)':'')+', plus que le risque choisi.');
- if(S.pair.bin){if(S.pair.s.startsWith('BTC')&&c.risk/c.ds<.01)petit(.01,.01*c.ds,'Si votre courtier impose au moins 0,01 BTC')}
- else if(c.size==='0.00 lot'){const x=pertePar1Lot(S.pair,c.ds,pl.entry);if(x)petit(.01,.01*x,'Même avec le plus petit lot (0,01)')}
+ if(S.pair.bin){if(S.pair.s.startsWith('BTC')&&c.risk/c.dsf<.01)petit(.01,.01*c.dsf,'Si votre courtier impose au moins 0,01 BTC')}
+ else if(c.size==='0.00 lot'){const x=pertePar1Lot(S.pair,c.dsf,pl.entry);if(x)petit(.01,.01*x,'Même avec le plus petit lot (0,01)')}
  if(pl.sl0!=null&&c.ds>Math.abs(pl.entry-pl.sl0)*1.05&&planOut(pl).state==='run')L.push('⚠ Stop éloigné depuis la création du plan : ne l\'éloignez pas après l\'entrée.');
  {let j=null;try{if(localStorage.getItem('jrc'))j=jRisk().eq}catch(e){}if(j>0&&Math.abs(j-bal)>.01*j)L.push('⚠ Taille calculée pour '+n(bal)+' $ : votre Journal indique '+n(j)+' $. Changez le capital ci-dessus si c\'est le bon.')}
  if(!L.length&&at&&c.ds>=at*1.49)L.push('✔ Stop, gain visé et risque respectent les repères.');
@@ -2350,6 +2371,22 @@ function drawCountdown(ctx,E){const {C,yl,pW,axW,col}=E,t=cdText(C);if(t==null)r
  keys.forEach(k=>{const el=document.getElementById('i_'+k);if(!el)return;if(typeof sv[k]==='number')el.checked=!!sv[k];S.ind[k]=el.checked?1:0;
   el.addEventListener('change',()=>{try{const o={};keys.forEach(q=>{const e=document.getElementById('i_'+q);if(e)o[q]=e.checked?1:0});localStorage.setItem('ind',JSON.stringify(o))}catch(e){}})});
  setInterval(()=>{if(S.ind.cd&&!document.hidden)requestDraw()},1000);requestDraw()})();
+/* ---------- Vues du graphique : Propre (par défaut), Analyse, Tout, Mes choix. Rien n'est supprimé. ---------- */
+const VUE_K=['ich','vp','tpo','ema','bb','rsi','vol','ses','dlt','fvg','cd','lg','jr'];
+const VUES={propre:['cd','lg'],analyse:['ich','vp','vol','ses','fvg','cd','lg','jr'],tout:VUE_K};
+function vueAppliquer(v){if(!VUES[v]&&v!=='perso')v='propre';S.vue=v;S.clean=v==='propre';
+ let mien=null;if(v==='perso')try{mien=JSON.parse(localStorage.getItem('ind')||'null')}catch(e){}
+ VUE_K.forEach(k=>{const el=$('i_'+k);if(!el)return;if(VUES[v])el.checked=VUES[v].includes(k);else if(mien&&typeof mien[k]==='number')el.checked=!!mien[k];S.ind[k]=el.checked?1:0});
+ for(const[id,k]of[['lg_ch','lg'],['cj_ch','jr']]){const el=$(id);if(el)el.checked=!!S.ind[k]}
+ $('vue').value=v;try{localStorage.setItem('vue',v)}catch(e){}requestDraw()}
+(function(){let v=null;try{v=localStorage.getItem('vue')}catch(e){}
+ /* toucher une case passe en « Mes choix » */
+ VUE_K.forEach(k=>{const el=$('i_'+k);if(el)el.addEventListener('change',()=>{S.vue='perso';S.clean=false;$('vue').value='perso';try{localStorage.setItem('vue','perso')}catch(e){}requestDraw()})});
+ $('vue').onchange=()=>vueAppliquer($('vue').value);vueAppliquer(v||'propre')})();
+/* ---------- Sur téléphone, le graphique tient en entier sur l'écran ---------- */
+(function(){const cv=$('cv');const ajuster=()=>{let h='';if(innerWidth<=820&&!document.body.classList.contains('fs')){const haut=cv.getBoundingClientRect().top+scrollY;h=Math.max(300,Math.round(innerHeight-haut-8))+'px'}
+  if(cv.style.height!==h){cv.style.height=h;requestDraw()}};
+ addEventListener('resize',ajuster);try{new ResizeObserver(()=>requestAnimationFrame(ajuster)).observe(document.body)}catch(e){}ajuster()})();
 
 /* ===== Logo #eDeZ, jours de fête (liquidité) ===== */
 function holidayInfo(t){const d=new Date(t*1000),m=d.getUTCMonth()+1,j=d.getUTCDate();
@@ -3008,7 +3045,7 @@ function axExposure(p,d){let k=1,why='';for(const t of axPos()){if(t.s===p.s)con
   if(same>=.6&&k>.5){k=.5;why='Proche du trade ouvert sur '+t.s+' (corrélation '+c.toFixed(2)+') : risque divisé par 2'}}
  return{k,why}}
 /* Taille : capital du Journal × risque × part de l'actif ÷ distance du stop, arrondie vers le bas. */
-function axSize(p,price,dist,k){const m=mxMeta(p),cap=Math.max(0,jRisk().eq),pct=+(AX.cfg.risk*axProf(p).f*k).toFixed(4),cash=cap*pct/100,
+function axSize(p,price,stop,k){const m=mxMeta(p),dist=stop+axCost(p).cost(price),cap=Math.max(0,jRisk().eq),pct=+(AX.cfg.risk*axProf(p).f*k).toFixed(4),cash=cap*pct/100,
   min=+(p.bin?Math.ceil(5/price/m.step-1e-9)*m.step:m.step).toFixed(8),q=+(Math.floor(cash/(dist*m.contract)/m.step+1e-9)*m.step).toFixed(8);
  return{q,min,cap,pct,cash,risk:q*m.contract*dist,ok:q>0&&q>=min-1e-12,minRisk:min*m.contract*dist,need:min*m.contract*dist/(pct/100),unit:p.bin?' '+m.b:' lot'}}
 /* ---------- Verdict d'un actif sur la dernière bougie H4 terminée ---------- */
@@ -3775,11 +3812,11 @@ function ctlRun(){const R=[],ok=(n,d)=>R.push({s:'ok',n,d}),warn=(n,d)=>R.push({
   faux.length?err('Indicateurs','résultat différent du 2e calcul : '+faux.join(', ')+' — ne vous y fiez pas'):ok('Indicateurs','moyennes, RSI, ATR, Bollinger, Ichimoku et profil de volume recalculés : identiques')});
  /* 4. Niveaux et taille de position */
  const niveaux=(nom,d,e,sl,tp)=>{if(![e,sl].every(Number.isFinite)||!(d*(e-sl)>0)||(tp!=null&&!(d*(tp-e)>0))){err(nom,'niveaux incohérents (entrée '+f(e)+', stop '+f(sl)+', objectif '+f(tp)+') : ne pas entrer');return false}return true};
- const taille=(nom,pl)=>{const bal=Math.max(0,+$('pl_bal').value||0),risk=bal*Math.max(0,+$('pl_risk').value||0)/100,ds=Math.abs(pl.entry-pl.sl);if(!risk||!ds)return;const c=planCalc(pl);if(/inconnu/.test(c.size))return;
+ const taille=(nom,pl)=>{const bal=Math.max(0,+$('pl_bal').value||0),risk=bal*Math.max(0,+$('pl_risk').value||0)/100,ds=Math.abs(pl.entry-pl.sl);if(!risk||!ds)return;const c=planCalc(pl),dsf=ds+axCost(p).cost(pl.entry);if(/inconnu/.test(c.size))return;
   const v=parseFloat(c.size);
-  if(p.bin){if(Math.abs(v*ds-risk)>Math.max(risk*.02,ds*(p.s.startsWith('BTC')?1e-4:1e-3)))err(nom,'taille '+c.size+' : le risque serait '+(v*ds).toFixed(2)+' $ au lieu de '+risk.toFixed(2)+' $. Taille juste : '+(risk/ds).toFixed(4));return true}
+  if(p.bin){if(Math.abs(v*dsf-risk)>Math.max(risk*.02,dsf*(p.s.startsWith('BTC')?1e-4:1e-3)))err(nom,'taille '+c.size+' : le risque serait '+(v*dsf).toFixed(2)+' $ au lieu de '+risk.toFixed(2)+' $. Taille juste : '+(risk/dsf).toFixed(4));return true}
   const q=p.cur||p.s.split('/')[1],cont=p.ct||(p.s==='XAU/USD'?100:p.s==='XAG/USD'?5000:1e5),taux=q==='USD'||q==='USDT'?1:p.s.startsWith('USD/')?1/pl.entry:p.ct?qUSD('X/EUR',pl.entry):qUSD(p.s,pl.entry);
-  if(taux==null)return;const juste=Math.floor(risk/(ds*cont*taux)*100)/100;
+  if(taux==null)return;const juste=Math.floor(risk/(dsf*cont*taux)*100)/100;
   if(Math.abs(v-juste)>.011)err(nom,'taille '+c.size+' différente du 2e calcul. Taille juste : '+juste.toFixed(2)+' lot');return true};
  let nv=0;
  essai('Proposition',()=>{if(S.candles.length<60||S.mode==='sim')return;for(const dir of['long','short']){const d=dir==='long'?1:-1,r=propose(dir);
@@ -3973,13 +4010,14 @@ function drawLG(E){if(!S.ind.lg)return;const R=lgGet();if(!R||R.court)return;
  const{ctx,X,Y,pW,mH,lo,hi,col}=E,C=S.candles,V=lgVerdict(S.pair,S.tf),valide=V.v>0&&S.mode!=='sim',val=(g,i)=>g.y1+g.s*(i-g.x1);
  ctx.save();ctx.beginPath();ctx.rect(0,0,pW,mH);ctx.clip();ctx.font='10px '+css('--mono');ctx.textBaseline='alphabetic';
  const W=lgVeille(R,C);
- for(const x of W.filter(x=>x.d>0).slice(0,3).concat(W.filter(x=>x.d<0).slice(0,3))){const g=x.g,a=Math.max(g.x1,lo-1),z=R.n+8;if(a>hi)continue;
+ const nl=S.clean?1:3;
+ for(const x of W.filter(x=>x.d>0).slice(0,nl).concat(W.filter(x=>x.d<0).slice(0,nl))){const g=x.g,a=Math.max(g.x1,lo-1),z=R.n+8;if(a>hi)continue;
   ctx.strokeStyle=ctx.fillStyle=x.d>0?col.dn:col.up;ctx.lineWidth=g.tch.length>=3?2:1.2;ctx.globalAlpha=x.base+15>=LG_SEUIL?.95:.6;
   ctx.beginPath();ctx.moveTo(X(a),Y(val(g,a)));ctx.lineTo(X(z),Y(val(g,z)));ctx.stroke();ctx.lineWidth=1;
   for(const i of g.tch){if(i<lo||i>hi)continue;ctx.beginPath();ctx.arc(X(i),Y(val(g,i)),3,0,6.3);ctx.stroke()}
   const i=Math.max(a,Math.min(hi,R.n-1)-2);ctx.textAlign='right';ctx.fillText(g.tch.length+' appuis',Math.min(X(i),pW-4),Y(val(g,i))+(x.d>0?-5:12))}
  ctx.globalAlpha=1;
- for(const s of lgTrades(C,R,S.pair)){const i=s.e.i;if(i<lo||i>hi||s.ignore||s.refus)continue;
+ for(const s of lgTrades(C,R,S.pair)){const i=s.e.i;if(i<lo||i>hi||s.ignore||s.refus||(S.clean&&!(s.tr&&s.tr.x==null)))continue;
   const d=s.e.dir,g={x1:s.e.x1,y1:s.e.y1,s:s.e.s},c=valide?(d>0?col.up:col.dn):col.mute,x=X(i),y=d>0?Y(C[i].l)+8:Y(C[i].h)-8;
   ctx.strokeStyle=c;ctx.lineWidth=1.2;ctx.setLineDash([4,3]);const a=Math.max(g.x1,lo-1);ctx.beginPath();ctx.moveTo(X(a),Y(val(g,a)));ctx.lineTo(x,Y(val(g,i)));ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle=c;ctx.beginPath();if(d>0){ctx.moveTo(x,y);ctx.lineTo(x-6,y+9);ctx.lineTo(x+6,y+9)}else{ctx.moveTo(x,y);ctx.lineTo(x-6,y-9);ctx.lineTo(x+6,y-9)}ctx.fill();
@@ -4252,7 +4290,7 @@ function jrSerieTest(){const C=[],j0=20000,b=(t,o,h,l,c)=>C.push({t,o,h,l,c,v:1}
 /*JR-FIN*/
 /* ===== Garde-fou : ATTENDRE si donnée manquante, périmée ou risquée ===== */
 function gfOfficiel(){const c=pairCurs();return OFF.L.filter(x=>x.devise===c.b||x.devise===c.q).map(({k,num,...x})=>offOk()?x:Object.assign(x,{perime:true}))}
-function gfSourcesHTML(){const L=gfOfficiel();if(!L.length)return'';return'<div class="ph" style="padding:6px 0;border:0">Chiffres officiels (lus le 30/12/2026)'+(offOk()?'':' · PÉRIMÉS')+'</div>'+L.map(x=>'<p class="note">'+esc(x.devise)+' · '+esc(x.indicateur)+' : <b>'+esc(x.valeur)+'</b> ('+esc(x.periode)+') · <a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.source)+', '+esc(x.publie)+'</a></p>').join('')}
+function gfSourcesHTML(){const L=gfOfficiel();if(!L.length)return'';return'<div class="ph" style="padding:6px 0;border:0">Chiffres officiels (lus le 30/12/2026 et le 02/01/2027)'+(offOk()?'':' · PÉRIMÉS')+'</div>'+L.map(x=>'<p class="note">'+esc(x.devise)+' · '+esc(x.indicateur)+' : <b>'+esc(x.valeur)+'</b> ('+esc(x.periode)+') · <a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.source)+', '+esc(x.publie)+'</a></p>').join('')}
 S.gfr=20;try{const v=+localStorage.getItem('gfr');if(v>0&&v<=100)S.gfr=v}catch(e){}
 function gfAge(){const t=S.tickAt&&S.tickAt[S.pair.s];return t?(Date.now()-t)/1000:Infinity}
 /* Règle pure (testée) : liste des raisons d'attendre. */
@@ -4265,18 +4303,18 @@ function gfJuger(x){const r=[];
  if(!x.calOk)r.push('Calendrier absent ou vieux de plus de 30 h');
  const a=x.ev.filter(e=>e.i>=3&&x.curs.includes(e.c)&&x.now>=e.ts-30*6e4&&x.now<=e.ts+30*6e4);
  if(a.length)r.push('Annonce forte à moins de 30 min : '+a.map(e=>e.c+' '+e.t).join(', '));
- if(!(x.atr>0)||!(x.spread>=0))r.push('Spread ou ATR indisponible');
- else if(x.spread/x.atr*100>x.max)r.push('Spread / ATR = '+Math.round(x.spread/x.atr*100)+' % (maximum '+x.max+' %)');
+ if(!(x.atr>0)||!(x.spread>=0))r.push('Frais ou ATR indisponibles');
+ else if(x.spread/x.atr*100>x.max)r.push('Frais / ATR = '+Math.round(x.spread/x.atr*100)+' % (maximum '+x.max+' %)');
  return r}
 function gfRaisons(){const C=S.candles||[],N=C.length,L=C[N-1],{b,q}=pairCurs(),now=Date.now();let atr=null,spread=null,calt=0;
  try{const R=rsGet();atr=R.a14[N-1];spread=axCost(S.pair).cost(L.c)}catch(e){}try{calt=+localStorage.getItem('calt')||0}catch(e){}
  return gfJuger({mode:S.mode,age:gfAge(),ouvert:S.pair.bin?true:forexOpen(now/1000|0),retard:L?(now/1000-L.t)/TFS[S.tf]:Infinity,n:N,calOk:now-calt<30*36e5,ev:typeof EV!=='undefined'?EV:[],curs:[b,q,'USD'],now,atr,spread,max:S.gfr})}
 /* Fondamental : IA de moins de 4 h, sinon moteur macro ; contradiction = 0. */
-function gfFond(mac){if(mac===undefined){const m=macScore(),{b,q}=pairCurs();mac=/^XA/.test(S.pair.s)?(m.USD==null?null:-m.USD):m[b]!=null&&m[q]!=null?Math.max(-1,Math.min(1,(m[b]-m[q])/2)):null}
+function gfFond(mac){if(mac===undefined)mac=macPaire(macScore())
  const f=S.ai&&S.ai.fund[S.pair.s],frais=f&&Date.now()-f._t<4*36e5,md=mac!=null&&Math.abs(mac)>=.15?Math.sign(mac):0;
  if(frais){const d=/achat/i.test(f.biais)?1:/vente/i.test(f.biais)?-1:0;if(d&&md&&d!==md)return{d:0,why:'IA fondamentale et macro se contredisent'};return d?{d}:{d:0,why:'IA fondamentale neutre'}}
  const c=pairCurs();if(!offOk()&&[c.b,c.q].some(x=>x==='USD'||x==='EUR'))return{d:0,why:'Chiffres macro officiels périmés'};
- return md?{d:md}:{d:0,why:mac==null?'Fondamental manquant (ni IA récente ni données macro)':'Fondamental neutre'}}
+ return md?{d:md}:{d:0,why:mac==null?(/^XA/.test(S.pair.s)?'Métal : le taux du dollar seul ne suffit pas. Remplissez le tableau macro (bouton Banque mondiale) ou lancez l\'IA':'Fondamental manquant (ni IA récente ni données macro)'):'Fondamental neutre'}}
 function gfSansAnnonces(rs){return rs.filter(x=>x&&x.type!=='annonce_a_venir'&&!/(à venir|prochaine?s? (annonce|publication|réunion|décision)|attente des? )/i.test(String(x.titre||x.facteur||'')))}
 /* Zones : supports et résistances, zones qui se touchent fusionnées. */
 function gfZones(zones,pivots,px,atr,d){const it=zones.map(z=>[z.lo,z.hi]).concat(pivots.map(p=>[p.p,p.p])).sort((a,b)=>a[0]-b[0]),m=[];
@@ -4301,7 +4339,7 @@ async function gfHisto(){const p=S.pair,tf=S.tf;
  const j=await (await ftimeout(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(p.s)}&interval=${TDI[tf]}&outputsize=5000&order=ASC&timezone=UTC&apikey=${S.key}`,20000)).json();if(!j.values)throw new Error(j.message||'Twelve Data');
  const C=j.values.map(x=>({t:tdTime(x.datetime)/1000|0,o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume||0}));if(!C.some(c=>c.v>0))C.forEach(c=>c.v=Math.round((c.h-c.l)/(C[0].c*p.v*.5)*500));return C}
 (function(){const go=$('eng_go');if(!go)return;const box=document.createElement('div');box.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center';
- box.innerHTML='<label class="note">Spread / ATR maximum (%) <input id="gf_max" type="number" min="1" max="100" step="1" style="width:70px"></label><button class="btn ghost" id="gf_long" type="button">Tester sur 5000 bougies</button><span class="note" id="gf_res" style="flex:1 1 100%"></span>';go.parentNode.after(box);
+ box.innerHTML='<label class="note">Frais / ATR maximum (%), frais = spread + commission + glissement <input id="gf_max" type="number" min="1" max="100" step="1" style="width:70px"></label><button class="btn ghost" id="gf_long" type="button">Tester sur 5000 bougies</button><span class="note" id="gf_res" style="flex:1 1 100%"></span>';go.parentNode.after(box);
  $('gf_max').value=S.gfr;$('gf_max').onchange=()=>{const v=+$('gf_max').value;if(v>0&&v<=100){S.gfr=v;try{localStorage.setItem('gfr',v)}catch(e){}}else $('gf_max').value=S.gfr};
  $('gf_long').onclick=async()=>{const o=$('gf_res'),cle=gfCle();o.textContent='Chargement de l\'historique…';try{const C=await gfHisto();if(cle!==gfCle())return;const r=gfTest(C);S.bl[cle]={at:Date.now(),r};
    o.textContent=S.pair.s+' '+S.tf+' · '+r.du+' → '+r.au+' · '+r.bougies+' bougies · '+r.trades+' trades terminés · résultat moyen '+(r.resultat_moyen_R==null?'–':r.resultat_moyen_R+' R')+' par trade, frais inclus.'+(r.trades<30?' Moins de 30 trades : rien à conclure.':r.resultat_moyen_R<=0?' La règle n\'a pas gagné sur cette période.':'')}catch(e){o.textContent='Test impossible : '+e.message}}})();
