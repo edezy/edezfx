@@ -139,6 +139,23 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
     await saisir('EUR/USD', ''); await saisir('BTC/USDT', '');
     assert.deepStrictEqual(await lire(), a);
   });
+  await test('21. case unique : ATTENDRE par défaut, ACHAT seulement sur une règle vérifiée sans blocage', async () => {
+    const r = await ev(() => { const b = { paire: 'BTC/USDT', tf: '4h', mode: 'live', forex: false, blocs: [], etat: 'pret', sig: { d: 1, parti: .1 }, cours: 0, fond: null };
+      const j = m => cuJuger(Object.assign({}, b, m));
+      return [j({}), j({ sig: { d: -1, parti: 0 } }), j({ paire: 'EUR/USD', forex: true }), j({ tf: '1h' }), j({ mode: 'sim' }), j({ mode: 'replay' }), j({ sig: null }), j({ sig: null, cours: 1 }),
+        j({ sig: { d: 1, parti: .8 } }), j({ blocs: ['Marché fermé'] }), j({ paire: 'XAU/USD', fond: { d: -1 } }), j({ paire: 'XAU/USD', fond: { d: 0, why: 'Fondamental neutre' } }), j({ paire: 'XAU/USD', fond: { d: 1 } }), j({ sig: { d: 1, parti: 0, petit: true } })]; });
+    assert.deepStrictEqual(r.map(x => x.v), ['ACHAT', 'VENTE', 'ATTENDRE', 'ATTENDRE', 'ATTENDRE', 'ATTENDRE', 'ATTENDRE', 'ATTENDRE', 'ATTENDRE', 'ATTENDRE', 'ATTENDRE', 'ATTENDRE', 'ACHAT', 'ATTENDRE']);
+    assert.ok(r[2].raisons[0].includes('forex')); assert.ok(r[7].raisons[0].includes('en retard')); assert.ok(r[9].raisons[0].includes('Marché fermé'));
+  });
+  await test('22. case unique à l\'écran : entrée, stop et quantité avec les frais', async () => {
+    const r = await ev(() => { const g = { lgGet, lgTrades, gfRaisons }, avant = { pair: S.pair, tf: S.tf, mode: S.mode, c: S.candles, cap: S.jc.cap, risk: LG.risk };
+      S.pair = PAIRS.find(p => p.s === 'BTC/USDT'); S.tf = '4h'; S.mode = 'live'; S.candles = [{ t: 0, o: 60000, h: 60100, l: 59900, c: 60000 }]; S.jc.cap = 1000; LG.risk = 1;
+      window.lgGet = () => ({ n: 1 }); window.gfRaisons = () => []; window.lgTrades = () => [{ e: { i: 0 }, note: 70, tr: { d: 1, e: 60000, sl0: 59000, sl: 59000, risk: 1000, x: null } }];
+      cuMaj(); const o = { v: $('gbar').dataset.v, txt: $('gbar').textContent, q: lgQte(S.pair, { e: 60000, risk: 1000 }), f: lgFrais(S.pair, 60000) };
+      Object.assign(window, g); S.pair = avant.pair; S.tf = avant.tf; S.mode = avant.mode; S.candles = avant.c; S.jc.cap = avant.cap; LG.risk = avant.risk; cuMaj(); return o; });
+    assert.strictEqual(r.v, 'ACHAT'); assert.ok(r.f > 0 && Math.abs(r.q.q - 10 / (1000 + r.f * 60000)) < 1e-12 && r.q.q < .01, JSON.stringify(r.q));
+    assert.ok(/Entrée.*Stop.*Quantité/.test(r.txt) && r.txt.includes(r.q.txt), r.txt);
+  });
   await test('export et onglets : aucune erreur, rien de retiré', async () => {
     const t = await ev(() => aiCopyText().t), j = JSON.parse(t.slice(t.indexOf('{"paire"')));
     assert.ok(j.ichimoku && j.decision_site.decision === 'ATTENDRE' && j.dernieres_bougies.length === 100);
